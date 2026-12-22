@@ -1,0 +1,6 @@
+Personel;TC;Şehir;Görev
+Deniz Yıldız;22222222220;Adana;Depo
+Gül Çiçek;10000000146;Mersin;Kasa
+Umut Barış Kaya;11111111110;Gaziantep;Muhasebe
+
+Not: Deniz ve Gül mart ayında terfi alacak. Barış ortamı için eğitim planlandı.
