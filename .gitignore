@@ -1,0 +1,20 @@
+# Private data of the user: original documents, real names, chats. Never upload.
+yerel/
+ciktilar/
+sozlukler/
+veri/kayitlar.csv
+veri/rapor.csv
+.env
+
+# Too big for GitHub (about 1 GB), downloaded separately
+modeller/
+
+# Working notes of the development tool
+.claude/
+CLAUDE.md
+docs/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
