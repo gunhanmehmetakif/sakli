@@ -8,17 +8,13 @@ import time
 import veritabani
 import yapay_zeka
 from kurallar import kucult, rakamlar
-from maskeleme import (EKLER, TUR_ADI, anahtar, belge_tara, cakismalari_coz, degerini_bul, degistir, ekli_etiketler, etiketle, geri_koy,
+from maskeleme import (EKLER, TUR_ADI, SAYI_TURLERI, AYIRAC, SON, MESAJ_SONU, duz, acik_deseni, gecebilir_mi, bilinenleri_bul, son_kapi, anahtar, belge_tara, cakismalari_coz, degerini_bul, degistir, ekli_etiketler, etiketle, geri_koy,
                        kesin_turleri_koru, kimleri_bul, kimlik, kisa_hali_mi, kok, parcalara_cevir, sade, satirlara_bol)
 from tablo_tarama import tabloyu_kisalt
 from taslak import TABLOLAR, belge_gorselleri, diger_belgeleri_bul
 from turkce_ek import ek_duzelt
 from veritabani import KullaniciHatasi, baglan, simdi
 
-SAYI_TURLERI = ("TC", "IBAN", "TELEFON", "NUMARA")
-AYIRAC = r"[\s.()/-]*"
-SON = r"(?=(?:" + "|".join(sorted({sade(ek) for ek in EKLER})) + r")?(?!\w))"  # the name may have an ending: Demirin
-MESAJ_SONU = SON.replace("(?:", "(?:a|e|i|u|ü|", 1)  # also elife, elifi: only for people in the documents of the chat
 EN_UZUN_ETIKET = 40
 EN_COK_SAYFA = 10  # page pictures in one request. They are sent again with every message, so more would be slow and expensive.
 OLAY_ARASI = 0.08  # seconds. The screen does not need every letter separately.
@@ -27,70 +23,6 @@ KIM_ADI = {"kullanici": "Kullanıcı", "yapay_zeka": "Yapay zekâ"}
 
 SURENLER = {}  # answer id -> {"dur": Event, "sohbet_id": number, "is": Thread}
 KILIT = threading.Lock()
-
-
-# --- find known values ---
-
-def duz(metin):
-    """Small letters, ı = i. The length does not change, so positions stay correct."""
-    return kucult(metin).replace("ı", "i")
-
-
-def acik_deseni(tur, deger):
-    """A pattern that finds the value in duz(text), also with other spaces, dashes and capital letters."""
-    if tur in ("KISI", "EPOSTA"):
-        deger = kimlik(tur, deger)  # a name without its title
-    hane = rakamlar(deger)
-    if tur in SAYI_TURLERI and len(hane) >= 10:
-        if tur == "TELEFON":
-            basi, hane = r"(?:(?:\+?90|0)" + AYIRAC + r")?\(?", hane[-10:]
-        else:
-            basi = r"(?:tr" + AYIRAC + ")?" if tur == "IBAN" else ""
-        return r"(?<!\d)" + basi + AYIRAC.join(hane) + r"(?!\d)"
-    return r"(?<!\w)" + r"\s+".join(re.escape(kelime) for kelime in sade(deger).split())
-
-
-def gecebilir_mi(tur, deger, duz_metin, rakam_metni):
-    """A quick test before the slow pattern: a table may bring thousands of labels."""
-    hane = rakamlar(deger)
-    if tur in SAYI_TURLERI and len(hane) >= 10:
-        return hane[-10:] in rakam_metni
-    if tur in ("KISI", "EPOSTA"):
-        deger = kimlik(tur, deger)
-    return all(kelime in duz_metin for kelime in sade(deger).split())
-
-
-def bilinenleri_bul(metin, havuz):
-    """Values that are already in the label table. Return [(start, end, type, label)]."""
-    bulunan, duz_metin, rakam_metni = [], duz(metin), rakamlar(metin)
-    for etiket, deger in havuz["sozluk"].items():
-        tur = havuz["turler"][kok(etiket)]
-        tek_kelime = " " not in kimlik(tur, deger)
-        if len(kimlik(tur, deger)) < 3 or not gecebilir_mi(tur, deger, duz_metin, rakam_metni):
-            continue
-        for e in re.finditer(acik_deseni(tur, deger) + ("" if tur in SAYI_TURLERI else SON), duz_metin):
-            if tur in ("KISI", "KURUM", "YER") and tek_kelime and not metin[e.start()].isupper():
-                continue  # "Deniz" is a name, "deniz" is the sea
-            bulunan.append((e.start(), e.end(), tur, etiket))
-    return bulunan
-
-
-def son_kapi(metin, havuz, acilanlar=()):
-    """The last check before the text leaves the computer. Return the label of an open value, or None.
-
-    acilanlar: [(type, value)] that the user left open on purpose in this document.
-    """
-    duz_metin, rakam_metni = duz(metin), rakamlar(metin)
-    izinli = [e.span() for tur, deger in acilanlar for e in re.finditer(acik_deseni(tur, deger), duz_metin)]
-    for etiket, deger in havuz["sozluk"].items():
-        tur = havuz["turler"][kok(etiket)]
-        tam_ad = tur == "KISI" and " " in kimlik(tur, deger)
-        if not (tam_ad or tur in SAYI_TURLERI or tur == "EPOSTA") or not gecebilir_mi(tur, deger, duz_metin, rakam_metni):
-            continue
-        for e in re.finditer(acik_deseni(tur, deger), duz_metin):
-            if not any(bas <= e.start() and e.end() <= son for bas, son in izinli):
-                return etiket
-    return None
 
 
 # --- mask the message ---
@@ -284,13 +216,13 @@ def belge_metni(bag, no):
 
 def belge_parcasi(bag, no):
     """The AI sees Belge_3, never the file name."""
-    satir = bag.execute("SELECT metin, uzanti FROM belgeler WHERE no = ?", (no,)).fetchone()
+    satir = bag.execute("SELECT metin, uzanti, ad FROM belgeler WHERE no = ?", (no,)).fetchone()
     if satir:
         metin = tabloyu_kisalt(satir["metin"])[0] if satir["uzanti"] in TABLOLAR else satir["metin"]
         metin = f"Belge_{no}:\n<belge>\n{metin}\n</belge>"
     else:
         metin = f"Belge_{no}: kullanıcı bu belgeyi sildi."
-    return {"no": no, "metin": metin, "acilanlar": veritabani.acik_degerleri_oku(bag, no)}
+    return {"no": no, "ad": satir["ad"] if satir else None, "metin": metin, "acilanlar": veritabani.acik_degerleri_oku(bag, no)}
 
 
 def sohbet_belgeleri(bag, sohbet_id):
@@ -344,8 +276,8 @@ def acik_veri_varsa_dur(mesajlar, havuz):
     for parca in [p for m in mesajlar for p in m["parcalar"]]:
         etiket = son_kapi(parca["metin"], havuz, parca["acilanlar"]) or son_kapi(parca.get("pdf_metni", ""), havuz, parca["acilanlar"])
         if etiket and parca["no"]:
-            raise KullaniciHatasi(f"Gönderilmedi: Belge_{parca['no']} içinde {etiket} açık duruyor. "
-                                  "Belgeyi silip yeniden yükleyin ve bu veriyi gizleyin.")
+            raise KullaniciHatasi(f"Gönderilmedi: Belge_{parca['no']} ({parca['ad']}) içinde {etiket} açık duruyor. "
+                                  "Bu belgeyi silin; sonra aynı sohbete devam edebilirsiniz. Kullanacaksanız belgeyi yeniden yükleyip veriyi gizleyin.")
         if etiket:
             raise KullaniciHatasi(f"Gönderilmedi: metinde {etiket} açık duruyor. Mesajı düzeltin veya yeni sohbet açın.")
 

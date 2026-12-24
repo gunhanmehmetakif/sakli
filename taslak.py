@@ -13,8 +13,8 @@ import kayit
 import veritabani
 from belge import TABLOLAR, belge_ac, belge_kapat, belgeyi_tara, sansurlu_yaz, uzantiyi_denetle
 from excel_dosyasi import satirlari_getir, tablolari_listele
-from maskeleme import (TUR_ADI, bilinenleri_ekle, degistir, dokunanlar, elle_ekle, etiket_degerleri, etiketle, kimleri_bul, kok,
-                       parcalara_cevir, satirlara_bol)
+from maskeleme import (TUR_ADI, bilinenleri_ekle, cakismalari_coz, degistir, diger_yazimlari_bul, dokunanlar, elle_ekle, etiket_degerleri, etiketle, kimleri_bul, kok,
+                       parcalara_cevir, son_kapi, satirlara_bol)
 from pdf_dosyasi import deger_kutulari, sansurlu_sayfalar, sayfa_boyutlari, sayfa_resmi
 from risk import PUANLAR, karar_ver, risk_hesapla
 from tablo_tarama import tabloyu_kisalt
@@ -409,7 +409,8 @@ def kelime_ekle(taslak_id, kelime, tur):
         eklenen = elle_ekle(metin, [], str(kelime or ""), tur)
         if not eklenen:
             raise KullaniciHatasi("Bu kelime belgede bulunamadı.")
-        taslak["bulunan"] = satirlara_bol(metin, elle_ekle(metin, taslak["bulunan"], kelime, tur))
+        eklenenler = elle_ekle(metin, taslak["bulunan"], kelime, tur)
+        taslak["bulunan"] = satirlara_bol(metin, cakismalari_coz(eklenenler + diger_yazimlari_bul(metin, eklenenler)))
         for bas, tur_, deger, kim in kimleri_bul(metin, taslak["bulunan"]):
             if dokunanlar(eklenen, bas, bas + len(deger)):
                 taslak["acik"].discard((tur_, kim))  # the word was opened before: hide it again
@@ -493,8 +494,18 @@ def etiketli_kaydet(bag, taslak, departman, no, klasor):
     sozluk = {etiket: deger for etiket, deger in havuz["sozluk"].items() if kok(etiket) in kullanilan}
     degisimler = [(bas, son, etiket) for bas, son, etiket, _ in gizliler]
     uyarilar = dosyalari_yaz(taslak, degisimler, sozluk, no, klasor)
-    veritabani.etiketleri_kaydet(bag, [y for y in havuz["yeni"] if kok(y[0]) in kullanilan])
     acilanlar = {(anahtar[0], taslak["metin"][bas:son]) for bas, son, _, anahtar in yerler if not bulgular[anahtar]["gizli"]}
+    metin = (klasor / "sansurlu.txt").read_text(encoding="utf-8")
+    etiket = son_kapi(metin, havuz, acilanlar)
+    if not etiket and taslak["uzanti"] == ".pdf":
+        pdf = belge_ac(klasor / "sansurlu.pdf")
+        try:
+            etiket = son_kapi(pdf["metin"], havuz, acilanlar)
+        finally:
+            belge_kapat(pdf)
+    if etiket:
+        raise KullaniciHatasi(f"Onaylanmadı: {etiket} açık kaldı. Kontrol ekranında gizleyin; görünmüyorsa Kelime ekle ile ekleyip yeniden onaylayın.")
+    veritabani.etiketleri_kaydet(bag, [y for y in havuz["yeni"] if kok(y[0]) in kullanilan])
     bag.executemany("INSERT INTO acik_degerler (belge_no, tur, deger) VALUES (?, ?, ?)", [(no, *a) for a in sorted(acilanlar)])
     sayilar = gizli_sayilari(bulgular)
     bag.execute("INSERT INTO belgeler (no, ad, uzanti, departman, tarih, puan, bulgu_sayisi, metin) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

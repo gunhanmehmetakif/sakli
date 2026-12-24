@@ -15,6 +15,10 @@ BICIM = r"(?:_(?:AD|SOYAD|YAZIM_\d+)\b)?"
 ETIKET = re.compile(rf"(\[[\w ]+\]|\b\w+?_\d+{BICIM})(?:(['’])([^\W\d_]+))?", re.IGNORECASE)
 EKLER = ["ının", "inin", "ın", "in", "un", "ün", "nın", "nin", "nun", "nün", "yı", "yi", "yu", "yü",
          "ya", "ye", "da", "de", "ta", "te", "dan", "den", "tan", "ten", "la", "le", "yla", "yle"]
+SAYI_TURLERI = ("TC", "IBAN", "TELEFON", "NUMARA")
+AYIRAC = r"[\s.()/-]*"
+SON = r"(?=(?:" + "|".join(sorted({ek.replace("ı", "i") for ek in EKLER})) + r")?(?!\w))"
+MESAJ_SONU = SON.replace("(?:", "(?:a|e|i|u|ü|", 1)
 
 
 ALAN = r"[\w-]+(?:\.[\w-]+)*"  # ornek.com
@@ -221,6 +225,126 @@ def kimlik(tur, deger):
     return sade(unvansiz(deger)) if tur == "KISI" else sade(deger)
 
 
+def duz(metin):
+    """Small letters, dotless i = i. The length does not change, so positions stay correct."""
+    return kucult(metin).replace("\u0131", "i")
+
+
+def acik_deseni(tur, deger):
+    """A pattern that finds the value in duz(text), also with other spaces, dashes and capital letters."""
+    if tur in ("KISI", "EPOSTA"):
+        deger = kimlik(tur, deger)  # a name without its title
+    hane = rakamlar(deger)
+    if tur in SAYI_TURLERI and len(hane) >= 10:
+        if tur == "TELEFON":
+            basi, hane = r"(?:(?:\+?90|0)" + AYIRAC + r")?\(?", hane[-10:]
+        else:
+            basi = r"(?:tr" + AYIRAC + ")?" if tur == "IBAN" else ""
+        return r"(?<!\d)" + basi + AYIRAC.join(hane) + r"(?!\d)"
+    son = r"(?!\d)" if tur in SAYI_TURLERI and len(hane) < 10 else ""
+    bas = r"(?<!\w)"
+    return bas + r"\s+".join(re.escape(kelime) for kelime in sade(deger).split()) + son
+
+
+def gecebilir_mi(tur, deger, duz_metin, rakam_metni):
+    """A quick test before the slow pattern: a table may bring thousands of labels."""
+    hane = rakamlar(deger)
+    if tur in SAYI_TURLERI and len(hane) >= 10:
+        return hane[-10:] in rakam_metni
+    if tur in ("KISI", "EPOSTA"):
+        deger = kimlik(tur, deger)
+    return all(kelime in duz_metin for kelime in sade(deger).split())
+
+
+def arama_dizini(metin):
+    """Index words and digit runs once; keep original positions for regex boundary checks."""
+    kelimeler = {}
+    for e in re.finditer(r"\w+", metin):
+        kelimeler.setdefault(e.group(), []).append(e.start())
+    rakam_yerleri = [e.start() for e in re.finditer(r"\d", metin)]
+    rakam_metni = "".join(metin[yer] for yer in rakam_yerleri)
+    sayilar = {}
+    for i in range(len(rakam_metni) - 9):
+        sayilar.setdefault(rakam_metni[i:i + 10], []).append(i)
+    return kelimeler, sorted(kelimeler), sayilar, rakam_yerleri
+
+
+def dizinde_bul(metin, tur, deger, dizin, son_eki=True):
+    """Run the original pattern only at indexed candidate positions."""
+    kelimeler, sirali_kelimeler, sayilar, rakam_yerleri = dizin
+    hane = rakamlar(deger)
+    if tur in SAYI_TURLERI and len(hane) >= 10:
+        adaylar = sayilar.get(hane[-10:], [])
+        if not adaylar:
+            return []
+        desen = re.compile(acik_deseni(tur, deger))
+        bulunan = {}
+        for i in adaylar:
+            # A phone may start with +90 or 0 before the last ten digits.
+            bas_i = i - (len(hane[-10:] if tur == "TELEFON" else hane) - 10) - 3
+            bas = rakam_yerleri[bas_i] + 1 if bas_i >= 0 else 0
+            son = rakam_yerleri[i + 10] + 1 if i + 10 < len(rakam_yerleri) else len(metin)
+            for e in desen.finditer(metin, bas, son):
+                bulunan[e.span()] = e
+        return [bulunan[yer] for yer in sorted(bulunan)]
+    if tur in ("KISI", "EPOSTA"):
+        deger = kimlik(tur, deger)
+    ilk = re.search(r"\w+", sade(deger))
+    if not ilk or ilk.start() != 0:
+        adaylar = None
+    else:
+        adaylar = list(kelimeler.get(ilk.group(), []))
+        if len(re.findall(r"\w+", sade(deger))) == 1:
+            sira = bisect_left(sirali_kelimeler, ilk.group())
+            while sira < len(sirali_kelimeler) and sirali_kelimeler[sira].startswith(ilk.group()):
+                kelime = sirali_kelimeler[sira]
+                if kelime != ilk.group():
+                    adaylar += kelimeler[kelime]
+                sira += 1
+            adaylar = sorted(adaylar)
+        if not adaylar:
+            return []
+    desen = re.compile(acik_deseni(tur, deger) + (SON if son_eki and tur not in SAYI_TURLERI else ""))
+    if adaylar is None:
+        return list(desen.finditer(metin))
+    return [e for yer in adaylar if (e := desen.match(metin, yer))]
+
+
+def bilinenleri_bul(metin, havuz):
+    """Values that are already in the label table. Return [(start, end, type, label)]."""
+    bulunan, duz_metin = [], duz(metin)
+    dizin = arama_dizini(duz_metin)
+    for etiket, deger in havuz["sozluk"].items():
+        tur = havuz["turler"][kok(etiket)]
+        tek_kelime = " " not in kimlik(tur, deger)
+        if len(kimlik(tur, deger)) < 3:
+            continue
+        for e in dizinde_bul(duz_metin, tur, deger, dizin):
+            if tur in ("KISI", "KURUM", "YER") and tek_kelime and not metin[e.start()].isupper():
+                continue  # "Deniz" is a name, "deniz" is the sea
+            bulunan.append((e.start(), e.end(), tur, etiket))
+    return bulunan
+
+
+def son_kapi(metin, havuz, acilanlar=()):
+    """The last check before the text leaves the computer. Return the label of an open value, or None.
+
+    acilanlar: [(type, value)] that the user left open on purpose in this document.
+    """
+    duz_metin = duz(metin)
+    dizin = arama_dizini(duz_metin)
+    izinli = [e.span() for tur, deger in acilanlar for e in re.finditer(acik_deseni(tur, deger), duz_metin)]
+    for etiket, deger in havuz["sozluk"].items():
+        tur = havuz["turler"][kok(etiket)]
+        tam_ad = tur == "KISI" and " " in kimlik(tur, deger)
+        if not (tam_ad or tur in SAYI_TURLERI or tur == "EPOSTA"):
+            continue
+        for e in dizinde_bul(duz_metin, tur, deger, dizin, False):
+            if not any(bas <= e.start() and e.end() <= son for bas, son in izinli):
+                return etiket
+    return None
+
+
 def isim_kelimeleri(isimler):
     """{word: [names with this word]}, so a long list of names is not searched again for every name."""
     kelimeler = {}
@@ -316,15 +440,31 @@ def havuza_ekle(havuz, etiket, tur, kim, deger):
 
 def bilinenleri_ekle(metin, bulunan, havuz):
     """Hide values that earlier documents have hidden. A name alone ("Elif") is skipped: it may be another person."""
+    yeni = [(bas, son, tur) for bas, son, tur, _ in bilinenleri_bul(metin, havuz)
+            if tur in SAYI_TURLERI or tur == "EPOSTA" or (tur == "KISI" and " " in metin[bas:son])]
     aranan = []
     for etiket, deger in havuz["sozluk"].items():
         tur = havuz["turler"][kok(etiket)]
-        if tur == "KISI":
-            deger = unvansiz(deger)
-        if len(deger) >= 3 and not (tur == "KISI" and (" " not in deger or etiket.endswith(("_AD]", "_SOYAD]")))):
+        if tur not in SAYI_TURLERI and tur not in ("KISI", "EPOSTA") and len(deger) >= 3:
             aranan.append((deger, tur))
-    yeni = yerlerini_bul(metin, aranan)
-    return kesin_turleri_koru(metin, satirlara_bol(metin, cakismalari_coz(yeni + bulunan)))
+    yeni += yerlerini_bul(metin, aranan)
+    return kesin_turleri_koru(metin, satirlara_bol(metin, cakismalari_coz(yeni + bulunan + diger_yazimlari_bul(metin, yeni + bulunan))))
+
+
+def diger_yazimlari_bul(metin, bulunan):
+    """Find other writings of values already found in this document."""
+    aranan = {(tur, metin[bas:son]) for bas, son, tur in bulunan
+              if tur in SAYI_TURLERI or tur == "EPOSTA" or tur == "KISI" and " " in kimlik(tur, metin[bas:son])}
+    acik = list(metin)
+    for bas, son, _ in bulunan:
+        acik[bas:son] = " " * (son - bas)
+    duz_acik = duz("".join(acik))
+    dizin = arama_dizini(duz_acik)
+    sonuc = []
+    for tur, deger in aranan:
+        for e in dizinde_bul(duz_acik, tur, deger, dizin):
+            sonuc.append((e.start(), e.end(), tur))
+    return sonuc
 
 
 def kimleri_bul(metin, bulunan):

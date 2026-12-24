@@ -1,12 +1,12 @@
-"""Open a document (.txt, .docx, .pdf, .xlsx, .csv), hide its private data, and later put the data back into the edited file."""
+"""Open a document (.txt, .docx, .pdf, .xlsx, .csv) and hide its private data."""
 import json
 import re
 from pathlib import Path
 
-from excel_dosyasi import csv_oku, csv_yaz, excel_no, excel_oku, excel_yaz, uyarilari_bul
-from maskeleme import belge_tara, cakismalari_coz, degistir, ekli_etiketler, etiketle, etiketleri_bul, geri_koy, kodlari_ekle
-from pdf_dosyasi import kod_numaralari, pdf_kapat, pdf_no, pdf_oku, pdf_sansurle, pdf_yaz, sutunda_bolunenler
-from word_dosyasi import metinden_word, resim_sayisi, word_baglarini_ac, word_bilgilerini_sil, word_no, word_oku, word_yaz
+from excel_dosyasi import csv_oku, csv_yaz, excel_oku, excel_yaz, uyarilari_bul
+from maskeleme import belge_tara, cakismalari_coz, degistir, ekli_etiketler, etiketle, kodlari_ekle
+from pdf_dosyasi import kod_numaralari, pdf_kapat, pdf_oku, pdf_sansurle, pdf_yaz, sutunda_bolunenler
+from word_dosyasi import metinden_word, resim_sayisi, word_bilgilerini_sil, word_oku, word_yaz
 from tablo_tarama import tablo_tara
 
 KLASOR = Path(__file__).parent
@@ -139,34 +139,3 @@ def gizli_kaydet(acik, bulunan, no, klasor=CIKTILAR, sozluk_klasoru=SOZLUKLER):
     return dosyalar
 
 
-def belge_no_bul(yol):
-    """The number is in the file name (belge_12_gizli.docx) and inside the file. Return all different numbers."""
-    yol = Path(str(yol).strip().strip('"'))
-    yazilar = [yol.name]
-    try:
-        if yol.suffix.lower() == ".docx":
-            yazilar.append(word_no(yol))
-        elif yol.suffix.lower() == ".pdf":
-            yazilar.append(pdf_no(yol))
-        elif yol.suffix.lower() == ".xlsx":
-            yazilar.append(excel_no(yol))
-    except Exception:
-        pass  # a broken file gives its error message when it is opened
-    return sorted({int(no) for yazi in yazilar for no in re.findall(r"belge_(\d+)", yazi or "")})
-
-
-def geri_cevir(yol, no, klasor=CIKTILAR, sozluk_klasoru=SOZLUKLER):
-    """Put the real values into the edited file. Return (new file, number of labels replaced)."""
-    sozluk_yolu = sozluk_klasoru / f"belge_{no}.json"
-    if not sozluk_yolu.exists():
-        raise ValueError(f"{no} numaralı belgenin sözlüğü bu bilgisayarda yok.")
-    icerik = json.loads(sozluk_yolu.read_text(encoding="utf-8"))
-    sozluk, ekler = icerik["etiketler"], icerik["ekler"]
-    acik = belge_ac(yol)
-    degisimler = etiketleri_bul(acik["metin"], sozluk, ekler)
-    if acik["uzanti"] == ".docx":
-        word_baglarini_ac(acik["belge"], lambda metin: geri_koy(metin, sozluk))
-    klasor.mkdir(exist_ok=True)
-    yeni = klasor / f"belge_{no}_acik{acik['uzanti']}"
-    belge_yaz(acik, degisimler, yeni)
-    return yeni, len(degisimler)

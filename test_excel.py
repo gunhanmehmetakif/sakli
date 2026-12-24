@@ -22,7 +22,7 @@ from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.table import Table
 from PIL import Image as Resim
 
-from excel_dosyasi import csv_oku, csv_yaz, excel_no, excel_oku, excel_yaz, sayi_goster, satirlari_getir, tablolari_listele
+from excel_dosyasi import csv_oku, csv_yaz, excel_oku, excel_yaz, sayi_goster, satirlari_getir, tablolari_listele
 
 GIZLILER = {"Elif Taşkın": "[İSİM_1]", "Ali Kaya": "[İSİM_2]", "Taşkın": "[İSİM_1_SOYAD]", "10000000146": "[TC_1]",
             "0555 000 00 01": "[TELEFON_1]", "15.03.1985": "[DOĞUM_TARİHİ_1]", "elif@ornek.com": "[EPOSTA_1]"}
@@ -158,7 +158,7 @@ class ExcelTesti(unittest.TestCase):
         aranan = [*GIZLILER, "5550000001", "31121", "Elif_Taşkın", "Elif"]
         self.assertEqual(kalanlar(self.yeni, aranan), [])
         self.assertEqual(uyarilar, ["Dosyada 1 resim var. Resimlerin içindeki yazılar denetlenmedi."])
-        self.assertEqual(excel_no(self.yeni), "belge_7")
+        self.assertEqual(load_workbook(self.yeni).properties.subject, "belge_7")
         kitap = load_workbook(self.yeni)
         self.assertEqual(kitap.sheetnames, ["Müşteriler", "İSİM_1", "Arşiv"])
         s = kitap["Müşteriler"]

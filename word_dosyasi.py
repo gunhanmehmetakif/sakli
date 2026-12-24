@@ -97,18 +97,6 @@ def word_bilgilerini_sil(belge, sozluk, belge_adi):
                 bag.target_part._blob = re.sub(rb"<(Company|Manager)>.*?</\1>", b"", bag.target_part.blob, flags=re.S)
 
 
-def word_baglarini_ac(belge, geri_koy):
-    """EPOSTA_1 in a link becomes the real address again."""
-    for parca in belge.part.package.iter_parts():
-        for bag in parca.rels.values():
-            if bag.is_external:
-                bag._target = geri_koy(bag._target)
-
-
-def word_no(yol):
-    return docx.Document(yol).core_properties.subject
-
-
 def metinden_word(metin, yol, belge_adi):
     """Make a simple Word file. A PDF is hard to edit; this one is easy."""
     belge = docx.Document()

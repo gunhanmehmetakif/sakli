@@ -4,6 +4,7 @@ import base64
 import csv
 import inspect
 import json
+import random
 import re
 import tempfile
 import threading
@@ -25,10 +26,58 @@ import uygulama
 import veritabani
 import yapay_zeka
 from api import Api
-from belge import belge_ac, belge_kapat, geri_cevir, gizli_kaydet
+from belge import belge_ac, belge_kapat, gizli_kaydet
 from kurallar import kuralla_bul
 from maskeleme import bilinenleri_ekle, bos_havuz, elle_ekle, etiketle
 from risk import GONDERILEBILIR, GONDERME, KONTROL_ET
+
+
+class DizinEsdegerlikTesti(unittest.TestCase):
+    def test_rastgele_bilinen_degerler(self):
+        rng = random.Random(2301)
+        values = [("KISI", "Elif Demir"), ("KISI", "Can Su"), ("KISI", "Demir"),
+                  ("YER", "Gebze"), ("KURUM", "Pelitaşı"),
+                  ("NUMARA", "0102"), ("NUMARA", "KV-0102"),
+                  ("TC", "10000000146"), ("TELEFON", "0555 000 00 01"),
+                  ("IBAN", "TR12 3456 7890 1234 5678 9012 34"),
+                  ("EPOSTA", "ali@ornek.com")]
+        pieces = ["Elif Demir", "ELIF  DEMIR", "Can Su'ya", "elifdemir",
+                  "Demirin", "Gebzede", "Pelitaşınin", "0102nin", "KV-0102nin",
+                  "10000000146", "10000000146x", "1000000014610000000146",
+                  "+90 (555) 000 00 01", "5550000001", "05550000001",
+                  "TR12 3456 7890 1234 5678 9012 34", "ali@ornek.com",
+                  "ali@ornek.comx", "10000000146\n5550000001"]
+        for _ in range(80):
+            metin = " ".join(rng.choice(pieces) for _ in range(8))
+            duz_metin = maskeleme.duz(metin)
+            dizin = maskeleme.arama_dizini(duz_metin)
+            for tur, deger in values:
+                for son_eki in (True, False):
+                    desen = maskeleme.acik_deseni(tur, deger)
+                    if son_eki and tur not in maskeleme.SAYI_TURLERI:
+                        desen += maskeleme.SON
+                    yavas = [e.span() for e in re.finditer(desen, duz_metin)]
+                    hizli = [e.span() for e in maskeleme.dizinde_bul(duz_metin, tur, deger, dizin, son_eki)]
+                    self.assertEqual(hizli, yavas, (tur, deger, metin))
+
+
+class YeniYazimTesti(unittest.TestCase):
+    def test_telefonun_diger_yazimi(self):
+        metin = "Tel 0555 000 00 01 ve 5550000001x"
+        bas = metin.index("0555")
+        bulunan = bilinenleri_ekle(metin, [(bas, bas + len("0555 000 00 01"), "TELEFON")], bos_havuz())
+        self.assertEqual([metin[a:b] for a, b, _ in bulunan], ["0555 000 00 01", "5550000001"])
+        havuz = bos_havuz()
+        etiketle(metin, bulunan, havuz)
+        self.assertIsNone(sohbet.son_kapi("Tel 0555 000 00 01 ve 5550000001x", havuz,
+                                          [("TELEFON", "0555 000 00 01")]))
+
+    def test_kisa_numara_rakam_siniri(self):
+        havuz = bos_havuz()
+        etiketle("123", [(0, 3, "NUMARA")], havuz)
+        self.assertEqual(bilinenleri_ekle("Tutar 12345 TL", [], havuz), [])
+        self.assertIsNone(sohbet.son_kapi("Tutar 12345 TL", havuz))
+
 
 ISIMLER = ("Elif Demir", "Ali Kaya", "Elif Kaya", "Ece Su", "Can Su", "Elif")
 
@@ -133,7 +182,8 @@ class HavuzTestleri(UygulamaTesti):
         havuz = bos_havuz()
         etiketle("Umut Er, Anka AŞ", [(0, 7, "KISI"), (9, 16, "KURUM")], havuz)
         etiketle("Umut Er, Umut", [(0, 7, "KISI"), (9, 13, "KISI")], havuz)
-        self.assertEqual(bilinenleri_ekle("Umut Er, Anka AŞ, Umut, UMUT ER, Umut Eren", [], havuz), [(0, 7, "KISI"), (9, 16, "KURUM")])
+        self.assertEqual(bilinenleri_ekle("Umut Er, Anka AŞ, Umut, UMUT ER, Umut Eren", [], havuz),
+                         [(0, 7, "KISI"), (9, 16, "KURUM"), (24, 31, "KISI")])
         with veritabani.baglan() as bag:
             veritabani.etiketleri_kaydet(bag, havuz["yeni"])
         t = self.tara("Dün Anka AŞ aradı")  # the fake model does not know this company
@@ -214,10 +264,7 @@ class HavuzTestleri(UygulamaTesti):
         sonuc = belge_ac(pdf)
         self.assertEqual(sonuc["metin"].split(), "Adres: [EPOSTA_1] hemen yazin Son satir".split())
         belge_kapat(sonuc)
-        geri, adet = geri_cevir(pdf, 1, self.klasor, self.klasor)
-        sonuc = belge_ac(geri)
-        self.assertEqual((adet, "ali.kaya@ornek.com" in sonuc["metin"]), (1, True))
-        belge_kapat(sonuc)
+        self.assertNotIn("ali.kaya@ornek.com", sonuc["metin"])
 
     def test_ayni_adli_iki_kisi(self):
         self.onayla("Elif Demir aradı.", "ilk.txt")
@@ -407,7 +454,7 @@ class SohbetTestleri(SohbetTesti):
             self.onayla("ELİF  Demirin parası, 0 (555) 000-00-01, TR330006100519786457841326, 10000000146")
         self.assertEqual(sohbet.son_kapi(self.gizli_metin(1), bos_havuz()), None)
         self.onayla("Elif Demir")
-        self.assertIn("Belge_1 içinde [İSİM_1]", self.hata(self.gonder("Özetle", [1])))
+        self.assertIn("Belge_1 (a.txt) içinde [İSİM_1]", self.hata(self.gonder("Özetle", [1])))
         self.assertEqual((self.giden, self.al(self.api.sohbetler())), ([], []))
         for tur, deger in (("TELEFON", "+90 555 000 00 01"), ("IBAN", "TR33 0006 1005 1978 6457 8413 26"), ("TC", "100 000 001 46")):
             havuz = bos_havuz()
@@ -434,13 +481,50 @@ class SohbetTestleri(SohbetTesti):
         self.assertIn("[İSİM_1] ne yaptı?", self.giden[1])
         with patch.object(belge, "belge_tara", lambda *girdiler: []), \
                 patch.object(taslak, "bilinenleri_ekle", lambda metin, bulunan, havuz: bulunan):
-            self.onayla("Elif Demir kaçtı")  # Belge_4: nobody opened it, it was missed
-        self.assertIn("Belge_4 içinde", self.hata(self.gonder("Özetle", [1, 4])))
+            t = self.tara("Elif Demir kaçtı")
+            self.assertIn("Onaylanmadı", self.hata(self.api.belge_onayla(t["taslak_id"], "Satış")))
         with patch.object(sohbet, "mesaji_sansurle", lambda metin, *digerleri: metin):
             self.assertIn("metinde [İSİM_1]", self.hata(self.gonder("Elif Demir", [1])))
         self.assertEqual(len(self.giden), 2)
         self.al(self.api.belge_sil(1))
         self.assertEqual({no for no, in self.tablo("SELECT belge_no FROM acik_degerler")}, {3})
+
+    def test_bilinen_tc_yazimlari_ve_onay_kapisi(self):
+        self.onayla("10000000146")
+        for metin in ("100 000 001 46", "TC10000000146", "10000000146_belge", "100.000.001.46"):
+            t = self.tara(metin)
+            self.assertTrue(t["bulgular"], metin)
+            self.al(self.api.belge_onayla(t["taslak_id"], "Satış"))
+        with patch.object(belge, "belge_tara", lambda *args: []), \
+                patch.object(taslak, "bilinenleri_ekle", lambda metin, bulunan, havuz: bulunan):
+            t = self.tara("100 000 001 46", "kacmis.txt")
+            self.assertIn("Onaylanmadı", self.hata(self.api.belge_onayla(t["taslak_id"], "Satış")))
+        self.assertEqual(len(self.al(self.api.belgeler())), 5)
+
+    def test_tc_sinirleri_ve_bilerek_acilan_yazim(self):
+        havuz = bos_havuz()
+        etiketle("10000000146", [(0, 11, "TC")], havuz)
+        for metin in ("99910000000146123", "１０００００００１４６"):
+            self.assertIsNone(sohbet.son_kapi(metin, havuz))
+            self.assertEqual(bilinenleri_ekle(metin, [], havuz), [])
+        metin = "100-000-001-46"
+        self.assertEqual(sohbet.son_kapi(metin, havuz), "[TC_1]")
+        self.assertEqual(bilinenleri_ekle(metin, [], havuz), [(0, len(metin), "TC")])
+        self.assertEqual(sohbet.son_kapi("x10000000146y", havuz), "[TC_1]")
+        self.assertIsNone(sohbet.son_kapi(metin, havuz, [("NUMARA", "10000000146")]))
+
+    def test_sonradan_havuza_giren_tc_silince_sohbet_surer(self):
+        with patch.object(belge, "belge_tara", lambda *args: []):
+            self.onayla("10000000146", "eski.txt")
+        sohbet_id = self.al(self.gonder("Özetle", [1]))["sohbet_id"]
+        self.bekle()
+        self.onayla("10000000146", "yeni.txt")
+        hata = self.hata(self.gonder("Devam", [], sohbet_id))
+        self.assertIn("Belge_1 (eski.txt)", hata)
+        self.al(self.api.belge_sil(1))
+        self.al(self.gonder("Devam", [], sohbet_id))
+        self.bekle()
+        self.assertIn("Belge_1: kullanıcı bu belgeyi sildi.", self.giden[-1])
 
     def test_acilan_kisa_ad_uzununu_acmaz(self):
         havuz = bos_havuz()

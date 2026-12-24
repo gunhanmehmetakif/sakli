@@ -45,6 +45,13 @@ class TabloTestleri(SohbetTesti):
         taslak_id = self.al(self.api.dosya_yukle(ad, base64.b64encode(icerik).decode()))["taslak_id"]
         return self.al(self.api.belge_tara(taslak_id))
 
+    def test_csv_telefonun_diger_yazimi(self):
+        t = self.yukle("Tel;Not\r\n0555 000 00 01;5550000001x\r\n".encode("cp1254"), "a.csv")
+        self.assertEqual(len(t["bulgular"]), 1)
+        self.assertEqual(t["bulgular"][0]["adet"], 2)
+        no = self.al(self.api.belge_onayla(t["taslak_id"], "Satış"))["no"]
+        self.assertIn("[TELEFON_1_YAZIM_2]x", taslak.sansurlu_dosya(no)[0].read_bytes().decode("utf-8-sig"))
+
     def test_excel_akisi(self):
         t = self.yukle(excel_yap(SATIRLAR))
         self.assertEqual((t["gorunum"], t["tablolar"][0]["ad"], t["tablolar"][0]["satir_sayisi"]), ("tablo", "Personel", 4))
@@ -140,9 +147,9 @@ class TabloTestleri(SohbetTesti):
         acik = belge.belge_ac(self.klasor / "a.xlsx")
         bulunan, _ = belge.belgeyi_tara(acik, [])
         yol = belge.gizli_kaydet(acik, bulunan, 3, self.klasor, self.klasor)[0]
-        self.assertEqual(belge.belge_no_bul(yol), [3])
-        yeni, adet = belge.geri_cevir(yol, 3, self.klasor, self.klasor)
-        self.assertEqual((adet, belge.belge_ac(yeni)["metin"]), (6, acik["metin"]))
+        gizli = belge.belge_ac(yol)["metin"]
+        self.assertEqual(gizli.count("["), 6)
+        self.assertNotEqual(gizli, acik["metin"])
 
     def test_cok_kisili_tablo_hizi(self):
         """Every label costs a little; the time may not grow with the square of the rows."""

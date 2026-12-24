@@ -1074,14 +1074,6 @@ def uyarilari_bul(dosyalar, dizin):
     return uyarilar
 
 
-def excel_no(yol):
-    """The document name that was written into the file, for example belge_12."""
-    for kok in kokleri_ac({i: d for i, d in paketi_oku(yol).items() if i.startswith("docProps/") and i.endswith(".xml")}).values():
-        if ad(kok) == "coreProperties":
-            return kok.findtext("{*}subject") or ""
-    return ""
-
-
 # ---------- CSV ----------
 
 def csv_coz(ham):

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from risk import PUANLAR
 
+DEPARTMANLAR = ["Muhasebe", "İnsan Kaynakları", "Satış", "Satın Alma", "Hukuk", "Yönetim"]
 KAYIT_DOSYASI = Path(__file__).parent / "veri" / "kayitlar.csv"
 SAYI_SUTUNLARI = ["puan"] + list(PUANLAR)
 SUTUNLAR = ["no", "tarih", "departman", "karar"] + SAYI_SUTUNLARI

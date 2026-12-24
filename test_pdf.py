@@ -12,7 +12,7 @@ import pdf_dosyasi
 import sohbet
 import taslak
 import veritabani
-from belge import belge_ac, belge_kapat, geri_cevir, gizli_kaydet
+from belge import belge_ac, belge_kapat, gizli_kaydet
 from kurallar import kuralla_bul
 from maskeleme import elle_ekle, kodlari_ekle
 from test_uygulama import SohbetTesti, UygulamaTesti
@@ -185,10 +185,7 @@ class PdfTestleri(UygulamaTesti):
         self.assertGreater(genis.width, 2 * dar.width)
         self.assertEqual(butun_icerik(yol)[1].count("[İSİM_1]"), 4)  # two labels, read twice
         self.assertEqual(butun_icerik(yol)[1].count("İ1"), 2)  # the narrow box shows a short mark
-        yeni, adet = geri_cevir(yol, 1, self.klasor, self.klasor)
-        geri = belge_ac(yeni)
-        belge_kapat(geri)
-        self.assertEqual((adet, geri["metin"].split()), (2, ["Su,", "Ali'nin", "evi", "Ali"]))
+        self.assertNotIn("Ali'nin", butun_icerik(yol)[1])
 
     def test_satir_sonunda_bolunen_numaralar(self):
         belge = pymupdf.open()
@@ -203,16 +200,6 @@ class PdfTestleri(UygulamaTesti):
         for parca in ("0555", "TR33", "8413"):
             self.assertNotIn(parca, metin)
         self.assertEqual(farkli_noktalar(self.klasor / "a.pdf", yol, kapaklar), 0)
-
-    def test_geri_cevirme(self):
-        ogrenci_belgesi(self.klasor / "a.pdf")
-        acik, yol, kapaklar = self.sansurle()
-        yeni, adet = geri_cevir(yol, 1, self.klasor, self.klasor)
-        geri = belge_ac(yeni)
-        belge_kapat(geri)
-        self.assertEqual(adet, 3)
-        self.assertEqual(geri["metin"].replace("\tResim", "").split("\n")[:5], acik["metin"].split("\n")[:5])
-        self.assertEqual(farkli_noktalar(self.klasor / "a.pdf", yeni, kapaklar), 0)
 
     def test_ekran_sayfalari(self):
         ogrenci_belgesi(self.klasor / "a.pdf", aci=90)
@@ -254,6 +241,45 @@ class GorselTestleri(SohbetTesti):
         self.al(self.api.belge_tara(taslak_id))
         return self.al(self.api.belge_onayla(taslak_id, "Satış"))["no"]
 
+    def test_onay_pdf_ciktisindaki_acik_degeri_reddeder(self):
+        self.onayla("10000000146")
+        belge = pymupdf.open()
+        yaz(belge.new_page(), 60, 100, "Merhaba")
+        yol = self.klasor / "kontrol.pdf"
+        belge.save(yol)
+        belge.close()
+        taslak_id = taslak.yoldan_ekle(yol)["taslak_id"]
+        self.al(self.api.belge_tara(taslak_id))
+        asil_yaz = taslak.sansurlu_yaz
+
+        def acik_katman_ekle(acik, degisimler, sozluk, no, hedef, resimler):
+            sonuc = asil_yaz(acik, degisimler, sozluk, no, hedef, resimler)
+            pdf = pymupdf.open(hedef)
+            yaz(pdf[0], 60, 130, "10000000146")
+            pdf.saveIncr()
+            pdf.close()
+            return sonuc
+
+        with patch.object(taslak, "sansurlu_yaz", acik_katman_ekle):
+            self.assertIn("Onaylanmadı", self.hata(self.api.belge_onayla(taslak_id, "Satış")))
+        self.assertEqual(len(self.al(self.api.belgeler())), 1)
+
+    def test_pdfte_bilerek_acilan_tc_sohbete_gider(self):
+        self.onayla("10000000146")
+        belge = pymupdf.open()
+        yaz(belge.new_page(), 60, 100, "10000000146")
+        yol = self.klasor / "acik.pdf"
+        belge.save(yol)
+        belge.close()
+        taslak_id = taslak.yoldan_ekle(yol)["taslak_id"]
+        t = self.al(self.api.belge_tara(taslak_id))
+        tc = next(b for b in t["bulgular"] if b["tur"] == "TC")
+        self.al(self.api.bulgu_degistir(taslak_id, tc["id"], False))
+        no = self.al(self.api.belge_onayla(taslak_id, "Satış"))["no"]
+        self.al(self.gonder("Özetle", [no]))
+        self.bekle()
+        self.assertIn("10000000146", self.giden[-1])
+
     def test_gorsel_gider_ve_hatirlanir(self):
         no = self.pdf_onayla()
         sohbet_id = self.al(self.gonder("Özetle", [no]))["sohbet_id"]
@@ -291,7 +317,7 @@ class GorselTestleri(SohbetTesti):
         yaz(belge[0], 60, 300, "Elif Demir")  # as if the masking had failed
         belge.save(yol)
         belge.close()
-        self.assertIn("Belge_1 içinde [İSİM_1]", self.hata(self.gonder("Özetle", [no])))
+        self.assertIn("Belge_1 (b.pdf) içinde [İSİM_1]", self.hata(self.gonder("Özetle", [no])))
         self.assertEqual(self.giden, [])
 
     def test_cizilmis_imza_kapanir(self):

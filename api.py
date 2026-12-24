@@ -10,7 +10,7 @@ import sohbet
 import taslak
 import veritabani
 import yapay_zeka
-from main import DEPARTMANLAR
+from kayit import DEPARTMANLAR
 from veritabani import KullaniciHatasi
 from yapay_model import MODEL_YOLLARI, modelleri_yukle
 

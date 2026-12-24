@@ -8,9 +8,8 @@ import docx
 import pymupdf
 
 import kayit
-import main
 import maskeleme
-from belge import belge_ac, belge_no_bul, geri_cevir, gizli_kaydet
+from belge import belge_ac, gizli_kaydet
 from kurallar import iban_gecerli_mi, kelimeleri_oku, kuralla_bul, tc_gecerli_mi
 from maskeleme import belge_tara, cakismalari_coz, ekli_etiketler, elle_ekle, geri_koy, maskele, satirlara_bol, tekrarlari_bul, turleri_say
 from turkce_ek import ek_duzelt
@@ -291,18 +290,7 @@ class DosyaTestleri(unittest.TestCase):
         self.assertEqual(gizli.sections[0].header.paragraphs[0].text, "[İSİM_1_YAZIM_2] dosyası")
         gizli.paragraphs[0].runs[-1].text = " davadan vazgeçti."  # the user deletes the TC number and writes something new
         gizli.save(gizli_yol)
-        yeni, _ = geri_cevir(gizli_yol, belge_no_bul(gizli_yol)[0], self.klasor, self.klasor)
-        self.assertEqual(docx.Document(yeni).paragraphs[0].text, "Davacı Şule Işık davadan vazgeçti.")
-
-    def test_belge_numarasi(self):
-        gizli = self.gizle_ornek(4)
-        self.assertEqual(belge_no_bul(gizli), [4])
-        yeni_ad = self.klasor / "düzenlenmiş.docx"
-        yeni_ad.write_bytes(gizli.read_bytes())
-        self.assertEqual(belge_no_bul(yeni_ad), [4])  # the user renamed the file
-        yanlis_ad = self.klasor / "belge_9_gizli.docx"
-        yanlis_ad.write_bytes(gizli.read_bytes())
-        self.assertEqual(belge_no_bul(yanlis_ad), [4, 9])  # the menu asks the user
+        self.assertEqual(docx.Document(gizli_yol).paragraphs[0].text, "Davacı [İSİM_1] davadan vazgeçti.")
 
     def gizle_ornek(self, no):
         belge = docx.Document()
@@ -320,16 +308,10 @@ class DosyaTestleri(unittest.TestCase):
         self.assertEqual(belge_ac(pdf)["metin"].replace(" ,", ",").split(), "Davacı [İSİM_1], TC [TC_1] e-devlet kaydı".split())
         self.assertEqual(pymupdf.open(pdf).metadata["author"], "")
         for dosya in (pdf, word):
-            yeni, adet = geri_cevir(dosya, 7, self.klasor, self.klasor)
-            self.assertEqual(adet, 2)
-            self.assertIn("Şule Işık", belge_ac(yeni)["metin"])
-            self.assertIn("10000000146", belge_ac(yeni)["metin"])
-
-
-class MenuTestleri(unittest.TestCase):
-    def test_hatali_giris_tekrar_sorar(self):
-        with patch("builtins.input", side_effect=["abc", "-5", "", "2.5", "99", "3"]), patch("builtins.print"):
-            self.assertEqual(main.sayi_al("? ", 1, 4), 3)
+            gizli_metin = belge_ac(dosya)["metin"]
+            self.assertIn("[İSİM_1]", gizli_metin)
+            self.assertIn("[TC_1]", gizli_metin)
+            self.assertNotIn("10000000146", gizli_metin)
 
 
 class ModelTestleri(unittest.TestCase):

@@ -575,11 +575,6 @@ def pdf_kapat(belge):
     belge.close()
 
 
-def pdf_no(yol):
-    with pymupdf.open(yol) as belge:
-        return belge.metadata["subject"]
-
-
 @tek_tek
 def sayfa_boyutlari(yol):
     """The size of every page as the user sees it, in PDF points."""
