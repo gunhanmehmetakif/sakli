@@ -1,5 +1,5 @@
 # DİKKAT: büyük indirme, yalnız Wi-Fi. Yarım kalan dosyayı sürdürür, dosyaları tek tek indirir.
-# Örnek (final-projesi içinde): bash araclar/model_indir.sh modeller "btniq/kvkk-ner-bert-turkish||btniq-kvkk"
+# Örnek (final-projesi içinde): bash sansurleme/araclar/model_indir.sh sansurleme/modeller "btniq/kvkk-ner-bert-turkish||btniq-kvkk"
 # usage: sirali.sh <modeller dir> <repo|subdir|localname> ...   resumable, one file at a time
 D="$1"; shift
 for x in "$@"; do IFS='|' read -r repo sub ad <<< "$x"; mkdir -p "$D/$ad"

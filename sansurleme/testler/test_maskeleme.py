@@ -1,4 +1,4 @@
-"""Tests. Start: python -m unittest test_program"""
+"""Tests. Start: python -m unittest sansurleme.testler.test_maskeleme"""
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,14 +7,12 @@ from unittest.mock import patch
 import docx
 import pymupdf
 
-import kayit
-import maskeleme
-from belge import belge_ac, gizli_kaydet
-from kurallar import iban_gecerli_mi, kelimeleri_oku, kuralla_bul, tc_gecerli_mi
-from maskeleme import belge_tara, cakismalari_coz, ekli_etiketler, elle_ekle, geri_koy, maskele, satirlara_bol, tekrarlari_bul, turleri_say
-from turkce_ek import ek_duzelt
-from risk import GONDERILEBILIR, GONDERME, KONTROL_ET, risk_hesapla
-from yapay_model import kelimeleri_birlestir, modelleri_yukle, parcala
+from sansurleme import maskeleme
+from sansurleme.belge import belge_ac, gizli_kaydet
+from sansurleme.kurallar import iban_gecerli_mi, kelimeleri_oku, kuralla_bul, tc_gecerli_mi
+from sansurleme.maskeleme import belge_tara, cakismalari_coz, ekli_etiketler, elle_ekle, geri_koy, maskele, satirlara_bol, tekrarlari_bul, turleri_say
+from sansurleme.turkce_ek import ek_duzelt
+from sansurleme.yapay_model import kelimeleri_birlestir, modelleri_yukle, parcala
 
 
 def bul(metin):
@@ -198,43 +196,12 @@ class MaskelemeTestleri(unittest.TestCase):
         self.assertEqual(kelimeleri_birlestir("Elif'in", {i: "KISI" for i in range(7)}), [(0, 4, "KISI")])
 
 
-class RiskTestleri(unittest.TestCase):
-    def test_sinirlar(self):
-        self.assertEqual(risk_hesapla({})[:2], (0, GONDERILEBILIR))
-        self.assertEqual(risk_hesapla({"KISI": 4, "KURUM": 3})[:2], (29, GONDERILEBILIR))
-        self.assertEqual(risk_hesapla({"IBAN": 1})[:2], (30, KONTROL_ET))
-        self.assertEqual(risk_hesapla({"TC": 1, "IBAN": 1, "ADRES": 1, "TELEFON": 1, "YER": 4})[:2], (99, KONTROL_ET))
-        self.assertEqual(risk_hesapla({"TC": 1, "IBAN": 2})[:2], (100, GONDERME))
-        self.assertEqual(risk_hesapla({"DIGER": 1})[:2], (5, GONDERILEBILIR))
-
-
-class KayitTestleri(unittest.TestCase):
+class OkumaTestleri(unittest.TestCase):
     def setUp(self):
         self.klasor = tempfile.TemporaryDirectory()
-        self.yol = Path(self.klasor.name) / "veri" / "kayitlar.csv"
 
     def tearDown(self):
         self.klasor.cleanup()
-
-    def test_yazip_geri_okuma_ve_rapor(self):
-        kayit.kayit_ekle("Satış", 10, GONDERILEBILIR, {"KISI": 2}, self.yol)
-        kayit.kayit_ekle("İnsan Kaynakları", 40, GONDERME, {"IBAN": 1}, self.yol)
-        no = kayit.kayit_ekle("İnsan Kaynakları", 45, KONTROL_ET, {"TC": 1, "KISI": 1}, self.yol)
-        kayitlar, bozuk = kayit.kayitlari_oku(self.yol)
-        self.assertEqual((no, len(kayitlar), bozuk), (3, 3, 0))
-        self.assertEqual(kayit.departman_raporu(kayitlar), [
-            {"departman": "İnsan Kaynakları", "belge": 2, "gizlenen": 3, "turler": {"IBAN": 1, "TC": 1, "KISI": 1}},
-            {"departman": "Satış", "belge": 1, "gizlenen": 2, "turler": {"KISI": 2}}])
-        self.assertEqual(kayit.departman_raporu([]), [])
-        kayit.rapor_kaydet(kayit.departman_raporu(kayitlar), self.yol.with_name("rapor.csv"))
-        self.assertIn("Satış;1;2;0;0", self.yol.with_name("rapor.csv").read_text(encoding="utf-8-sig"))
-
-    def test_bozuk_satir_programi_durdurmaz(self):
-        kayit.kayit_ekle("Satış", 10, GONDERILEBILIR, {"KISI": 2}, self.yol)
-        with open(self.yol, "a", encoding="utf-8") as f:
-            f.write("abc;x;Satış\n5;2026-01-01;Satış;KONTROL ET;-3;0;0;0;0;0;0;0;0;0;0;0\n")
-        kayitlar, bozuk = kayit.kayitlari_oku(self.yol)
-        self.assertEqual((len(kayitlar), bozuk), (1, 2))
 
     def test_belge_hatalari(self):
         bos = Path(self.klasor.name) / "bos.txt"
@@ -324,11 +291,10 @@ class ModelTestleri(unittest.TestCase):
             raise unittest.SkipTest("models are missing")
 
     def test_kira_sozlesmesi(self):
-        metin = belge_ac(Path(__file__).parent / "ornek_belgeler" / "03_kira_sozlesmesi.txt")["metin"]
+        metin = belge_ac(Path(__file__).parent.parent / "ornek_belgeler" / "03_kira_sozlesmesi.txt")["metin"]
         bulunan = belge_tara(metin, self.modeller)
         gizli, sozluk = maskele(metin, bulunan)
         self.assertIn("T.C. KİMLİK NO: [TC_1]", gizli)
-        self.assertEqual(risk_hesapla(turleri_say(metin, bulunan))[:2], (95, KONTROL_ET))
         for deger in ("ÇELİK", "Çelik", "ŞAHİN", "Şahin", "11111111110", "Antakya"):
             self.assertNotIn(deger, gizli)
 

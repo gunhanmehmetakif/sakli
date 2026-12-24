@@ -1,5 +1,5 @@
 """Turkish endings after a name: Ayşe'nin, Mehmet'in, Umut'a. The AI may write a wrong one, because it only sees a label."""
-from kurallar import kucult
+from .kurallar import kucult
 
 EK_TURLERI = {
     "tamlayan": ["in", "ın", "un", "ün", "nin", "nın", "nun", "nün"],

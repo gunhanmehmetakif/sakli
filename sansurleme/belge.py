@@ -3,11 +3,11 @@ import json
 import re
 from pathlib import Path
 
-from excel_dosyasi import csv_oku, csv_yaz, excel_oku, excel_yaz, uyarilari_bul
-from maskeleme import belge_tara, cakismalari_coz, degistir, ekli_etiketler, etiketle, kodlari_ekle
-from pdf_dosyasi import kod_numaralari, pdf_kapat, pdf_oku, pdf_sansurle, pdf_yaz, sutunda_bolunenler
-from word_dosyasi import metinden_word, resim_sayisi, word_bilgilerini_sil, word_oku, word_yaz
-from tablo_tarama import tablo_tara
+from .excel_dosyasi import csv_oku, csv_yaz, excel_oku, excel_yaz, uyarilari_bul
+from .maskeleme import belge_tara, cakismalari_coz, degistir, ekli_etiketler, etiketle, kodlari_ekle
+from .pdf_dosyasi import kod_numaralari, pdf_kapat, pdf_oku, pdf_sansurle, pdf_yaz, sutunda_bolunenler
+from .word_dosyasi import metinden_word, resim_sayisi, word_bilgilerini_sil, word_oku, word_yaz
+from .tablo_tarama import tablo_tara
 
 KLASOR = Path(__file__).parent
 CIKTILAR = KLASOR / "ciktilar"

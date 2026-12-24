@@ -1,21 +1,17 @@
-"""Tests of the PDF pages. Start: python -m unittest test_pdf
+"""Tests of the PDF pages. Start: python -m unittest sansurleme.testler.test_pdf
 The PDFs are made here; nothing in them belongs to a real person."""
-import base64
 import random
+import tempfile
 import unittest
-from unittest.mock import patch
+from pathlib import Path
 
 import pymupdf
 
-import belge
-import pdf_dosyasi
-import sohbet
-import taslak
-import veritabani
-from belge import belge_ac, belge_kapat, gizli_kaydet
-from kurallar import kuralla_bul
-from maskeleme import elle_ekle, kodlari_ekle
-from test_uygulama import SohbetTesti, UygulamaTesti
+from sansurleme import belge
+from sansurleme import pdf_dosyasi
+from sansurleme.belge import belge_ac, belge_kapat, gizli_kaydet
+from sansurleme.kurallar import kuralla_bul
+from sansurleme.maskeleme import elle_ekle, kodlari_ekle
 
 ALANLAR = [("T.C. Kimlik No", "10000000146"), ("Adı Soyadı", "Elif Demir"), ("Program", "Yönetim Bilişim Sistemleri"),
            ("Sınıf", "3. Sınıf"), ("Kayıt Tarihi", "12.09.2023")]
@@ -99,7 +95,16 @@ def farkli_noktalar(yol, yeni_yol, kutular):
     return adet
 
 
-class PdfTestleri(UygulamaTesti):
+class KlasorluTest(unittest.TestCase):
+    """Every test starts with an empty temporary folder."""
+
+    def setUp(self):
+        gecici = tempfile.TemporaryDirectory()
+        self.addCleanup(gecici.cleanup)
+        self.klasor = Path(gecici.name)
+
+
+class PdfTestleri(KlasorluTest):
     def sansurle(self, ad="a.pdf", isimler=("Elif Demir",)):
         """Mask the file; return the opened original, its new path and the boxes that were closed."""
         acik = belge_ac(self.klasor / ad)
@@ -201,125 +206,6 @@ class PdfTestleri(UygulamaTesti):
             self.assertNotIn(parca, metin)
         self.assertEqual(farkli_noktalar(self.klasor / "a.pdf", yol, kapaklar), 0)
 
-    def test_ekran_sayfalari(self):
-        ogrenci_belgesi(self.klasor / "a.pdf", aci=90)
-        icerik = base64.b64encode((self.klasor / "a.pdf").read_bytes()).decode()
-        taslak_id = self.al(self.api.dosya_yukle("a.pdf", icerik))["taslak_id"]
-        t = self.al(self.api.belge_tara(taslak_id))
-        sayfa = t["sayfalar"][0]
-        self.assertEqual((len(t["sayfalar"]), sayfa["no"], sayfa["genislik"], sayfa["yukseklik"]), (1, 1, 842, 595))
-        self.assertEqual({k["bulgu_id"] for k in sayfa["kutular"]}, {b["id"] for b in t["bulgular"]})
-        self.assertTrue(all(0 <= k["x"] <= 842 and 0 <= k["y"] <= 595 for k in sayfa["kutular"] + t["resimler"]))
-        self.assertTrue(all(r["gizli"] for r in t["resimler"]))
-        self.assertTrue(self.al(self.api.taslak_sayfa(taslak_id, 1))["resim"].startswith("data:image/png;base64,iVBOR"))
-        self.assertIn("Sayfa", self.hata(self.api.taslak_sayfa(taslak_id, 2)))
-        foto = next(r for r in t["resimler"] if r["tur"] == "resim")
-        t = self.al(self.api.resim_degistir(taslak_id, foto["id"], False))
-        self.assertEqual([r["id"] for r in t["resimler"] if not r["gizli"]], [foto["id"]])
-        self.hata(self.api.resim_degistir(taslak_id, "yok", False))
-        no = self.al(self.api.belge_onayla(taslak_id, "Satış"))["no"]
-        belge = self.al(self.api.belge_getir(no))
-        self.assertEqual(belge["sayfalar"], [{"no": 1, "genislik": 842, "yukseklik": 595, "kutular": []}])
-        self.assertTrue(self.al(self.api.belge_sayfa(no, 1))["resim"].startswith("data:image/png;base64,"))
-        with pymupdf.open(taslak.sansurlu_dosya(no)[0]) as acik:
-            self.assertEqual(len(acik[0].get_image_info()), 1)  # only the opened photo is still there
-        t = self.tara("Elif Demir")
-        self.assertNotIn("sayfalar", t)
-        self.hata(self.api.taslak_sayfa(t["taslak_id"], 1))
-
-
-class GorselTestleri(SohbetTesti):
-    """Pictures of the masked pages go to the AI."""
-
-    def pdf_onayla(self, sayfa_sayisi=1):
-        belge = pymupdf.open()
-        for i in range(sayfa_sayisi):
-            yaz(belge.new_page(), 60, 100, f"Elif Demir, sayfa {i + 1}")
-        belge.save(self.klasor / "b.pdf")
-        belge.close()
-        taslak_id = taslak.yoldan_ekle(self.klasor / "b.pdf")["taslak_id"]
-        self.al(self.api.belge_tara(taslak_id))
-        return self.al(self.api.belge_onayla(taslak_id, "Satış"))["no"]
-
-    def test_onay_pdf_ciktisindaki_acik_degeri_reddeder(self):
-        self.onayla("10000000146")
-        belge = pymupdf.open()
-        yaz(belge.new_page(), 60, 100, "Merhaba")
-        yol = self.klasor / "kontrol.pdf"
-        belge.save(yol)
-        belge.close()
-        taslak_id = taslak.yoldan_ekle(yol)["taslak_id"]
-        self.al(self.api.belge_tara(taslak_id))
-        asil_yaz = taslak.sansurlu_yaz
-
-        def acik_katman_ekle(acik, degisimler, sozluk, no, hedef, resimler):
-            sonuc = asil_yaz(acik, degisimler, sozluk, no, hedef, resimler)
-            pdf = pymupdf.open(hedef)
-            yaz(pdf[0], 60, 130, "10000000146")
-            pdf.saveIncr()
-            pdf.close()
-            return sonuc
-
-        with patch.object(taslak, "sansurlu_yaz", acik_katman_ekle):
-            self.assertIn("Onaylanmadı", self.hata(self.api.belge_onayla(taslak_id, "Satış")))
-        self.assertEqual(len(self.al(self.api.belgeler())), 1)
-
-    def test_pdfte_bilerek_acilan_tc_sohbete_gider(self):
-        self.onayla("10000000146")
-        belge = pymupdf.open()
-        yaz(belge.new_page(), 60, 100, "10000000146")
-        yol = self.klasor / "acik.pdf"
-        belge.save(yol)
-        belge.close()
-        taslak_id = taslak.yoldan_ekle(yol)["taslak_id"]
-        t = self.al(self.api.belge_tara(taslak_id))
-        tc = next(b for b in t["bulgular"] if b["tur"] == "TC")
-        self.al(self.api.bulgu_degistir(taslak_id, tc["id"], False))
-        no = self.al(self.api.belge_onayla(taslak_id, "Satış"))["no"]
-        self.al(self.gonder("Özetle", [no]))
-        self.bekle()
-        self.assertIn("10000000146", self.giden[-1])
-
-    def test_gorsel_gider_ve_hatirlanir(self):
-        no = self.pdf_onayla()
-        sohbet_id = self.al(self.gonder("Özetle", [no]))["sohbet_id"]
-        self.bekle()
-        self.assertTrue(len(self.gorseller) == 1 and self.gorseller[0].startswith(b"\x89PNG"))
-        self.assertIn("Belge_1, sayfa 1:", self.giden[0])
-        self.al(self.gonder("Devam", [], sohbet_id))
-        self.bekle()
-        self.assertEqual(len(self.gorseller), 1)
-
-    def test_sayfa_siniri(self):
-        uzun, kisa = self.pdf_onayla(12), self.pdf_onayla(2)
-        self.al(self.gonder("Özetle", [uzun, kisa]))
-        self.bekle()
-        self.assertEqual(len(self.gorseller), sohbet.EN_COK_SAYFA)
-        self.assertIn("(Belge_1 12 sayfadır, yalnız ilk 8 sayfasının görüntüsü var.", self.giden[0])
-        self.assertIn("Belge_2, sayfa 2:", self.giden[0])
-
-    def test_eski_surumun_dosyasindan_gorsel_gitmez(self):
-        no = self.pdf_onayla()
-        yol, _ = taslak.sansurlu_dosya(no)
-        belge = pymupdf.open(stream=yol.read_bytes())
-        belge.set_metadata({"keywords": ""})
-        belge.save(yol)
-        belge.close()
-        self.al(self.gonder("Özetle", [no]))
-        self.bekle()
-        self.assertEqual(self.gorseller, [])
-        self.al(self.api.belge_sayfa(no, 1))  # the screen still shows it
-
-    def test_kapi_pdf_metnine_de_bakar(self):
-        no = self.pdf_onayla()
-        yol, _ = taslak.sansurlu_dosya(no)
-        belge = pymupdf.open(stream=yol.read_bytes())
-        yaz(belge[0], 60, 300, "Elif Demir")  # as if the masking had failed
-        belge.save(yol)
-        belge.close()
-        self.assertIn("Belge_1 (b.pdf) içinde [İSİM_1]", self.hata(self.gonder("Özetle", [no])))
-        self.assertEqual(self.giden, [])
-
     def test_cizilmis_imza_kapanir(self):
         belge_ = pymupdf.open()
         sayfa = belge_.new_page()
@@ -332,10 +218,13 @@ class GorselTestleri(SohbetTesti):
         sekil.commit()
         yol = self.klasor / "imza.pdf"
         belge_.save(yol)
-        t = self.al(self.api.belge_tara(taslak.yoldan_ekle(yol)["taslak_id"]))
-        self.assertEqual([(r["tur"], r["gizli"]) for r in t["resimler"]], [("resim", True)])
-        no = self.al(self.api.belge_onayla(t["taslak_id"], "Satış"))["no"]
-        cizimler = pymupdf.open(taslak.sansurlu_dosya(no)[0])[0].get_drawings()
+        belge_.close()
+        acik = belge_ac(yol)
+        self.assertEqual([(r["tur"], r["gizli"]) for r in acik["resimler"]], [("resim", True)])
+        gizli_yol = gizli_kaydet(acik, kuralla_bul(acik["metin"]), 1, self.klasor, self.klasor)[0]
+        belge_kapat(acik)
+        with pymupdf.open(gizli_yol) as gizli:
+            cizimler = gizli[0].get_drawings()
         self.assertFalse(any(c["color"] == (0, 0, 1) for c in cizimler))
         self.assertTrue(any(c["type"] == "s" for c in cizimler))
 

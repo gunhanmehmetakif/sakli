@@ -1,4 +1,4 @@
-"""Tests of excel_dosyasi.py. Start: python -m unittest test_excel
+"""Tests of excel_dosyasi.py. Start: python -m unittest sansurleme.testler.test_excel
 All data is invented and every file is in a temporary folder. The test with the real Excel program runs only with EXCEL_DENE=1."""
 import html
 import io
@@ -22,7 +22,7 @@ from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.table import Table
 from PIL import Image as Resim
 
-from excel_dosyasi import csv_oku, csv_yaz, excel_oku, excel_yaz, sayi_goster, satirlari_getir, tablolari_listele
+from sansurleme.excel_dosyasi import csv_oku, csv_yaz, excel_oku, excel_yaz, sayi_goster, satirlari_getir, tablolari_listele
 
 GIZLILER = {"Elif Taşkın": "[İSİM_1]", "Ali Kaya": "[İSİM_2]", "Taşkın": "[İSİM_1_SOYAD]", "10000000146": "[TC_1]",
             "0555 000 00 01": "[TELEFON_1]", "15.03.1985": "[DOĞUM_TARİHİ_1]", "elif@ornek.com": "[EPOSTA_1]"}

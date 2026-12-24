@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pymupdf
 
-from kurallar import bolunen_sayilari_bul
+from .kurallar import bolunen_sayilari_bul
 
 # These fonts have ş, ğ and İ. Key: (bold, serif)
 YAZI_TIPI_KLASORU = Path("C:/Windows/Fonts")

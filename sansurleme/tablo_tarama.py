@@ -5,9 +5,9 @@ So the models read every different cell only once. The rules read every cell. No
 import re
 from bisect import bisect_right
 
-from kurallar import kuralla_bul
-from maskeleme import bulgulari_duzenle, cakismalari_coz, dokunanlar, sade
-from yapay_model import modelle_bul
+from .kurallar import kuralla_bul
+from .maskeleme import bulgulari_duzenle, cakismalari_coz, dokunanlar, sade
+from .yapay_model import modelle_bul
 
 EN_COK_HARF = 160_000  # letters given to the models: one or two minutes of work
 EN_COK_GIDEN = 150_000  # letters of one table in a chat request

@@ -22,7 +22,7 @@ from openpyxl.styles.colors import COLOR_INDEX
 from openpyxl.styles.numbers import BUILTIN_FORMATS, is_date_format
 from openpyxl.utils import column_index_from_string, get_column_letter, range_boundaries
 
-from maskeleme import degistir
+from .maskeleme import degistir
 
 EN_BUYUK_BOYUT = 200 * 1024 * 1024  # a small zip can open to a huge size ("zip bomb")
 EN_COK_SATIR = 200  # rows sent to the screen in one call

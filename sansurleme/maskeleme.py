@@ -2,9 +2,9 @@
 import re
 from bisect import bisect_left, bisect_right
 
-from kurallar import TARIH, bolunen_sayilari_bul, kucult, kuralla_bul, rakamlar
-from turkce_ek import ek_duzelt
-from yapay_model import modelle_bul
+from .kurallar import TARIH, bolunen_sayilari_bul, kucult, kuralla_bul, rakamlar
+from .turkce_ek import ek_duzelt
+from .yapay_model import modelle_bul
 
 ETIKET_ADI = {"KISI": "İSİM", "DOGUM": "DOĞUM_TARİHİ", "DOSYANO": "DOSYA_NO", "DIGER": "DİĞER"}
 # [İSİM_1], [İSİM_1_SOYAD], also when the brackets were lost: isim_1. Then maybe an ending: 'in
