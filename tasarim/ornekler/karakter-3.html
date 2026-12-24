@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Saklı: canlı Mim</title>
+<style>
+:root{--ink:#1c2740;--soluk:#48536c;--mavi:#2b3f9e;--cizgi:#c2cbd3;color-scheme:light}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{display:grid;grid-template-columns:minmax(0,1fr) 260px;background:#dfe5e8;color:var(--ink);font:400 15px/1.45 "Segoe UI Variable Text","Segoe UI",sans-serif}
+#pano{width:100%;height:100vh;display:block}
+svg text{font-family:"Segoe UI Variable Text","Segoe UI",sans-serif;fill:var(--ink)}
+aside{background:#fff;padding:20px 16px;overflow:auto;display:flex;flex-direction:column;gap:4px}
+h1{font-size:18px;margin:0 0 10px}button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;border-radius:8px;padding:8px 12px;text-align:left;min-height:38px}
+button:hover{background:#e9ecf6}:focus-visible{outline:2px solid var(--mavi);outline-offset:2px}
+.birincil{background:var(--mavi);color:#fff;font-weight:600;text-align:center;margin-bottom:10px}.birincil:hover{background:#1f2f7d}
+[data-olay][aria-current=true]{background:#e6eaf8;font-weight:600}
+.olay{display:flex;gap:4px}.olay>:first-child{flex:1}.aday{width:30px;padding:8px 0;text-align:center;border:1px solid var(--cizgi)}.aday[aria-pressed=true]{background:var(--ink);color:#fff}
+fieldset{border:0;padding:0;margin:14px 0 0;display:flex;gap:4px;flex-wrap:wrap}legend{font-size:14px;color:var(--soluk);padding:0 0 4px}
+fieldset button{flex:1;text-align:center;border:1px solid var(--cizgi);padding:8px 4px}fieldset button[aria-pressed=true]{background:var(--ink);color:#fff}
+label{display:flex;gap:8px;align-items:center;padding:12px 4px;cursor:pointer}#durum{font-size:14px;color:var(--soluk);margin:auto 4px 0;min-height:84px}
+.g{transition:opacity .15s}body.sakin .g{transition:none}
+</style></head><body>
+<svg id="pano" viewBox="0 0 1180 900" role="img" aria-label="Dosya panosu ve Mim"></svg>
+<aside><h1>Mim ne yapıyor?</h1><button class="birincil" id="hepsi">Hepsini oynat</button><div id="olaylar" style="display:grid;gap:2px"></div>
+<fieldset id="hizlar"><legend>Hız</legend><button data-hiz=".3">Yavaş</button><button data-hiz=".65">Normal</button><button data-hiz="1">Hızlı</button></fieldset>
+<label><input type="checkbox" id="sakin"> Hareketi azalt</label><p id="durum" role="status"></p></aside>
+<script>
+/* ---- Figures Mim can turn into. Ready to copy: literal SVG paths, all filled with #1c2740, origin at the middle of the feet, about 88 units high.
+   parca[0] is always the head and carries the eyes. eksen: turning point of each part. goz: x of both eyes, y, size (1 = 7 x 13). ic: white inner line. ---- */
+const FIGUR = {
+  dusunenAdam: { ad: "Düşünen Adam", parca: ["M8 -89A18 18 0 1 1 7.900 -89Z", "M-4 -57C-20 -56 -29 -40 -27 -20L-36 -20L-36 0L4 0L4 -15L12 -15L12 0L33 0Q35 -8 25 -9L27 -26Q27 -34 18 -34L-1 -33C0 -42 6 -48 11 -53Z", "M-9.2 -45.8L-7.9 -44.6L-6.2 -42.8L-4.1 -40.7L-1.6 -38.4L1 -36.1L3.7 -34.3L6.6 -32.8L9.6 -31.4L12.7 -30.3L15.8 -29.4L18.7 -28.8L21.4 -28.8L24.3 -29.7L26.5 -31.9L27.4 -34.4L27.6 -36.6L27.4 -38.7L27 -40.9L26.3 -43.5L25.2 -46.7L23.9 -50L22.6 -53.1L21.5 -55.7L20.7 -57.5A4 4 0 0 0 13.3 -54.5L14 -52.6L15.1 -50L16.4 -46.9L17.5 -43.8L18.5 -41.1L19 -39.1L19.2 -37.7L19.2 -36.5L19.2 -36L19.4 -36.3L20.1 -37L20.6 -37.2L19.8 -37.3L17.9 -37.7L15.5 -38.5L12.9 -39.5L10.4 -40.6L8.3 -41.7L6.4 -43.1L4.3 -44.9L2.2 -47L0.2 -49L-1.5 -50.9L-2.8 -52.2A4.5 4.5 0 0 0 -9.2 -45.8Z"], eksen: [[8, -54], [0, 0], [21, -33]], goz: [2, 14, -72, 1], ic: "M-34 -20H-8" },
+  kedi: { ad: "Kedi", parca: ["M-20 -62L-21 -85Q-20 -89 -16 -86L-8 -79Q0 -81 8 -79L16 -86Q20 -89 21 -85L20 -62Q18 -47 0 -46Q-18 -47 -20 -62Z", "M13.2 -0.6L14.9 -0.3L17.5 0.2L20.6 0.7L23.9 1.2L27.4 1.5L30.6 1.2L33.5 0.4L36.2 -0.6L38.6 -2L40.9 -3.7L42.9 -5.7L44.5 -8.1L45.6 -10.8L46.2 -13.8L46.5 -16.7L46.5 -19.7L46.2 -22.5L45.6 -25.1L44.4 -27.7L42.8 -29.8L41.1 -31.5L39.4 -32.9L38.2 -33.9L37.4 -34.6A3.5 3.5 0 0 0 32.6 -29.4L33.5 -28.5L34.8 -27.4L36.1 -26.2L37.2 -25L38 -23.9L38.4 -22.9L38.7 -21.4L38.8 -19.4L38.8 -17.1L38.5 -15L38.1 -13.2L37.5 -11.9L36.7 -11L35.6 -9.9L34.3 -9L32.7 -8.2L31 -7.6L29.4 -7.2L27.5 -7.1L25 -7.4L22.1 -7.9L19.2 -8.5L16.7 -9.1L14.8 -9.4A4.5 4.5 0 0 0 13.2 -0.6Z", "M-9 -52H9C21 -44 25 -18 23 -3Q22 0 19 0H-19Q-22 0 -23 -3C-25 -18 -21 -44 -9 -52Z"], eksen: [[0, -48], [14, -5], [0, 0]], goz: [-8, 8, -64, 1], ic: "M-5 -1V-15M5 -1V-15" },
+  kulucka: { ad: "Kuluçkadaki tavuk", parca: ["M4 -34L4 -58Q5 -66 10 -69Q9 -78 15 -76Q18 -83 23 -76Q30 -79 28 -70Q34 -67 35 -61L46 -55L35 -50Q34 -42 31 -34Z", "M-46 -52Q-40 -34 -24 -35C-10 -37 0 -42 6 -44L30 -40C43 -28 37 -8 20 -6H-20C-38 -8 -45 -26 -46 -52Z", "M-40 -9Q0 -3 38 -9L28 2Q26 4 22 4H-24Q-28 4 -30 2Z"], eksen: [[16, -38], [0, -6], [0, 0]], goz: [14, 27, -58, .85], ic: "M-20 -25Q-6 -12 12 -24M-39 -8Q0 -2 37 -8" },
+  ahtapot: { ad: "Ahtapot", parca: ["M-25 -44C-30 -98 30 -98 25 -44C25 -34 20 -28 14 -24H-14C-20 -28 -25 -34 -25 -44Z", "M2 -34L-21 -40C-21 -20 -31 -12 -45 -14Q-50 -9 -45 -4C-30 -2 -20 -9 -14 -19C-14 -9 -20 -5 -27 -5Q-31 0 -26 4C-12 4 -6 -6 -4 -17L2 -17Z", "M-2 -34L21 -40C21 -20 31 -12 45 -14Q50 -9 45 -4C30 -2 20 -9 14 -19C14 -9 20 -5 27 -5Q31 0 26 4C12 4 6 -6 4 -17L-2 -17Z"], eksen: [[0, -26], [-10, -32], [10, -32]], goz: [-8.500, 8.500, -50, 1.100], ic: "" },
+  izSuren: { ad: "İz süren köpek", parca: ["M8 -42C16 -47 31 -44 35 -33L49 -20Q51 -11 43 -10L27 -11C15 -12 8 -22 8 -42Z", "M-34 -40C-20 -44 4 -45 15 -41L18 -24L16 0H8L5 -18C-6 -14 -14 -14 -20 -16L-21 0H-29L-32 -19C-38 -25 -39 -34 -34 -40Z", "M-27.9 -38.4L-29.2 -39L-30.9 -39.9L-32.8 -40.8L-34.6 -41.9L-36.3 -43L-37.4 -44L-38.4 -45.3L-39.5 -47.2L-40.4 -49.4L-41.3 -51.6L-42 -53.5L-42.6 -54.8A2.5 2.5 0 0 0 -47.4 -53.2L-47 -51.8L-46.5 -49.8L-45.8 -47.5L-45 -44.9L-43.9 -42.4L-42.6 -40L-40.7 -37.9L-38.7 -36.2L-36.6 -34.7L-34.7 -33.4L-33.1 -32.4L-32.1 -31.6A4 4 0 0 0 -27.9 -38.4Z"], eksen: [[12, -36], [0, 0], [-31, -36]], goz: [22, 32, -29, .72], ic: "M14 -38Q8 -28 16 -21" },
+};
+const LACI = "#1c2740", MAVI = "#2b3f9e", $ = s => document.querySelector(s), SVG = "http://www.w3.org/2000/svg";
+
+/* ---- Shapes. Every shape has three outlines, two eyes and room for hands. A single shape keeps its spare parts inside the first one, so splitting looks like dividing. ---- */
+const N = 96, olcer = document.createElementNS(SVG, "path");
+// Polygon with rounded corners as a path.
+function koseli(p, r) {
+  const n = p.length, yon = (a, b, u) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.min(u, d / 2) / d; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; };
+  return p.map((q, i) => { const a = yon(q, p[(i + n - 1) % n], r), b = yon(q, p[(i + 1) % n], r); return `${i ? "L" : "M"}${a} Q${q} ${b}`; }).join("") + "Z";
+}
+const daire = (r, x = 0, y = 0) => `M${x} ${y - r}A${r} ${r} 0 1 1 ${x - .01} ${y - r}Z`;
+const cubuk = (g, h, r, x = 0, y = 0) => { const e = h * .088; return koseli([[x - g / 2 + e, y - h / 2], [x + g / 2 + e, y - h / 2], [x + g / 2 - e, y + h / 2], [x - g / 2 - e, y + h / 2]], r); };
+// The outline becomes N points that start at the upper left, so that two shapes can be blended point by point.
+function nokta(d) {
+  olcer.setAttribute("d", d);
+  const L = olcer.getTotalLength(), p = Array.from({ length: N }, (_, i) => { const q = olcer.getPointAtLength(L * i / N); return [q.x, q.y]; });
+  const mx = p.reduce((t, q) => t + q[0], 0) / N, my = p.reduce((t, q) => t + q[1], 0) / N;
+  const alan = p.reduce((t, q, i) => { const s = p[(i + 1) % N]; return t + q[0] * s[1] - s[0] * q[1]; }, 0);
+  if (alan < 0) p.reverse();
+  let bas = 0, en = 9;
+  p.forEach((q, i) => { let f = Math.abs(Math.atan2(q[1] - my, q[0] - mx) + 2.6); if (f > Math.PI) f = 2 * Math.PI - f; if (f < en) { en = f; bas = i; } });
+  return p.map((_, i) => p[(bas + i) % N]).flat();
+}
+// bx, by: how far the eyes may wander inside the shape. pv: height of the point it swings from.
+const sekil = (parcalar, goz) => ({ p: [0, 1, 2].map(i => nokta(parcalar[i] || parcalar[0])), halka: 0, isik: 0, ic: 0, icYol: "", bx: 4, by: 3, pv: 0, x1: 0, y1: 0, x2: 0, y2: 0, x3: 0, y3: 0, ...goz });
+const kalemde = (d, w) => [.5 * d + .866 * w, -.866 * d + .5 * w];
+const BAG = { x: 630, y: 420, a: [-115, -48], b: [115, -28] };
+// Half of the thread between two notes, as a thin closed outline.
+const iplik = uc => { const q = t => [uc[0] * (1 - t) * (1 - t) + 2 * t * (1 - t) * uc[0] * .45, uc[1] * (1 - t) * (1 - t)], ust = [], alt = []; for (let i = 0; i <= 14; i++) { const [x, y] = q(i / 14); ust.push([x, y - 2]); alt.unshift([x, y + 2]); } return "M" + [...ust, ...alt].map(v => v.join(" ")).join("L") + "Z"; };
+const SEKIL = {
+  cubuk: sekil([cubuk(88, 30, 8)], { g1: 9.5, g2: 25.5, gy: -.5, gk: 1, bx: 5, by: 3 }),
+  igne: sekil([daire(19, 0, -29), koseli([[-4, -14], [4, -14], [0, 0]], 1), daire(14, 0, -29)], { g1: -6, g2: 7, gy: -30, gk: .9, bx: 4, by: 4 }),
+  zil: sekil(["M0 -27C15 -27 20 -15 20 -2C20 8 24 12 29 19Q30 22 26 22H-26Q-30 22 -29 19C-24 12 -20 8 -20 -2C-20 -15 -15 -27 0 -27Z", daire(7, 0, 23), daire(6, 0, -28)], { g1: -7, g2: 8, gy: -2, gk: 1, pv: -30 }),
+  // Search: a torch and a periscope. The dog is in FIGUR.
+  fener: sekil([koseli([[-11, -68], [11, -68], [11, -34], [21, -10], [-21, -10], [-11, -34]], 4), koseli([[-24, -11], [24, -11], [24, 0], [-24, 0]], 4), koseli([[-7, -75], [7, -75], [7, -66], [-7, -66]], 3)], { g1: -5, g2: 5.5, gy: -36, gk: .9, isik: 1, bx: 2, by: 7, pv: -68 }),
+  periskop: sekil([koseli([[-13, -98], [36, -98], [36, -68], [-13, -68]], 10), koseli([[-10, -76], [10, -76], [10, 0], [-10, 0]], 3), koseli([[31, -102], [40, -102], [40, -64], [31, -64]], 3)], { g1: 5, g2: 20, gy: -83, gk: 1, bx: 5, by: 3 }),
+  periskopSol: sekil([koseli([[-36, -98], [13, -98], [13, -68], [-36, -68]], 10), koseli([[-10, -76], [10, -76], [10, 0], [-10, 0]], 3), koseli([[-40, -102], [-31, -102], [-31, -64], [-40, -64]], 3)], { g1: -20, g2: -5, gy: -83, gk: 1, bx: 5, by: 3 }),
+  top: sekil([daire(17)], { g1: -5, g2: 7, gy: -1, gk: .95, bx: 5, by: 4 }),
+  onay: sekil([koseli([[-38, 2], [-25, -11], [-9, 5], [26, -31], [39, -18], [-9, 31]], 5)], { g1: 5, g2: 15, gy: -1.5, gk: .72, bx: 1, by: 1 }),
+  ayrac: sekil([koseli([[-18, -34], [18, -34], [18, 38], [0, 23], [-18, 38]], 3)], { g1: -7, g2: 7, gy: -10, gk: 1, bx: 4, by: 6, pv: -34 }),
+  // The original drawing, 1.6 times larger.
+  utangac: sekil([cubuk(140.8, 48, 12.8)], { g1: 15.2, g2: 40.8, gy: -.8, gk: 1.6 }),
+  kalem: sekil([koseli([kalemde(20, -12), kalemde(66, -12), kalemde(66, 12), kalemde(20, 12)], 3), koseli([kalemde(18, -11.5), kalemde(18, 11.5), [0, 0]], 1), koseli([kalemde(69, -12), kalemde(80, -12), kalemde(80, 12), kalemde(69, 12)], 4)], { g1: 16, g2: 28, gy: -40, gk: .85, bx: 2, by: 5 }),
+  ip: sekil([daire(17), iplik(BAG.a), iplik(BAG.b)], { g1: -5, g2: 6, gy: 0, gk: .95, bx: 4, by: 4 }),
+  uyku: sekil(["M-62 15C-62 -2 -34 -9 0 -9C34 -9 62 -2 62 15Q0 16 -62 15Z"], { g1: 7, g2: 25, gy: 4, gk: 1.05, bx: 0, by: 0 }),
+};
+for (const [ad, f] of Object.entries(FIGUR)) {
+  const [g1, g2, gy, gk] = f.goz, e = f.eksen;
+  SEKIL[ad] = sekil(f.parca, { g1, g2, gy, gk, ic: f.ic ? 1 : 0, icYol: f.ic, bx: 3, by: 3, x1: e[0][0], y1: e[0][1], x2: e[1][0], y2: e[1][1], x3: e[2][0], y3: e[2][1] });
+}
+const BELGE = { x: 215, y: 250 }, ADLAR = [["Murat Karaçelik", 120, 214, "[İSİM_1]"], ["Nihat Karaçelik", 190, 262, "[İSİM_2]"], ["Çınar Sk. No: 4", 140, 310, "[ADRES_1]"]];
+SEKIL.bolunmus = sekil(ADLAR.map(([, x, y]) => cubuk(124, 28, 4, x + 56 - BELGE.x, y - 5 - BELGE.y)), { g1: ADLAR[0][1] + 84 - BELGE.x, g2: ADLAR[0][1] + 100 - BELGE.x, gy: ADLAR[0][2] - 5 - BELGE.y, gk: 1 });
+
+/* ---- State and clock. Every movement starts from the drawn state, so an interrupted Mim never jumps. ---- */
+const EV = { x: 404, y: 717, r: 0, s: 1 }, DUZ = { ex: 1, ey: 1, goz: 1, el: 0, ara: 0, h1: 0, h2: 0, h3: 0, c2: 0, r1: 0, r2: 0, r3: 0 };
+let S = { x: 0, y: 0, r: 0, s: 1, not: 0, mes: 0, nx: 0, ny: 0, ...DUZ, ...SEKIL.cubuk, ...EV }, gecis = null, bekleyen = null, saat = 0, hiz = 1;
+const kar = (a, b, k) => a + (b - a) * k, sinir = (v, a, b) => Math.max(a, Math.min(b, v));
+const YUMUSAK = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, IN = t => t * t, CIK = t => 1 - (1 - t) * (1 - t), AKIS = t => t * t * (3 - 2 * t);
+// zaman: part of the way in which the shape changes. Going out it turns at the end, coming home at the beginning.
+const GIDIS = [.45, 1], DONUS = [0, .6], TAM = [0, 1];
+function git(ms, sek, ek = {}, { egri = YUMUSAK, zaman = TAM } = {}) {
+  const sonra = { ...S, ...(sek ? { ...DUZ, ...SEKIL[sek] } : {}), ...ek };
+  return new Promise(bitti => { gecis = { once: S, sonra, t: 0, ms, egri, zaman, bitti }; });
+}
+const bekle = (ms, her) => new Promise(bitti => { bekleyen = { t: 0, ms, her, bitti }; });
+function karistir(g, u) {
+  const k = g.egri(u), [z1, z2] = g.zaman, kb = g.zaman === TAM ? k : AKIS(sinir((u - z1) / (z2 - z1), 0, 1)), a = g.once, b = g.sonra, yeni = {};
+  for (const n in b) yeni[n] = n === "icYol" ? (kb < .5 ? a[n] : b[n]) : n === "p" ? a.p.map((q, i) => q.map((v, j) => kar(v, b.p[i][j], kb))) : kar(a[n], b[n], n in SEKIL.cubuk ? kb : k);
+  return yeni;
+}
+
+/* ---- Life: soft body, gaze and blinking. They run beside the movements. ---- */
+const J = { a: 0, b: 0, va: 0, vb: 0 }, G = { x: 0, y: 0, hedef: null, fare: null, kirp: 1600, kapak: 1 };
+const evde = () => !calisan && !gecis && !bekleyen;
+function canlan(dt, vx, vy) {
+  // Dough: speed pulls the body long, a spring brings it back and lets it wobble.
+  const v = Math.hypot(vx, vy), u = .09 * (1 - Math.exp(-v / 1.2)), c2 = v ? (vx * vx - vy * vy) / (v * v) : 0, s2 = v ? 2 * vx * vy / (v * v) : 0;
+  for (let kalan = dt; kalan > 0; kalan -= 4) {
+    const h = Math.min(4, kalan) / 1000;
+    J.va += ((u * c2 - J.a) * 1500 - J.va * 26) * h; J.vb += ((u * s2 - J.b) * 1500 - J.vb * 26) * h;
+    J.a = sinir(J.a + J.va * h, -.12, .12); J.b = sinir(J.b + J.vb * h, -.12, .12);
+  }
+  // The eyes turn to the target before the body leaves; at rest they follow the pointer a little.
+  const h = G.hedef || (evde() ? G.fare : null), dx = h ? h.x - S.x : 0, dy = h ? h.y - S.y : 0, uz = Math.hypot(dx, dy), guc = h ? Math.min(1, uz / 120) * (G.hedef ? 1 : .7) : 0, k = 1 - Math.exp(-dt / 45);
+  G.x += ((uz ? dx / uz * guc : 0) - G.x) * k; G.y += ((uz ? dy / uz * guc : 0) - G.y) * k;
+  G.kirp -= dt;
+  G.kapak = G.kirp < 0 ? Math.max(.08, Math.abs(G.kirp + 75) / 75) : 1;
+  if (G.kirp < -150) { G.kapak = 1; G.kirp = Math.random() < .2 ? 120 : 2200 + Math.random() * 2600; }
+}
+function ilerle(dt) {
+  dt *= hiz; saat += dt;
+  const x = S.x, y = S.y;
+  if (gecis) {
+    const g = gecis; g.t = Math.min(g.t + dt, g.ms);
+    S = karistir(g, g.t / g.ms);
+    if (g.t >= g.ms) { S = g.sonra; gecis = null; g.bitti(); }
+  } else if (bekleyen) {
+    const b = bekleyen; b.t = Math.min(b.t + dt, b.ms); b.her?.(b.t / b.ms, b.t);
+    if (b.t >= b.ms) { bekleyen = null; b.bitti(); }
+  }
+  if (dt > 0) canlan(dt, (S.x - x) / dt, (S.y - y) / dt);
+  cizMim();
+}
+
+/* ---- Drawing of Mim ---- */
+// Gloves that come in from both sides. Each finger: root x, y, length, angle, extra angle while peeking.
+const PARMAK = [[-2, -14.5, 29, -9, -36], [3, -5, 35, -3, -25], [3, 5, 35, 3, 25], [-1, 14.5, 30, 8, 36]], ELX = [-7, 63], EL_ACIK = "#eef3f7";
+const elHtml = () => `<g class="el"><ellipse cy="1" rx="18" ry="21" fill="${LACI}" stroke="${LACI}" stroke-width="5"/>${PARMAK.map(([, , b]) => `<g class="pr"><rect x="-8" y="-5.800" width="${b + 8}" height="11.600" rx="5.800" fill="${EL_ACIK}" stroke="${LACI}" stroke-width="2.600"/></g>`).join("")}<ellipse cy="1" rx="17" ry="20" fill="${EL_ACIK}"/></g>`;
+const yol = q => { let d = "M"; for (let i = 0; i < q.length; i += 2) d += (i ? "L" : "") + q[i].toFixed(1) + " " + q[i + 1].toFixed(1); return d + "Z"; };
+let M;
+function cizMim() {
+  const kok = Math.sqrt(1 - J.a * J.a - J.b * J.b), m1 = (1 + J.a) / kok, m2 = J.b / kok, m4 = (1 - J.a) / kok;
+  // Close to the floor the body is squeezed from above: its lower edge stays on the line.
+  const yer = Math.max(0, 1 - Math.abs(S.y - EV.y) / 30) * 15 * S.s * (1 - m4 * S.ey);
+  M.kok.setAttribute("transform", `translate(${S.x} ${S.y + yer}) matrix(${m1} ${m2} ${m2} ${m4} 0 0) scale(${S.s * S.ex} ${S.s * S.ey}) rotate(${S.r} 0 ${S.pv})`);
+  M.parca.forEach((e, i) => { e.setAttribute("d", yol(S.p[i])); e.setAttribute("transform", `translate(${i === 1 ? S.c2 : 0} ${-S["h" + (i + 1)]}) rotate(${S["r" + (i + 1)]} ${S["x" + (i + 1)]} ${S["y" + (i + 1)]})`); });
+  M.gozler.setAttribute("transform", `rotate(${S.r1} ${S.x1} ${S.y1})`); M.ic.setAttribute("d", S.icYol || "M0 0"); M.ic.setAttribute("opacity", S.icYol ? S.ic ** 6 : 0);
+  M.goz.forEach((e, i) => { const g = 7 * S.gk, h = 13 * S.gk * Math.max(.1, S.goz * G.kapak); e.setAttribute("x", S["g" + (i + 1)] - g / 2 + G.x * S.bx); e.setAttribute("y", S.gy - h / 2 - S.h1 + G.y * S.by); e.setAttribute("width", g); e.setAttribute("height", h); e.setAttribute("rx", Math.min(g, h) / 2); });
+  M.halka.setAttribute("opacity", S.halka * S.halka); M.isik.setAttribute("opacity", S.isik ** 4 * .6);
+  M.el.forEach((e, i) => {
+    const yon = i ? -1 : 1, b = .86 * Math.min(1, .5 + S.el * .5);
+    e.setAttribute("transform", `translate(${ELX[i] - yon * (1 - S.el) * 46 + (i ? S.ara * 5 : 0)} -1) scale(${yon * b} ${b})`); e.setAttribute("opacity", Math.min(1, S.el * 2.5)); e.style.visibility = S.el < .02 ? "hidden" : "visible";
+    e.querySelectorAll(".pr").forEach((p, j) => { const [x, y, , aci, ek] = PARMAK[j]; p.setAttribute("transform", `translate(${x} ${y}) rotate(${aci + (i ? S.ara * ek : 0)})`); });
+  });
+  if (S.mes) $("#mesaj").setAttribute("transform", `translate(${S.nx} ${S.ny})`);
+  if (S.not) $("#yeninot").setAttribute("transform", `translate(${S.nx} ${S.ny})`);
+}
+
+/* ---- The page around Mim ---- */
+const yazi = (x, y, b, m, ek = "") => `<text x="${x}" y="${y}" font-size="${b}" ${ek}>${m}</text>`, KALIN = 'font-weight="600"', SOLUK = 'style="fill:#48536c"';
+const kagit = (x, y, g, h, renk = "#fff", r = 3) => `<rect x="${x}" y="${y + 4}" width="${g}" height="${h}" rx="${r}" fill="${LACI}" opacity=".12"/><rect x="${x}" y="${y}" width="${g}" height="${h}" rx="${r}" fill="${renk}"/>`;
+const cizgi = (x, y, g) => `<rect x="${x}" y="${y}" width="${g}" height="7" rx="3.500" fill="#d5dae2"/>`;
+const igne = (x, y) => `<path d="M${x - 2.4} ${y - 5}L${x} ${y + 4}L${x + 2.4} ${y - 5}Z" fill="${LACI}"/><circle cx="${x}" cy="${y - 12}" r="9" fill="${LACI}"/>`;
+const g = (id, ic) => `<g class="g" id="${id}" opacity="0">${ic}</g>`;
+const NOT = { x: 560, y: 226 };
+function kur() {
+  $("#pano").innerHTML = `<rect width="1180" height="56" fill="#fff"/>${yazi(28, 35, 18, "Saklı", 'font-weight="700"')}${yazi(92, 35, 17, "Karaçelik, işçilik alacağı", KALIN)}
+  <rect x="850" y="10" width="300" height="36" rx="8" fill="#fff" stroke="#a9b2c3"/>${yazi(866, 34, 15, "Bu dosyada ara", SOLUK + ' class="g" id="arabos"')}${g("arama", yazi(866, 34, 15, "kapı kaydı") + yazi(1070, 34, 14, "1 sonuç", SOLUK))}
+  ${kagit(70, 110, 290, 330)}${yazi(94, 146, 16, "Bilirkişi raporu", KALIN)}${cizgi(94, 166, 180)}${ADLAR.map(([ad, x, y]) => yazi(x, y, 16, ad)).join("")}${cizgi(250, 205, 86)}${cizgi(94, 253, 80)}${cizgi(270, 301, 66)}${cizgi(94, 346, 220)}${cizgi(94, 366, 160)}
+  ${g("ortu", ADLAR.map(([, x, y, e]) => `<path d="${cubuk(124, 28, 4, x + 56, y - 5)}" fill="${LACI}"/><text x="${x + 56}" y="${y}" font-size="14" text-anchor="middle" style="fill:#fff">${e}</text>`).join(""))}
+  <g class="g" id="onaysiz">${`<rect x="250" y="388" width="90" height="36" rx="8" fill="${MAVI}"/><text x="295" y="411" font-size="15" text-anchor="middle" style="fill:#fff;font-weight:600">Onayla</text>`}</g>
+  ${kagit(420, 380, 190, 100, "#b5daf5", 1)}${yazi(434, 408, 13, "Olay", SOLUK)}${yazi(434, 430, 15, "Temmuzda dört")}${yazi(434, 450, 15, "cumartesi çalışılmış.")}${igne(515, 384)}
+  ${kagit(650, 400, 190, 100, "#c3e6ae", 1)}${g("bulundu", `<rect x="647" y="397" width="196" height="106" rx="3" fill="none" stroke="${MAVI}" stroke-width="4"/>`)}${yazi(664, 428, 13, "Delil", SOLUK)}${yazi(664, 450, 15, "Kapı kaydı 47 saat,")}${yazi(664, 470, 15, "ödenen 12 saat.")}${igne(745, 404)}${g("bag", `<path d="${iplik(BAG.a)}${iplik(BAG.b)}" transform="translate(${BAG.x} ${BAG.y})" fill="${LACI}"/>`)}
+  ${kagit(880, 110, 270, 176)}${yazi(902, 144, 16, "Hatırlatmalar", KALIN)}<circle cx="914" cy="178" r="10" fill="#fff" stroke="${MAVI}" stroke-width="2.500"/>${yazi(936, 183, 15, "Müvekkili ara")}${yazi(936, 203, 13, "Bugün 17.12", SOLUK)}${g("simdi", `<rect x="1046" y="190" width="54" height="20" rx="4" fill="${LACI}"/><text x="1073" y="205" font-size="13" text-anchor="middle" style="fill:#fff">Şimdi</text>`)}
+  ${g("tik", `<circle cx="914" cy="178" r="11" fill="${MAVI}"/><path d="M909 178l4 4l7 -8" fill="none" stroke="#fff" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/><path d="M936 178H1030" stroke="${LACI}" stroke-width="2"/>`)}<circle cx="914" cy="240" r="10" fill="#fff" stroke="${MAVI}" stroke-width="2.500"/>${yazi(936, 245, 15, "İtiraz dilekçesini oku")}${yazi(936, 265, 13, "30.12.2026 09.30", SOLUK)}
+  ${kagit(900, 350, 230, 260)}${yazi(922, 392, 16, "Rapora itiraz", KALIN)}${yazi(922, 414, 16, "dilekçesi", KALIN)}<clipPath id="yazilan"><rect id="yazipay" x="918" y="500" width="0" height="30"/></clipPath>${g("taslak", `<g clip-path="url(#yazilan)">${yazi(922, 522, 15, "Rapor eksik incelenmiştir.")}</g>`)}${[440, 460, 480, 540, 556].map((y, i) => cizgi(922, y, [180, 150, 170, 180, 110][i])).join("")}${g("ayrac", `<path transform="translate(1088 382)" d="${koseli([[-18, -34], [18, -34], [18, 38], [0, 23], [-18, 38]], 3)}" fill="${LACI}"/>` + yazi(922, 584, 14, "Kaldığınız yer: 4. sayfa", KALIN))}
+  ${kagit(330, 560, 520, 230, "#fff", 10)}${g("cevap", yazi(354, 626, 15, "Rapor yalnız bordrodaki 12 saati esas almış.") + yazi(354, 650, 15, "Kapı kaydında 47 saat görünüyor."))}<rect x="350" y="732" width="390" height="42" rx="8" fill="#fff" stroke="#a9b2c3"/>${yazi(366, 758, 15, "Bu dosya hakkında yazın", SOLUK + ' id="kutubos"')}<rect x="750" y="732" width="84" height="42" rx="8" fill="${MAVI}"/><text x="792" y="758" font-size="15" text-anchor="middle" style="fill:#fff;font-weight:600">Gönder</text>
+  ${g("soz", `<text x="514" y="716" font-size="15" font-weight="600" id="sozyazi"></text>`)}<g id="mesaj" transform="translate(354 594)">${yazi(0, 0, 16, "Raporda ne eksik?", KALIN)}</g>
+  <g id="yeninot" opacity="0">${kagit(-90, -96, 180, 96, "#ffe37a", 1)}${yazi(-76, -70, 13, "Soru", SOLUK)}${yazi(-76, -48, 15, "İşveren olayı hangi")}${yazi(-76, -28, 15, "gün öğrendi?")}</g>${g("yeniigne", igne(NOT.x, NOT.y - 90))}
+  <g id="mim"><g id="isik"><path d="M-20 -2H20L66 128Q0 146 -66 128Z" fill="#ffe37a"/></g><path/><path/><path/><circle r="24" fill="none" stroke="#fff" stroke-width="2.500"/><g><path id="ic" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/></g><g id="gozler"><rect fill="#fff"/><rect fill="#fff"/></g>${elHtml()}${elHtml()}</g>`;
+  const k = $("#mim"), yollar = k.querySelectorAll(":scope > path");
+  yollar.forEach(e => e.setAttribute("fill", LACI));
+  M = { kok: k, parca: [...yollar], halka: k.querySelector("circle"), ic: $("#ic"), gozler: $("#gozler"), isik: $("#isik"), goz: [...k.querySelectorAll("#gozler rect")], el: [...k.querySelectorAll(".el")] };
+}
+const goster = (id, v = true) => $("#" + id).setAttribute("opacity", v ? 1 : 0);
+const soz = m => { goster("soz", !!m); if (m) $("#sozyazi").textContent = m; };
+const notYerinde = (aci = 0) => $("#yeninot").setAttribute("transform", `translate(${NOT.x} ${NOT.y}) rotate(${aci} 0 -96)`);
+const mesajYerinde = () => { $("#mesaj").setAttribute("transform", "translate(354 594)"); goster("kutubos"); };
+const yaziPay = o => $("#yazipay").setAttribute("width", 200 * o);
+
+/* ---- Events: [id, name, sentence, start of the page state, movement, end of the page state] ---- */
+const bak = (x, y) => { G.hedef = x === undefined ? null : { x, y }; };
+// Looks at the target and dips a little before leaving.
+const kalk = (x, y) => { bak(x, y); return git(110, null, { r: 0, h1: 0, h2: 0, h3: 0, c2: 0, ex: 1.05, ey: .9 }, { egri: CIK }); };
+async function eve(ms = 380) {
+  bak(EV.x, EV.y + 200); await git(ms, "cubuk", { ...EV }, { zaman: DONUS });
+  bak(); await git(60, null, { ex: 1.05, ey: .9 }, { egri: CIK }); await git(110, null, { ...EV, ...DUZ });
+}
+const evdenBasla = () => Math.hypot(S.x - EV.x, S.y - EV.y) > 2 ? eve(260) : null;
+const OLAYLAR = [
+  ["belge", "Belge geldi", "Belgeye gider, üçe bölünür, adları örter. Örtüler kalır.",
+    () => { goster("ortu", false); goster("onaysiz"); },
+    async () => { await kalk(BELGE.x, BELGE.y); await git(380, null, { ...BELGE, ex: 1, ey: 1 }); await git(260, "bolunmus", { ...BELGE }); goster("ortu"); bak(BELGE.x + 100, BELGE.y + 90); await bekle(320); await eve(420); },
+    () => goster("ortu")],
+  ["onay", "Onay bekleniyor", "Elleriyle gözünü kapatır, parmak arasından bakar. Yakalanınca hemen kapatır.",
+    () => { goster("ortu"); goster("onaysiz"); },
+    async () => {
+      await evdenBasla(); await git(300, "utangac", { y: 708, el: 1 }); await bekle(170);
+      soz("Bakabilir miyim?"); await git(200, null, { ara: 1, r: -3, goz: .9 }); bak(300, 400); await bekle(230); bak(900, 700); await bekle(230);
+      soz("Bakmıyordum!"); bak(); await git(70, null, { ara: 0, r: 0, ex: 1.04, ey: .92 }, { egri: CIK }); await git(110, null, { ex: 1, ey: 1 }); await bekle(230); await git(300, "cubuk", { ...EV });
+    }, () => soz("")],
+  ["cevap", "Cevap bekleniyor", "", () => { goster("cevap", false); goster("kutubos", false); $("#mesaj").setAttribute("transform", "translate(366 758)"); }, null, () => { mesajYerinde(); goster("cevap"); }],
+  ["not", "Yeni not geldi", "Notu götürür, yuvarlak iğne olup tutturur. Gözsüz iğne kalır, Mim aşağı iner.",
+    () => { goster("yeniigne", false); goster("yeninot"); },
+    async () => {
+      await evdenBasla(); S = { ...S, not: 1, nx: EV.x, ny: EV.y + 100 }; await kalk(NOT.x, NOT.y - 96);
+      await git(400, "igne", { x: NOT.x, y: NOT.y - 92, nx: NOT.x, ny: NOT.y }, { zaman: GIDIS }); S = { ...S, not: 0 }; notYerinde(); bak(NOT.x, NOT.y + 100);
+      await git(70, null, { y: NOT.y - 86, ex: 1.06, ey: .9, goz: .7 }, { egri: IN }); goster("yeniigne"); await git(110, null, { ex: 1, ey: 1, goz: 1 });
+      bak(NOT.x + 60, NOT.y + 100); await bekle(300, o => notYerinde(Math.sin(o * Math.PI * 2) * 1.2 * (1 - o))); await eve();
+    }, () => { goster("yeninot"); notYerinde(); goster("yeniigne"); }],
+  ["bag", "İki not bağlandı", "İki iğnenin arasında esneyip ip olur, titreşir. Bağ çizgisi kalır.",
+    () => goster("bag", false),
+    async () => {
+      await kalk(BAG.x, BAG.y); await git(360, null, { x: BAG.x, y: BAG.y, ex: 1, ey: 1 }); bak(515, 380); await git(240, "ip"); goster("bag"); bak(745, 400);
+      await bekle(360, o => { S.y = BAG.y + Math.sin(o * Math.PI * 5) * 5 * (1 - o); }); await eve();
+    }, () => goster("bag")],
+  ["arama", "Arama yapıldı", "", () => { goster("arama"); goster("arabos", false); goster("bulundu", false); }, null, () => goster("bulundu")],
+  ["zil", "Hatırlatma vakti", "Zil olur, tepesinden sallanır, tokmağı ters yana gider. Ses çıkmaz.",
+    () => { goster("simdi", false); goster("tik", false); },
+    async () => { await kalk(1090, 150); await git(400, "zil", { x: 1090, y: 152, s: 1.05 }, { zaman: GIDIS }); goster("simdi"); bak(960, 178); await bekle(680, o => { const a = Math.sin(o * Math.PI * 6) * 15 * (1 - o); S.r = a; S.c2 = a * .4; }); await eve(420); },
+    () => goster("simdi")],
+  ["kalem", "Taslak yazılıyor", "Kalem olur, satırı yazar. Yazı kalır, onay sizde.",
+    () => { goster("taslak"); yaziPay(0); },
+    async () => {
+      await kalk(922, 520); await git(400, "kalem", { x: 922, y: 522, s: .95 }, { zaman: GIDIS }); bak(1100, 620);
+      await bekle(640, (o, t) => { S.x = 922 + 182 * o; S.y = 522 - Math.abs(Math.sin(t / 32)) * 4 * Math.min(1, (1 - o) * 8); S.r = Math.sin(t / 45) * 2.5 * Math.min(1, (1 - o) * 8) * Math.min(1, o * 8); yaziPay(o); }); await eve(420);
+    }, () => { goster("taslak"); yaziPay(1); }],
+  ["bitti", "İş bitti", "Onay işareti olur, hafifçe zıplar, dairenin içine oturur.",
+    () => { goster("tik", false); },
+    async () => {
+      await kalk(914, 178); await git(400, "onay", { x: 914, y: 176, s: 1.1 }, { zaman: GIDIS });
+      for (const [h, ms] of [[14, 120], [5, 80]]) { await git(ms, null, { y: 176 - h, ex: .97, ey: 1.04 }, { egri: CIK }); await git(ms, null, { y: 176, ex: 1.05, ey: .93 }, { egri: IN }); }
+      await git(130, null, { y: 178, s: .5, ex: 1, ey: 1 }, { egri: IN }); goster("tik"); goster("simdi", false); await eve(420);
+    }, () => { goster("tik"); goster("simdi", false); }],
+  ["ayrac", "Kaldığınız yer", "Ayraç olur, sayfaya takılır, hafifçe sallanır. Sade ayraç kalır.",
+    () => goster("ayrac", false),
+    async () => { await kalk(1088, 380); await git(400, "ayrac", { x: 1088, y: 350 }, { zaman: GIDIS }); bak(960, 440); await git(170, null, { y: 382 }, { egri: IN }); await bekle(420, o => { S.r = Math.sin(o * Math.PI * 4) * 6 * (1 - o); }); goster("ayrac"); await eve(420); },
+    () => goster("ayrac")],
+  ["uyku", "Gün bitti", "Olduğu yere yayılır, gözlerini kapatır, soluk alır.",
+    () => {},
+    async () => { await evdenBasla(); bak(EV.x, EV.y + 200); await git(420, "uyku", { ...EV, goz: .1 }); soz("Bugün bitti."); await bekle(1000, o => { S.ey = 1 + Math.sin(o * Math.PI * 4) * .08; S.ex = 1 - Math.sin(o * Math.PI * 4) * .03; }); bak(); await git(300, "cubuk", { ...EV }); },
+    () => soz("")],
+];
+// Two events have several candidates: [sentence, movement].
+// Rolls into a ball on the way, then opens into a figure that stands on (x, y).
+async function acil(sek, x, y, ek = {}) {
+  await git(340, "top", { x, y: y - 17, s: 1, ...ek }, { zaman: GIDIS }); await git(60, null, { ex: 1.06, ey: .9 }, { egri: CIK }); await git(270, sek, { x, y }, { egri: CIK });
+}
+// A calm endless movement: f gets the angle of a full turn; the swing grows in the beginning and fades at the end, so repeats have no seam.
+const dongu = (tur, kac, f) => bekle(tur * kac, (o, t) => f(t / tur * Math.PI * 2, Math.min(1, t / 250, (tur * kac - t) / 250)));
+// Mim takes the message into the talk, thinks there and leaves when the answer comes.
+const dusun = (sek, hareket) => async () => {
+  await evdenBasla(); S = { ...S, mes: 1, nx: 366, ny: 758 }; await kalk(430, 650);
+  await acil(sek, 440, 705, { nx: 354, ny: 594 }); S = { ...S, mes: 0 }; mesajYerinde();
+  await dongu(2000, 2, (a, g) => { hareket(a, g); bak(S.x + Math.sin(a) * 200, S.y - 160 - Math.cos(a) * 60); });
+  goster("cevap"); await eve();
+};
+const ADAY = {
+  cevap: [
+    ["A: Düşünen Adam. Eli çenesinde oturur, başını ağır ağır sallar.", dusun("dusunenAdam", (a, g) => { S.r1 = Math.sin(a) * 4 * g; S.ey = 1 + Math.sin(a * 2) * .012 * g; })],
+    ["B: Kedi. Oturup bekler, yalnız kuyruğu ve başı oynar.", dusun("kedi", (a, g) => { S.r2 = Math.sin(a) * 11 * g; S.r1 = Math.sin(a + 1) * 5 * g; })],
+    ["C: Kuluçka. Tavuk olup sorunun üstüne yatar, cevap çıkınca kalkar.", dusun("kulucka", (a, g) => { S.r1 = Math.sin(a) * 7 * g; S.r2 = Math.sin(a * 2) * 1.6 * g; S.h2 = (1 - Math.cos(a * 2)) * .8 * g; })],
+    ["D: Ahtapot. Kolları ayrı ayrı kıpırdar, aynı anda çok şey düşünür.", dusun("ahtapot", (a, g) => { S.r2 = Math.sin(a) * 7 * g; S.r3 = Math.sin(a + 1.6) * 7 * g; S.r1 = Math.sin(a) * 2.5 * g; S.h1 = (1 - Math.cos(a)) * 1.2 * g; })],
+  ],
+  arama: [
+    ["A: El feneri. Işığını notların üstünde gezdirir, bulduğunda durur.", async () => {
+      await kalk(520, 350); await git(360, "fener", { x: 515, y: 362, s: .9 }, { zaman: GIDIS }); bak(515, 460); await git(130, null, { r: 9 }); await git(130, null, { r: -7 });
+      bak(745, 460); await git(330, null, { x: 745, y: 378, r: 0 }); goster("bulundu"); await git(80, null, { ey: .94, ex: 1.04 }); await git(100, null, { ey: 1, ex: 1 }); await bekle(160); await eve();
+    }],
+    ["B: Periskop. Sohbetin arkasından yükselir, sola sağa döner, bulunca bakakalır.", async () => {
+      await kalk(620, 500); await git(360, "periskopSol", { x: 625, y: 562, s: .95 }, { zaman: GIDIS }); bak(480, 420); await bekle(220);
+      bak(800, 440); await git(230, "periskop"); await bekle(130); goster("bulundu"); await git(80, null, { goz: 1.2, ey: 1.05 }, { egri: CIK }); await git(110, null, { goz: 1, ey: 1 }); await bekle(180); await eve();
+    }],
+    ["C: İz süren köpek. Notların üstünde koklayarak yürür, bulunca başını kaldırır.", async () => {
+      await kalk(460, 340); await acil("izSuren", 455, 379); bak(600, 420);
+      await bekle(250, (o, t) => { S.x = 455 + 95 * AKIS(o); S.h1 = Math.abs(Math.sin(o * Math.PI * 3)) * 3; S.r3 = Math.sin(o * Math.PI * 4) * 10; });
+      await git(180, null, { x: 690, y: 399, h1: 0, r3: 0 }); goster("bulundu"); bak(745, 300); await git(90, null, { r1: -22 }, { egri: CIK }); await bekle(190, o => { S.r3 = Math.sin(o * Math.PI * 6) * 16 * (1 - o); }); await eve(320);
+    }],
+  ],
+};
+const secili = { cevap: 0, arama: 0 };
+let calisan = null, turda = false;
+const sakin = () => $("#sakin").checked;
+// Finishes the page part of a running event at once: work never waits for the drawing.
+function kes() { if (calisan) { const c = calisan; calisan = null; c[5](); } gecis = bekleyen = null; bak(); soz(""); if (S.not) { S = { ...S, not: 0 }; notYerinde(); } if (S.mes) { S = { ...S, mes: 0 }; mesajYerinde(); } }
+async function oynat(id) {
+  kes();
+  const o = OLAYLAR.find(x => x[0] === id), aday = ADAY[id]?.[secili[id]];
+  $("#durum").textContent = aday ? aday[0] : o[2]; isaretle(id); o[3]();
+  if (sakin()) { o[5](); sifirla(); return; }
+  calisan = o; const t0 = saat;
+  await (aday ? aday[1] : o[4])();
+  if (calisan === o) { calisan = null; o[5](); }
+  return saat - t0;
+}
+const sifirla = () => { S = { ...S, ...DUZ, ...SEKIL.cubuk, ...EV, not: 0 }; Object.assign(J, { a: 0, b: 0, va: 0, vb: 0 }); Object.assign(G, { x: 0, y: 0, kapak: 1 }); cizMim(); };
+const isaretle = id => document.querySelectorAll("[data-olay]").forEach(b => b.setAttribute("aria-current", b.dataset.olay === id));
+function temizle() { kes(); for (const id of ["ortu", "cevap", "yeninot", "yeniigne", "arama", "bulundu", "simdi", "tik", "ayrac", "bag", "taslak"]) goster(id, false); goster("arabos"); goster("onaysiz"); }
+let sira = 0;
+async function hepsi() {
+  const benim = ++sira; temizle(); turda = true; $("#hepsi").textContent = "Durdur";
+  for (const o of OLAYLAR) {
+    await oynat(o[0]); if (benim !== sira) return;
+    if (sakin()) await new Promise(r => setTimeout(r, 1200)); else await bekle(420);
+    if (benim !== sira) return;
+  }
+  durdur();
+}
+function durdur() { sira++; turda = false; $("#hepsi").textContent = "Hepsini oynat"; }
+const cizOlaylar = () => { $("#olaylar").innerHTML = OLAYLAR.map(o => `<div class="olay"><button data-olay="${o[0]}">${o[1]}</button>${(ADAY[o[0]] || []).map((a, i) => `<button class="aday" data-aday="${o[0]} ${i}" aria-pressed="${secili[o[0]] === i}" aria-label="${o[1]}, seçenek ${"ABCD"[i]}">${"ABCD"[i]}</button>`).join("")}</div>`).join(""); };
+cizOlaylar();
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "hepsi") { if (!turda) return hepsi(); durdur(); kes(); return sakin() ? cizMim() : eve(); }
+  if (b.dataset.olay) { durdur(); oynat(b.dataset.olay); }
+  if (b.dataset.aday) { const [id, i] = b.dataset.aday.split(" "); secili[id] = +i; durdur(); cizOlaylar(); oynat(id); $(`[data-aday="${b.dataset.aday}"]`).focus(); }
+  if (b.dataset.hiz) hizSec(b.dataset.hiz);
+});
+function hizSec(h) { hiz = +h; document.querySelectorAll("[data-hiz]").forEach(b => b.setAttribute("aria-pressed", b.dataset.hiz === h)); }
+$("#sakin").onchange = () => { document.body.classList.toggle("sakin", sakin()); durdur(); kes(); sifirla(); };
+if (matchMedia("(prefers-reduced-motion:reduce)").matches) { $("#sakin").checked = $("#sakin").disabled = true; document.body.classList.add("sakin"); }
+$("#pano").addEventListener("pointermove", e => { const m = $("#pano").getScreenCTM().inverse(); G.fare = { x: e.clientX * m.a + m.e, y: e.clientY * m.d + m.f }; });
+$("#pano").addEventListener("pointerleave", () => { G.fare = null; });
+kur(); hizSec(".65"); cizMim(); $("#durum").textContent = "Bir olaya basın. Olay sürerken başka birine de basabilirsiniz.";
+let onceki = performance.now(), elle = false;
+function kare(t) { const dt = Math.min(50, t - onceki); onceki = t; if (!elle && !sakin()) ilerle(dt); requestAnimationFrame(kare); }
+requestAnimationFrame(kare);
+</script></body></html>
