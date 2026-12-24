@@ -1,0 +1,10 @@
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Ana sayfa seçenekleri</title>
+<style>body{margin:0;height:100vh;display:grid;grid-template-rows:48px 1fr;font:15px "Segoe UI Variable Text","Segoe UI",sans-serif;background:#2b2b2b;color:#fff}nav{display:flex;align-items:center;gap:8px;padding:0 14px}button{font:inherit;color:#fff;background:none;border:1px solid #888;border-radius:6px;padding:6px 14px;cursor:pointer}button[aria-pressed=true]{background:#fff;color:#111}button:focus-visible{outline:2px solid #9db4ff;outline-offset:2px}span{margin-left:auto;color:#ccc}iframe{width:100%;height:100%;border:0;background:#fff}</style></head>
+<body><nav><button data-s="a">A: Çalışma alanı</button><button data-s="b">B: Karşılama</button><button data-s="c">C: Günün akışı</button><span>Bu çubuk uygulamada yok. Kısayol: 1, 2, 3</span></nav><iframe id="f" title="Ana sayfa seçeneği"></iframe>
+<script>
+const dugmeler = [...document.querySelectorAll("button")];
+function goster(s) { document.getElementById("f").src = `ana-${s}.html`; dugmeler.forEach(b => b.setAttribute("aria-pressed", b.dataset.s === s)); location.hash = s; }
+dugmeler.forEach(b => b.onclick = () => goster(b.dataset.s));
+addEventListener("keydown", e => { const s = { 1: "a", 2: "b", 3: "c" }[e.key]; if (s) goster(s); });
+goster(["a", "b", "c"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "a");
+</script></body></html>

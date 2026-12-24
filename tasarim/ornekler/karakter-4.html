@@ -1,0 +1,361 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Saklı: Mim araştırıyor</title><style>:root{--zemin:#d3dcdf;--yuzey:#fff;--murekkep:#17223b;--soluk:#48536c;--vurgu:#2a3f9d;--vurgu2:#1e2f7c;--acil:#a5183a;--uzeri:#e8ecf6;--cizgi:#c3ccd4;--cizgi2:#76829a;--g1:0 1px 1px #17223b29,0 3px 6px #17223b1a;--g2:0 1px 1px #17223b2e,0 8px 16px #17223b24;--g3:0 2px 4px #17223b1f,0 18px 44px #17223b38}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;margin:0}body{background:var(--zemin);color:var(--murekkep);font:400 15px/1.45 "Segoe UI Variable Text","Segoe UI",sans-serif}
+h1,h2,h3{font-family:"Segoe UI Variable Display","Segoe UI",sans-serif;margin:0;line-height:1.2;font-weight:650}button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;border-radius:8px;padding:8px 12px;display:inline-flex;align-items:center;gap:8px;transition:background .12s,transform .08s}button:hover{background:var(--uzeri)}button:active{transform:translateY(1px)}:focus-visible{outline:2px solid var(--vurgu);outline-offset:2px}
+.ik{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}.ik .f{fill:currentColor;stroke:none}
+.birincil{background:var(--vurgu);color:#fff;font-weight:600}.birincil:hover{background:var(--vurgu2)}.ikincil{border:1px solid var(--cizgi2);background:#fff}.tehlike{color:var(--acil);border:1px solid var(--acil);background:#fff}.bag{color:var(--vurgu);font-weight:600}button:disabled{background:#dfe4e9;color:#5a6478;cursor:default}
+#ust{height:56px;background:#fff;display:flex;align-items:center;gap:6px;padding:0 20px;box-shadow:0 1px 0 var(--cizgi)}#ust .ad{font:700 19px/1 "Segoe UI Variable Display","Segoe UI";margin:0 20px 0 10px}#ust .b{flex:1}#ust .ik{color:var(--soluk)}
+.dava{--k:#efa3ae;--ka:#cf7585}.icra{--k:#f0ce62;--ka:#cfa437}.sozlesme{--k:#9ccb9b;--ka:#6ea571}.danisma{--k:#93bfe3;--ka:#5f94c0}
+.anahtar i{width:36px;height:20px;border-radius:10px;background:var(--cizgi2);position:relative;transition:background .15s}.anahtar i::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:translate .15s}.anahtar[aria-checked=true] i{background:var(--vurgu)}.anahtar[aria-checked=true] i::after{translate:16px 0}
+.etiket{background:var(--vurgu);color:#fff;border-radius:4px;padding:1px 7px;font-weight:600;font-size:.92em;white-space:nowrap}
+.kare{flex:none;width:20px;height:20px;padding:0;border:2px solid var(--vurgu);border-radius:50%;display:grid;place-items:center;color:transparent;margin-top:1px}.kare[aria-pressed=true]{background:var(--vurgu);color:#fff}
+/* folder: back cover carries the tab, a page peeks out, front cover holds the text */
+.dosya{position:relative;display:block;text-align:left;padding:26px 0 0;border-radius:10px;perspective:900px;width:100%}.dosya:hover{background:none}.dosya:active{transform:none}.dosya .arka{position:absolute;inset:26px 0 0;background:var(--ka);border-radius:0 10px 10px 10px;box-shadow:var(--g2)}.dosya .kulak{position:absolute;left:0;top:0;height:27px;background:var(--ka);border-radius:8px 8px 0 0;padding:4px 14px 0;font-size:13px;font-weight:600;line-height:20px}.dosya .kagit{position:absolute;left:12px;right:12px;top:31px;height:60px;background:#fff;border-radius:2px;transition:transform .22s cubic-bezier(.2,.8,.3,1)}.dosya .on{position:relative;display:flex;flex-direction:column;margin-top:12px;min-height:178px;background:var(--k);border-radius:6px 6px 10px 10px;padding:14px 16px 12px;transform-origin:50% 100%;transition:transform .22s cubic-bezier(.2,.8,.3,1);box-shadow:0 -1px 0 #ffffff80 inset,0 -2px 3px #17223b1f}.dosya:is(:hover,:focus-visible,.parla) .on{transform:rotateX(-9deg)}.dosya:is(:hover,:focus-visible,.parla) .kagit{transform:translateY(-6px)}
+.dosya strong{font:650 19px/1.25 "Segoe UI Variable Display","Segoe UI"}.dosya .no{font-size:14px}.sure{display:flex;align-items:stretch;background:#fff;border-radius:2px;margin-top:auto;font-size:14px;line-height:1.3;min-height:48px;box-shadow:var(--g1)}.sure b{display:grid;place-content:center;text-align:center;width:52px;flex:none;font:700 20px/1 "Segoe UI Variable Display","Segoe UI";border-right:1px dashed var(--cizgi)}.sure b small{font:400 12px/1.2 "Segoe UI"}.sure span{padding:6px 10px;align-self:center}.sure.acil b{background:var(--acil);color:#fff;border-radius:2px 0 0 2px;border:0}.sayilar{display:flex;gap:14px;font-size:13px;padding-top:10px}.sayilar span{display:flex;align-items:center;gap:5px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+:root{--zemin:#d5dde1;--soluk:#3f4a64;--mim:#1c2740}
+body{display:flex;flex-direction:column}#ust{flex:none}#ust .ad{font-size:22px;margin:0 18px 0 4px;padding:6px 8px}main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr);overflow:hidden}
+.masa{overflow:auto;padding:22px 30px 40px}.dbas{display:flex;align-items:center;gap:12px;margin-bottom:14px;line-height:1.3}.dbas strong{font-size:17px;display:block}small{font-size:14px;color:var(--soluk)}.kagit5{background:#fff;border-radius:2px;box-shadow:var(--g2);padding:34px 38px;font:15px/1.85 Cambria,Georgia,serif}.kagit5 h3{font:700 18px/1.4 Cambria,Georgia,serif;text-align:center;margin-bottom:20px}.kagit5 p{margin:0 0 14px}.ort{padding:2px 9px;border-radius:6px;background:var(--mim);color:#fff;font:600 .8em/1.4 "Segoe UI",sans-serif;white-space:nowrap}
+.konus{background:#fff;display:flex;flex-direction:column;min-height:0;box-shadow:-1px 0 0 var(--cizgi)}.kbas{display:flex;align-items:center;gap:14px;padding:12px 28px;border-bottom:1px solid var(--cizgi)}.kbas div{flex:1;line-height:1.3}.kbas h2{font-size:17px}
+#mesajlar{flex:1;overflow:auto;padding:24px 28px 8px}.tur>*{max-width:66ch}.ben{margin:0 0 18px auto;width:fit-content;max-width:52ch;background:#e4e9f8;border-radius:12px 12px 3px 12px;padding:10px 15px;white-space:pre-wrap;overflow-wrap:anywhere}.ben.yolda{visibility:hidden}.ben.birak{animation:birak .3s cubic-bezier(.2,.9,.3,1)}@keyframes birak{from{transform:scale(.25);opacity:0}}.yz{font-size:16px;line-height:1.65;margin-bottom:24px}.yz p{margin:0 0 10px}.sirada{color:var(--soluk);font-size:14px}
+.dusun{display:flex;align-items:center;gap:14px;min-height:112px;color:var(--soluk)}.dusun svg{flex:none}.dusun.gelmedi svg{visibility:hidden}.dusun .salla{transform-origin:46px 74px;animation:salla 3.2s ease-in-out infinite}@keyframes salla{50%{transform:rotate(3deg)}}.dusun .goz{animation:dal 3.2s ease-in-out infinite}@keyframes dal{0%,30%{transform:none}40%,75%{transform:translate(3px,-5px)}88%,100%{transform:none}}
+.kart{display:inline-block;white-space:nowrap}.kart.e{background:var(--mim);color:#fff;border-radius:6px;padding:0 8px;font-weight:600;font-size:.86em}.kart.g{border-bottom:1.5px solid var(--vurgu);line-height:1.3}.kart.don{animation:don .44s ease-in-out}@keyframes don{50%{transform:rotateX(90deg)}}.oneri{display:grid;gap:8px;justify-items:start}.oneri button{border:1px solid var(--cizgi2);text-align:left}
+/* the message box is Mim: the svg path is his body, the textarea sits inside it */
+#yazma{padding:6px 28px 24px 60px}#ipucu{margin:0 0 12px -32px;font-size:14px;min-height:21px;color:var(--soluk)}#ipucu.ad{color:var(--murekkep)}#kutu{position:relative;width:fit-content;max-width:calc(100% - 32px);display:flex;align-items:stretch;min-height:60px}#govde{position:absolute;left:50%;top:50%;width:1px;height:1px;overflow:visible;pointer-events:none}#govde path{fill:var(--mim);transition:d .16s ease-out}#kutu:focus-within #govde path{stroke:#6f86ea;stroke-width:3;paint-order:stroke}#kutu.yaylan #govde{animation:yaylan .4s ease-out}@keyframes yaylan{30%{transform:scale(1.03,.88)}65%{transform:scale(.99,1.05)}}
+#yaz{position:relative;field-sizing:content;min-width:250px;max-width:100%;max-height:min(232px,36vh);margin:16px 0;padding:2px 12px 2px 26px;border:0;outline:0;resize:none;background:none;color:#fff;caret-color:#fff;font-size:16px;line-height:24px;overflow-wrap:anywhere;scrollbar-width:thin;scrollbar-color:#93a2cc transparent}#yaz::placeholder{color:#c3cce2}#yaz::selection{background:#a9baff;color:#101830}
+.kenar{position:relative;flex:none;width:150px}.kenar button{position:absolute;right:18px;bottom:12px;background:#fff;color:var(--mim);font-weight:600;padding:7px 14px}.kenar button:hover{background:#dbe2f8}.kenar button:focus-visible{outline-color:#fff}
+#gozler{position:absolute;left:14px;top:20px;width:32px;height:20px;overflow:visible;transition:opacity .12s}.gozsuz #gozler{opacity:0}.goz,.bakan{transition:transform .14s ease-out}.kirp{transform-box:fill-box;transform-origin:center;animation:kirp 6.500s infinite}@keyframes kirp{0%,94%,100%{transform:none}97%{transform:scaleY(.1)}}.acikgoz,.kapaligoz{fill:#fff}.kapaligoz{display:none}.kapali .acikgoz{display:none}.kapali .kapaligoz{display:inline}
+#ucan{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}#ucan[hidden]{display:none}#ucan .yol,#ucan path,#ucan .bakan{transition:transform var(--s) cubic-bezier(.35,0,.2,1),d var(--s) cubic-bezier(.35,0,.2,1)}#ucan path{fill:var(--mim)}
+#ayna{position:absolute;visibility:hidden;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:24px;padding:2px 12px 2px 26px;left:0;top:0}
+@media(max-width:1000px){main{grid-template-columns:1fr}.masa{display:none}}
+main{grid-template-columns:minmax(0,1.24fr) minmax(0,1fr)}
+.masa{position:relative;overflow:hidden;padding:0}
+#panel{position:absolute;inset:0 0 auto;background:#e9eef0;padding:10px 18px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;z-index:1}
+#panel button{background:#fff;border:1px solid var(--cizgi);padding:6px 10px;min-height:36px;font-size:14px}#panel button[aria-pressed=true]{background:var(--mim);color:#fff}#panel .birincil{background:var(--vurgu);border-color:var(--vurgu);color:#fff}
+#panel span{display:inline-flex;gap:3px;align-items:center}#panel label{display:inline-flex;gap:6px;align-items:center;font-size:14px;cursor:pointer}
+.b4{position:absolute;background:#fff;border-radius:2px;box-shadow:var(--g1);padding:12px 14px;font-size:13px;line-height:1.5;transition:box-shadow .25s,transform .25s}.b4 strong{display:block;font-size:14px;margin-bottom:4px}
+.b4.bakilan{box-shadow:0 0 0 3px #2a3f9d,0 10px 22px #17223b30}
+.b4.not{padding:10px 12px}.b4 .ort{font-size:11.500px;padding:1px 6px}
+.b4 mark{background:none;color:inherit;transition:background .25s}.b4.bulundu mark{background:#ffe37a}
+#kutuphane svg{position:absolute;left:0;top:0;width:100%;height:100%}#kutuphane .cikan{transition:transform .35s}#kutuphane.alindi .cikan{transform:translateY(-16px)}#kutuphane .merdiven{opacity:0;transition:opacity .2s}#kutuphane.tirman .merdiven{opacity:1}
+#taslak p{margin:0;clip-path:inset(0 100% 0 0)}
+.dusun{min-height:124px}.dusun svg>*{transition:opacity .16s}.dusun.gitti svg>:not(:first-child){opacity:0;transition:none}.dusun.gitti .salla,.dusun.gitti .goz{animation:none}
+#sahne{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}#sahne[hidden]{display:none}
+</style>
+<header id="ust"><button class="ad">Saklı</button><button><svg class="ik"  width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4.6l2.4 2.8H19a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle class="f" cx="17" cy="15.8" r="1.6"/></svg>Dosyalar</button><button><svg class="ik"  width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM8.5 12.5h7M8.5 16.5h4"/><path class="f" d="M14 3v5h5z"/></svg>Belgeler</button><button><svg class="ik"  width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M8.5 3v4M15.5 3v4"/><circle class="f" cx="15.5" cy="15" r="1.7"/></svg>Takvim</button><span class="b"></span><button><svg class="ik"  width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500 21 21"/></svg>Ara</button><button aria-label="Ayarlar"><svg class="ik"  width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h8M18 8h2M4 16h2M12 16h8"/><circle cx="15" cy="8" r="2.600"/><circle class="f" cx="9" cy="16" r="2.600"/></svg></button></header>
+<main><section class="masa"><div id="panel"></div><div class="b4 " id="rapor" style="left:36px;top:180px;width:200px;height:170px;"><strong>Bilirkişi raporu</strong>Davacı <span class="ort">İSİM_1</span> için temmuz ayında 12 saat fazla çalışma hesaplanmıştır. Kapı kayıtları ayrıca değerlendirilmemiştir.</div><div class="b4 " id="kapi" style="left:296px;top:180px;width:200px;height:170px;"><strong>Kapı kayıtları</strong>Temmuz giriş ve çıkışları.<br><mark>Fazla çalışma: 47 saat.</mark><br>Dört cumartesi giriş var.</div><div class="b4 " id="bordro" style="left:556px;top:180px;width:190px;height:170px;"><strong>Bordro</strong>Temmuz<br>Fazla çalışma: 12 saat<br>Saatlik ücret: 280,00 TL</div><div class="b4 " id="sozlesme" style="left:36px;top:430px;width:200px;height:84px;"><strong>İş sözleşmesi</strong>Görev: forklift operatörü</div><div class="b4 not" id="olay" style="left:296px;top:430px;width:180px;height:86px;background:#b5daf5"><strong>Olay</strong>Temmuzda dört cumartesi çalışılmış.</div><div class="b4 not" id="tanik" style="left:540px;top:430px;width:190px;height:86px;background:#ffe37a"><strong>Kişi</strong><span class="ort">İSİM_2</span> vardiya amiri.</div><div class="b4 " id="taslak" style="left:36px;top:590px;width:200px;height:170px;"><strong>Rapora itiraz</strong><p><span class="ort">İSİM_1</span> hakkındaki rapora</p><p>itiraz ediyoruz. Hesap,</p><p>kapı kayıtlarındaki 47</p><p>saat yerine 12 saat</p><p>üzerinden yapılmıştır.</p></div><div class="b4" id="kutuphane" style="left:290px;top:560px;width:350px;height:178px"><strong style="margin-left:102px">Kütüphane</strong><svg viewBox="0 0 350 178" aria-hidden="true"><g><rect x="128" y="66" width="34" height="98" rx="2" fill="#f0ce62"/><text x="145.0" y="115.0" transform="rotate(-90 145.0 115.0)" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="600" fill="#17223b">İş Kanunu</text></g><g class=cikan><rect x="168" y="60" width="34" height="104" rx="2" fill="#93bfe3"/><text x="185.0" y="112.0" transform="rotate(-90 185.0 112.0)" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="600" fill="#17223b">HMK</text></g><g><rect x="208" y="72" width="30" height="92" rx="2" fill="#9ccb9b"/><text x="223.0" y="118.0" transform="rotate(-90 223.0 118.0)" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="600" fill="#17223b">TBK</text></g><g><rect x="244" y="64" width="38" height="100" rx="2" fill="#efa3ae"/><text x="263.0" y="114.0" transform="rotate(-90 263.0 114.0)" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="600" fill="#17223b">Yargıtay</text></g><g><rect x="288" y="70" width="32" height="94" rx="2" fill="#cfd6da"/><text x="304.0" y="117.0" transform="rotate(-90 304.0 117.0)" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="600" fill="#17223b">Tebligat K.</text></g><path d="M116 166H334" stroke="#76829a" stroke-width="4"/><g class="merdiven" stroke="#9aa5b5" stroke-width="4" stroke-linecap="round" fill="none"><path d="M44 172V44M80 172V44M44 156H80M44 134H80M44 112H80M44 90H80M44 68H80"/></g></svg></div></section><section class="konus"><div class="kbas"><div><h2>Karaçelik, işçilik alacağı</h2><small>8 bilgi örtülü</small></div></div><div id="mesajlar" aria-live="polite"><div class="yz" id="bas"><p>Belgeler hazır. Soruyu gönderin, Mim araştırsın.</p></div></div><form id="yazma"><p id="ipucu"></p><div id="kutu"><svg id="govde" aria-hidden="true"><path/></svg><textarea id="yaz" rows="1" aria-label="Mesajınız" aria-describedby="ipucu" placeholder="Bu dosya hakkında yazın"></textarea><div class="kenar"><svg id="gozler" viewBox="0 0 32 20" aria-hidden="true"><g class="bakan"><g class="kirp"><g class="acikgoz"><rect x="3" y="2" width="8" height="16" rx="4"/><rect x="20" y="2" width="8" height="16" rx="4"/></g><g class="kapaligoz"><rect x="0" y="9" width="13" height="3.500" rx="1.700"/><rect x="18" y="9" width="13" height="3.500" rx="1.700"/></g></g></g></svg><button>Gönder</button></div><div id="ayna" aria-hidden="true"></div></div></form></section></main>
+<svg id="sahne" hidden aria-hidden="true"></svg>
+<script>
+// Sitting pose and message box: taken unchanged from arayuz-6.html.
+const DUSUNME={
+  yazi:"Cevap hazırlanıyor",
+  govde:{x:44,y:43,w:46,h:52},
+  cizim:`<svg width="112" height="110" viewBox="0 0 112 110" aria-hidden="true">
+    <path d="M8 80h54v7H8zM12 89h54v7H12zM7 98h55v7H7z" fill="#b7c2cd"/>
+    <path d="M36 74L84 72L86 101H97" fill="none" stroke="#1c2740" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    <g class="salla"><rect x="20" y="15" width="44" height="63" rx="15" fill="#1c2740" transform="rotate(11 42 47)"/>
+    <g class="goz" fill="#fff"><rect x="42" y="25" width="7" height="13" rx="3.5"/><rect x="56" y="27" width="7" height="13" rx="3.5"/></g>
+    <path d="M36 56L84 64L68 49" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M36 56L84 64L68 49" fill="none" stroke="#1c2740" stroke-width="8.500" stroke-linecap="round" stroke-linejoin="round"/><circle cx="68" cy="49" r="6" fill="#1c2740"/></g></svg>`};
+/* ==== 1. Events. In the app these come from the stream of the Claude CLI; here a ready list plays them. ==== */
+const SORU = "Bilirkişi raporunda ne eksik? İtiraza bir giriş yaz.";
+const AKIS = [
+  { olay: "dusunuyor", sure: 1000 },
+  { olay: "uzunDusunuyor", sure: 2100 },
+  { olay: "ariyor", aranan: "kapı kaydı", bulunan: "kapi" },
+  { olay: "okuyor", belge: "rapor", sure: 1400 },
+  { olay: "karsilastiriyor", belgeler: ["rapor", "kapi"], sure: 1600 },
+  { olay: "kanun", madde: "HMK m. 281" },
+  { olay: "hesapliyor", islem: "47 - 12 = 35 saat", sure: 1300 },
+  { olay: "taslak", belge: "taslak", sure: 1500 },
+  { olay: "dusunuyor", sure: 350 },
+];
+const CEVAP = ["Rapor yalnız bordrodaki 12 saati esas almış. Kapı kayıtlarında 47 saat görünüyor; {I1} için aradaki 35 saat hesaba katılmamış.", "İtirazın girişini tahtadaki taslağa yazdım. Göndermeden önce siz düzeltin."];
+// Turns one line of "claude -p --output-format stream-json" into an event. dosyalar: file name -> id of the paper on the board.
+// Comparing and calculating are not tools: they are unknown here unless the answer text itself announces them.
+function cliOlayi(satir, dosyalar) {
+  const arac = satir.type === "assistant" && satir.message.content.find(p => p.type === "tool_use");
+  if (!arac) return null;
+  const yol = arac.input.file_path || "", belge = dosyalar[yol.split(/[\\/]/).pop()];
+  if (arac.name === "Grep" || arac.name === "Glob") return { olay: "ariyor", aranan: arac.input.pattern };
+  if (arac.name === "Read") return yol.includes("kutuphane") ? { olay: "kanun", madde: "" } : belge ? { olay: "okuyor", belge } : null;
+  if (arac.name === "Write" || arac.name === "Edit") return { olay: "taslak", belge };
+  return null;
+}
+const AD = { rapor: "Bilirkişi raporu", kapi: "Kapı kayıtları", bordro: "Bordro", sozlesme: "İş sözleşmesi", taslak: "İtiraz taslağı", olay: "Olay notu", tanik: "Tanık notu" };
+const SOZ = {
+  dusunuyor: () => "Cevap hazırlanıyor", uzunDusunuyor: () => "Biraz daha düşünüyor", ariyor: e => `Belgelerde arıyor: ${e.aranan}`, okuyor: e => `Okuyor: ${AD[e.belge]}`,
+  karsilastiriyor: e => `Karşılaştırıyor: ${e.belgeler.map(b => AD[b]).join(" ve ")}`, kanun: e => `Kanuna bakıyor: ${e.madde}`, hesapliyor: e => `Hesaplıyor: ${e.islem}`, taslak: e => `Yazıyor: ${AD[e.belge]}`,
+};
+
+/* ==== 2. Shapes: three outlines with the same number of points, so any shape can melt into another ==== */
+const N = 96, NS = "http://www.w3.org/2000/svg", olcer = document.createElementNS(NS, "path"), $ = s => document.querySelector(s);
+function koseli(p, r) {
+  const n = p.length, yon = (a, b, u) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.min(u, d / 2) / d; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; };
+  return p.map((q, i) => { const a = yon(q, p[(i + n - 1) % n], r), b = yon(q, p[(i + 1) % n], r); return `${i ? "L" : "M"}${a} Q${q} ${b}`; }).join("") + "Z";
+}
+const daire = (r, x = 0, y = 0) => `M${x} ${y - r}A${r} ${r} 0 1 1 ${x - .01} ${y - r}Z`;
+const egik = (g, h, r, yat) => koseli([[-g / 2 + yat / 2, -h / 2], [g / 2 + yat / 2, -h / 2], [g / 2 - yat / 2, h / 2], [-g / 2 - yat / 2, h / 2]], r);
+const donuk = (g, h, r, x, y, aci) => { const c = Math.cos(aci * Math.PI / 180), s = Math.sin(aci * Math.PI / 180); return koseli([[-g / 2, -h / 2], [g / 2, -h / 2], [g / 2, h / 2], [-g / 2, h / 2]].map(([a, b]) => [x + a * c - b * s, y + a * s + b * c]), r); };
+function nokta(d) {
+  olcer.setAttribute("d", d);
+  const L = olcer.getTotalLength(), p = Array.from({ length: N }, (_, i) => { const q = olcer.getPointAtLength(L * i / N); return [q.x, q.y]; });
+  const mx = p.reduce((t, q) => t + q[0], 0) / N, my = p.reduce((t, q) => t + q[1], 0) / N, alan = p.reduce((t, q, i) => { const s = p[(i + 1) % N]; return t + q[0] * s[1] - s[0] * q[1]; }, 0);
+  if (alan < 0) p.reverse();
+  let bas = 0, en = 9;
+  p.forEach((q, i) => { let f = Math.abs(Math.atan2(q[1] - my, q[0] - mx) + 2.6); if (f > Math.PI) f = 2 * Math.PI - f; if (f < en) { en = f; bas = i; } });
+  return p.map((_, i) => p[(bas + i) % N]).flat();
+}
+// goz: x of both eyes, y, size. uzuv: name of the limbs. ic: white inner line. e1, e2: turning points of parts 1 and 2.
+const sekil = (parca, [g1, g2, gy, gk], ek = {}) => ({ p: [0, 1, 2].map(i => nokta(parca[i] || parca[0])), g1, g2, gy, gk, gd: 0, bx: 4, by: 4, uz: 0, uzuv: "", ic: 0, icYol: "", el: 0, don: 0, x1: 0, y1: 0, x2: 0, y2: 0, ...ek });
+// The pencil hangs below its tip, over the empty part of the paper.
+const kal = (d, w) => [.5 * d - .866 * w, .866 * d + .5 * w];
+const SEKIL = {
+  cubuk: sekil([egik(92, 32, 9, 8)], [10, 27, 0, 1.23]),
+  top: sekil([daire(20)], [-7.5, 7.5, -1, 1.1]),
+  // Same body as in the sitting drawing (DUSUNME), measured from the middle of that body.
+  oturan: sekil([donuk(44, 63, 15, 0, 0, 11)], [3.5, 17.5, -15.5, 1], { gd: 2 }),
+  yuruyen: sekil([donuk(38, 50, 15, 0, -47, 0)], [-1, 11.500, -58, .95], { don: 1, uz: 1, uzuv: "adam", bx: 2 }),
+  kopek: sekil(["M8 -42C16 -47 31 -44 35 -33L49 -20Q51 -11 43 -10L27 -11C15 -12 8 -22 8 -42Z", "M-34 -40C-20 -44 4 -45 15 -41L18 -24C8 -17 -8 -15 -22 -16L-32 -19C-38 -25 -39 -34 -34 -40Z", "M-34 -36C-42 -42 -47 -50 -49 -58A3 3 0 0 1 -43 -59C-41 -52 -36 -46 -28 -41Z"], [22, 32, -29, .72], { uz: 1, uzuv: "kopek", ic: 1, icYol: "M14 -38Q8 -28 16 -21", x1: 12, y1: -36, x2: -31, y2: -37, bx: 2, by: 3 }),
+  kurt: sekil([daire(15), daire(8, 0, -2), daire(8, 0, -2)], [-6, 6, 0, .62], { uz: 1, uzuv: "kurt", ic: 1, icYol: "M-12.500 0a6.500 6.500 0 1 0 13 0a6.500 6.500 0 1 0 -13 0M.5 0a6 6 0 1 0 12 0a6 6 0 1 0 -12 0", bx: 1.5, by: 1.5 }),
+  baykus: sekil(["M-20 -46L-22 -68Q-12 -63 0 -63Q12 -63 22 -68L20 -46Q15 -33 0 -33Q-15 -33 -20 -46Z", "M-17 -44C-26 -22 -20 -2 -7 0H7C20 -2 26 -22 17 -44Z", "M-13 -5H13L10 2H-10Z"], [-8, 8, -50, .95], { ic: 1, icYol: "M-3 -41L0 -37L3 -41M-8 -21q4 5 8 0q4 5 8 0M-4 -12q4 5 8 0", y1: -36, bx: 7, by: 3 }),
+  tirmanan: sekil([donuk(34, 44, 14, 0, -44, 0)], [-7, 7, -52, .95], { uz: 1, uzuv: "tirman", bx: 5, by: 5 }),
+  sayan: sekil([egik(92, 32, 9, 8)], [-8, 9, 0, 1.23], { el: 1, bx: 5, by: 3 }),
+  kalem: sekil([koseli([kal(20, -11), kal(62, -11), kal(62, 11), kal(20, 11)], 3), koseli([kal(18, -10.5), kal(18, 10.5), [0, 0]], 1), koseli([kal(65, -11), kal(75, -11), kal(75, 11), kal(65, 11)], 4)], [15, 26.500, 36, .8], { bx: 2, by: 5 }),
+};
+// Limbs: [width, ...points] for the phase f of the step. u: 0 folded in the body, 1 fully out.
+const UZUV = {
+  adam: f => [0, Math.PI].map(k => { const s = Math.sin(f + k), y = Math.max(0, Math.cos(f + k)) * 6; return [9, [k ? 4 : -4, -26], [s * 7 + 3, -14 - y * .6], [s * 14, -4 - y], [s * 14 + 6, -4 - y]]; }).concat([[8, [-12, -58], [-27, -47], [-15, -39]]]),
+  kopek: f => [[-29, 0], [-23, 3.3], [7, 1.700], [13, 5]].map(([x, k]) => [7, [x, -22], [x + Math.sin(f + k) * 4 - 1, -11], [x + Math.sin(f + k) * 9, -3 - Math.max(0, Math.cos(f + k)) * 4]]),
+  kurt: f => { const u = 54 + Math.sin(f) * 9, k = 9 - Math.sin(f) * 3; return [[15, ...Array.from({ length: 15 }, (_, i) => [Math.sin(i / 14 * Math.PI * 2.4) * k * Math.min(1, i / 3), -4 - u * i / 14])]]; },
+  tirman: f => [[8, [-10, -56], [-15, -70 - Math.sin(f) * 5], [-10, -80 - Math.sin(f) * 7]], [8, [10, -56], [15, -70 + Math.sin(f) * 5], [10, -80 + Math.sin(f) * 7]], [9, [-8, -26], [-13, -14 + Math.sin(f) * 5], [-9, -4 + Math.sin(f) * 6]], [9, [8, -26], [13, -14 - Math.sin(f) * 5], [9, -4 - Math.sin(f) * 6]]],
+};
+
+/* ==== 3. State and clock. Every movement starts from what is drawn, so an interrupted Mim never jumps ==== */
+const DUZ = { r: 0, s: 1, yon: 1, ex: 1, ey: 1, goz: 1, r1: 0, r2: 0, h1: 0, say: 0 };
+let S = { x: 0, y: 0, faz: 0, ...DUZ, ...SEKIL.cubuk }, gecis = null, bekleyen = null, saat = 0, hiz = .65, disarda = false;
+const kar = (a, b, k) => a + (b - a) * k, sinir = (v, a, b) => Math.max(a, Math.min(b, v));
+const YUMUSAK = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, CIK = t => 1 - (1 - t) * (1 - t), AKISLI = t => t * t * (3 - 2 * t);
+function git(ms, sek, ek = {}, { egri = YUMUSAK, erken = 1 } = {}) {
+  const sonra = { ...S, ...(sek ? { ...DUZ, ...(typeof sek === "string" ? SEKIL[sek] : sek) } : {}), ...ek };
+  return new Promise(bitti => { gecis = { once: S, sonra, t: 0, ms, egri, erken, bitti }; });
+}
+const bekle = (ms, her) => new Promise(bitti => { bekleyen = { t: 0, ms, her, bitti }; });
+function karistir(g, u) {
+  const k = g.egri(u), kb = g.erken === 1 ? k : AKISLI(Math.min(1, u / g.erken)), a = g.once, b = g.sonra, yeni = {};
+  for (const n in b) yeni[n] = typeof b[n] === "string" ? b[n] || a[n] : n === "p" ? a.p.map((q, i) => q.map((v, j) => kar(v, b.p[i][j], kb))) : kar(a[n], b[n], n in SEKIL.top ? kb : k);
+  return yeni;
+}
+const J = { a: 0, b: 0, va: 0, vb: 0 }, G = { x: 0, y: 0, hedef: null, kirp: 1500, kapak: 1 };
+const bak = (x, y) => { G.hedef = x === undefined ? null : { x, y }; };
+function canlan(dt, vx, vy) {
+  const v = Math.hypot(vx, vy), u = .09 * (1 - Math.exp(-v / 1.2)), c = v ? (vx * vx - vy * vy) / (v * v) : 0, s = v ? 2 * vx * vy / (v * v) : 0;
+  for (let kalan = dt; kalan > 0; kalan -= 4) { const h = Math.min(4, kalan) / 1000; J.va += ((u * c - J.a) * 1500 - J.va * 26) * h; J.vb += ((u * s - J.b) * 1500 - J.vb * 26) * h; J.a = sinir(J.a + J.va * h, -.12, .12); J.b = sinir(J.b + J.vb * h, -.12, .12); }
+  const h = G.hedef, dx = h ? h.x - S.x : 0, dy = h ? h.y - S.y : 0, uz = Math.hypot(dx, dy) || 1, k = 1 - Math.exp(-dt / 60);
+  G.x += (dx / uz - G.x) * k; G.y += (dy / uz - G.y) * k; G.kirp -= dt; G.kapak = G.kirp < 0 ? Math.max(.08, Math.abs(G.kirp + 75) / 75) : 1;
+  if (G.kirp < -150) { G.kapak = 1; G.kirp = 2000 + Math.random() * 2500; }
+}
+function ilerle(dt) {
+  dt *= hiz; saat += dt; const x = S.x, y = S.y;
+  if (gecis) { const g = gecis; g.t = Math.min(g.t + dt, g.ms); S = karistir(g, g.t / g.ms); if (g.t >= g.ms) { S = g.sonra; gecis = null; g.bitti(); } }
+  else if (bekleyen) { const b = bekleyen; b.t = Math.min(b.t + dt, b.ms); b.her?.(b.t / b.ms, b.t); if (b.t >= b.ms) { bekleyen = null; b.bitti(); } }
+  if (dt > 0) canlan(dt, (S.x - x) / dt, (S.y - y) / dt);
+  if (disarda) ciz();
+}
+const PARMAK = [[-10, -5, -14], [-3.5, -9, -4], [3.5, -9, 5], [10, -5, 15]];
+$("#sahne").innerHTML = `<g id="mim"><g id="uzuvlar" fill="none" stroke="#1c2740" stroke-linecap="round" stroke-linejoin="round"></g><path fill="#1c2740"/><path fill="#1c2740"/><path fill="#1c2740"/><path id="ic" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><g id="gz"><rect fill="#fff"/><rect fill="#fff"/></g>${"<g class='el'>" + PARMAK.map(() => `<rect x="-3.800" width="7.600" rx="3.800" fill="#eef3f7" stroke="#1c2740" stroke-width="2.200"/>`).join("") + `<rect x="-14" y="-9" width="28" height="22" rx="10" fill="#eef3f7" stroke="#1c2740" stroke-width="2.200"/><rect x="-12.800" y="-10" width="25.600" height="8" rx="3" fill="#eef3f7"/></g>`}</g>`;
+{ const e = $("#mim .el"); e.after(e.cloneNode(true)); }
+const M = { kok: $("#mim"), uz: $("#uzuvlar"), parca: [...document.querySelectorAll("#mim>path:not(#ic)")], ic: $("#ic"), gz: $("#gz"), goz: [...document.querySelectorAll("#gz rect")], el: [...document.querySelectorAll("#mim .el")] };
+const yol = q => { let d = "M"; for (let i = 0; i < q.length; i += 2) d += (i ? "L" : "") + q[i].toFixed(1) + " " + q[i + 1].toFixed(1); return d + "Z"; };
+function ciz() {
+  const kok = Math.sqrt(1 - J.a * J.a - J.b * J.b), yn = Math.sign(S.yon || 1) * Math.max(.2, Math.abs(S.yon));
+  const cev = S.don > .5 ? S.yon : 1, olc = kar(yn, 1, S.don > .5 ? 1 : 0); // a turning man moves his face, a dog is mirrored
+  M.kok.setAttribute("transform", `translate(${S.x} ${S.y}) matrix(${(1 + J.a) / kok} ${J.b / kok} ${J.b / kok} ${(1 - J.a) / kok} 0 0) scale(${S.s * S.ex * olc} ${S.s * S.ey}) rotate(${S.r + (S.don > .5 ? S.yon * 5 : 0)})`);
+  const bas = `translate(0 ${-S.h1}) rotate(${S.r1} ${S.x1} ${S.y1})`;
+  M.parca.forEach((e, i) => { e.setAttribute("d", yol(S.p[i])); e.setAttribute("transform", i === 0 ? bas : i === 2 ? `rotate(${S.r2} ${S.x2} ${S.y2})` : ""); });
+  M.ic.setAttribute("d", S.icYol || "M0 0"); M.ic.setAttribute("opacity", S.icYol ? S.ic ** 6 : 0); M.gz.setAttribute("transform", bas);
+  if (S.uzuv === "kopek") M.ic.setAttribute("transform", bas); else M.ic.removeAttribute("transform");
+  M.goz.forEach((e, i) => { const g = 7 * S.gk, h = 13 * S.gk * Math.max(.1, S.goz * G.kapak); e.setAttribute("x", (S.g1 + S.g2) / 2 * cev + (i ? 1 : -1) * (S.g2 - S.g1) / 2 - g / 2 + G.x * S.bx * Math.sign(olc)); e.setAttribute("y", S.gy + (i ? S.gd : 0) - h / 2 + G.y * S.by); e.setAttribute("width", g); e.setAttribute("height", h); e.setAttribute("rx", Math.min(g, h) / 2); });
+  let mx = 0, my = 0; for (let i = 0; i < 2 * N; i += 2) { mx += S.p[0][i] / N; my += S.p[0][i + 1] / N; } // folded limbs hide in the middle of the body
+  const uzuv = S.uzuv && S.uz > .03 ? UZUV[S.uzuv](S.faz) : [];
+  M.uz.innerHTML = uzuv.map(([w, ...p]) => `<path stroke-width="${w * Math.min(1, .3 + S.uz)}" d="M${p.map(q => q.map((v, j) => kar(j ? my : mx, j ? v : v * cev, S.uz).toFixed(1)).join(" ")).join("L")}"/>`).join("");
+  M.el.forEach((e, i) => {
+    e.style.display = S.el < .03 ? "none" : ""; e.setAttribute("transform", `translate(${i ? 27 : -27} ${kar(0, -32, S.el)}) scale(${S.el})`);
+    [...e.children].slice(0, 4).forEach((f, j) => { const n = sinir(S.say - (i * 4 + j), 0, 1), b = 8 + 15 * n; f.setAttribute("height", b + 6); f.setAttribute("y", -b); f.setAttribute("transform", `translate(${PARMAK[j][0]} ${PARMAK[j][1] + 4}) rotate(${PARMAK[j][2]})`); });
+  });
+}
+
+/* ==== 4. The page: box, talk, papers ==== */
+const orta = e => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height, sol: r.x, sag: r.right, ust: r.y, alt: r.bottom }; };
+const kagit = id => orta($("#" + id)), kutu = $("#kutu"), yaz = $("#yaz");
+// The box outline is the one of arayuz-6: eight curves.
+function govde(w, h, sis, yat) {
+  const x = w / 2, y = h / 2, r = Math.min(18, y * .55), k = r * .45, u = sis * .45, p = (a, b) => (a - yat / 2 * b / y).toFixed(1) + " " + b.toFixed(1) + " ", a = (x - r) / 2, b = (y - r) / 2, c = u * (r - k) / a, d = sis * (r - k) / b;
+  return "M" + p(-x + r, -y) + "C" + p(-a, -y - u) + p(a, -y - u) + p(x - r, -y) + "C" + p(x - k, -y + c) + p(x - d, -y + k) + p(x, -y + r) + "C" + p(x + sis, -b) + p(x + sis, b) + p(x, y - r) + "C" + p(x - d, y - k) + p(x - k, y - c) + p(x - r, y) + "C" + p(a, y + u) + p(-a, y + u) + p(-x + r, y) + "C" + p(-x + k, y - c) + p(-x + d, y - k) + p(-x, y - r) + "C" + p(-x - sis, b) + p(-x - sis, -b) + p(-x, -y + r) + "C" + p(-x + d, -y + k) + p(-x + k, -y + c) + p(-x + r, -y) + "Z";
+}
+const kutuYolu = () => { const n = Math.max(1, Math.round((yaz.scrollHeight - 4) / 24)); return govde(kutu.offsetWidth, kutu.offsetHeight, Math.min(30, (n - 1) * 2.8), Math.max(0, 11 - (n - 1) * 3)); };
+const kutuCiz = () => $("#govde path").style.setProperty("d", `path("${kutuYolu()}")`);
+const EV = () => { const g = orta($("#gozler")); return { x: g.x - 14, y: g.y }; };
+const gercek = m => m.replace(/\{I1\}/g, '<span class="kart e">[İSİM_1]</span>');
+let tur = null;
+const dusun = () => tur?.querySelector(".dusun");
+function turAc(mesaj) {
+  $("#bas").hidden = true; $("#mesajlar").querySelectorAll(".tur").forEach(e => e.remove());
+  tur = document.createElement("div"); tur.className = "tur";
+  tur.innerHTML = (mesaj ? '<div class="ben yolda"></div>' : "") + `<div class="yz"><div class="dusun gitti">${DUSUNME.cizim}<span></span></div></div>`;
+  if (mesaj) tur.querySelector(".ben").textContent = mesaj;
+  $("#mesajlar").append(tur);
+}
+const durum = m => { if (dusun()) dusun().querySelector("span").textContent = m; };
+// The seat: middle of the body in the sitting drawing, and the floor beside the books.
+const yer = () => { const r = dusun().querySelector("svg").getBoundingClientRect(); return { x: r.x + 42, y: r.y + 47, taban: r.y + 104, orta: r.x + 38 }; };
+const isaretle = (...id) => document.querySelectorAll(".b4").forEach(e => e.classList.toggle("bakilan", id.includes(e.id)));
+function temizle() { isaretle(); document.querySelectorAll(".bulundu,.alindi,.tirman").forEach(e => e.classList.remove("bulundu", "alindi", "tirman")); }
+const taslakYaz = o => document.querySelectorAll("#taslak p").forEach((e, i, l) => { e.style.clipPath = `inset(0 ${100 - sinir(o * l.length - i, 0, 1) * 100}% 0 0)`; });
+
+/* ==== 5. Movements ==== */
+function cik() {
+  if (disarda) return;
+  const k = orta(kutu), g = orta($("#gozler"));
+  S = { ...S, ...DUZ, ...sekil([kutuYolu()], [g.x - k.x - 8.500, g.x - k.x + 8.500, g.y - k.y, 1.23]), x: k.x, y: k.y };
+  Object.assign(J, { a: 0, b: 0, va: 0, vb: 0 }); disarda = true; kutu.classList.add("gozsuz"); ciz(); $("#sahne").removeAttribute("hidden");
+}
+// Every change of shape goes through the ball: roll up on the way, land, open.
+async function acil(sek, x, y, { ek = {}, topY = 20 } = {}) {
+  bak(x, y); await git(330 + Math.hypot(x - S.x, y - S.y) * .32, "top", { x, y: y - topY, yon: S.yon }, { erken: .45 }); S = { ...S, yon: ek.yon ?? 1 }; await git(50, null, { ex: 1.06, ey: .9 }, { egri: CIK }); await git(230, sek, { x, y, ...ek }, { egri: CIK });
+}
+async function otur() {
+  const y = yer(); await acil("oturan", y.x, y.y, { topY: 0 }); bak();
+  dusun().classList.remove("gitti"); disarda = false; $("#sahne").setAttribute("hidden", "");
+}
+// Leaves the drawing: the moving Mim takes over at the same place.
+function kalk() {
+  if (disarda || !dusun() || dusun().classList.contains("gitti")) return cik();
+  const y = yer(); S = { ...S, ...DUZ, ...SEKIL.oturan, x: y.x, y: y.y }; G.x = G.y = 0; Object.assign(J, { a: 0, b: 0, va: 0, vb: 0 });
+  disarda = true; ciz(); $("#sahne").removeAttribute("hidden"); dusun().classList.add("gitti");
+}
+async function eve() {
+  kalk(); const e = EV(); bak(e.x, e.y + 100); await git(300 + Math.hypot(e.x - S.x, e.y - S.y) * .4, "top", { x: e.x, y: e.y - 34, yon: S.yon }, { erken: .5 }); S = { ...S, yon: 1 }; await git(230, "cubuk", e, { egri: CIK });
+  disarda = false; $("#sahne").setAttribute("hidden", ""); kutu.classList.remove("gozsuz"); kutu.classList.add("yaylan"); setTimeout(() => kutu.classList.remove("yaylan"), 420);
+}
+// Walks on a straight floor; the legs follow the distance, so the feet do not slide.
+async function yuru(x, hizi, kokla) {
+  const x0 = S.x, f0 = S.faz, yol = Math.abs(x - x0); if (yol < 2) return;
+  const yn = x > x0 ? 1 : -1; if (Math.sign(S.yon) !== yn) await git(120, null, { yon: yn });
+  await bekle(yol / hizi * 1000, o => { S.x = kar(x0, x, AKISLI(o) * .4 + o * .6); S.faz = f0 + Math.abs(S.x - x0) / 8.5; if (kokla) { const g = Math.min(1, o * 6, (1 - o) * 6); S.r1 = (Math.sin(S.faz * .5) * 5 + 4) * g; S.r2 = Math.sin(S.faz * .8) * 10 * g; } });
+}
+const koklaDur = ms => bekle(ms, (o, t) => { const g = Math.min(1, t / 150, (ms - t) / 150); S.r1 = (6 + Math.sin(t / 70) * 4) * g; S.r2 = Math.sin(t / 60) * 14 * g; });
+let aramaTuru = "A";
+const HAREKET = {
+  async dusunuyor(e) { if (dusun().classList.contains("gitti")) { kalk(); await otur(); } await bekle(e.sure); },
+  async ariyor(e) {
+    kalk(); const bul = e.bulunan || "kapi";
+    if (aramaTuru === "A") {
+      const gez = ["sozlesme", "olay", "tanik", "bordro", "kapi"].filter(b => b !== bul).concat(bul);
+      for (const [i, id] of gez.entries()) {
+        const k = kagit(id), sagdan = S.x > k.x, x1 = sagdan ? k.sag - 34 : k.sol + 40, x2 = sagdan ? k.sol + 40 : k.sag - 52;
+        isaretle(id);
+        if (i === 0) await acil("kopek", x1, k.ust, { ek: { yon: sagdan ? -1 : 1 } }); else await zipla(x1, k.ust, S.y - k.ust > 150 ? k.sag + 100 : 0);
+        if (id === bul) break;
+        await yuru(x2, 330, true);
+      }
+    } else { const k = kagit(bul); isaretle(bul); await acil("kopek", k.sol + 60, k.ust); await yuru(k.x + 10, 190, true); }
+    await koklaDur(aramaTuru === "A" ? 350 : 900);
+    $("#" + bul).classList.add("bulundu"); const k = kagit(bul); bak(k.x, k.ust - 200); await git(110, null, { r1: -20, h1: 1 }, { egri: CIK }); await bekle(360, o => { S.r2 = Math.sin(o * Math.PI * 8) * 20 * (1 - o); });
+  },
+  // Bookworm: creeps down along the margin and looks into the paper.
+  async okuyor(e) {
+    kalk(); const k = kagit(e.belge), x = k.sag + 18; isaretle(e.belge); await acil("kurt", x, k.ust + 34, { topY: 0 });
+    const y0 = S.y, y1 = k.alt - 18; await bekle(e.sure, (o, t) => { S.faz = t / 105; S.y = kar(y0, y1, o) + Math.sin(S.faz) * 3 * Math.min(1, o * 8, (1 - o) * 8); G.hedef = { x: S.x - 120 + Math.sin(t / 190) * 90, y: S.y + 30 }; });
+  },
+  // Owl: sits on one paper, turns its head between both, then hops to the other.
+  async karsilastiriyor(e) {
+    kalk(); const [a, b] = e.belgeler.map(kagit); isaretle(...e.belgeler);
+    const kenar = (k, o) => o.x > k.x ? k.sag - 40 : k.sol + 40;
+    await acil("baykus", kenar(a, b), a.ust);
+    for (const [i, hedef] of [b, a, b, a].entries()) {
+      if (i === 2) await zipla(kenar(b, a), b.ust);
+      const ben = i < 2 ? a : b; bak(hedef === ben ? S.x + (ben.x - S.x) * 3 : hedef.x, ben.ust + 60); await git(130, null, { r1: (hedef.x > S.x ? 1 : -1) * 7 }); await bekle(e.sure / 4 - 130);
+    }
+  },
+  // Climbs the ladder of the library and pulls the right book.
+  async kanun() {
+    kalk(); const k = kagit("kutuphane"), x = k.sol + 62; isaretle("kutuphane"); $("#kutuphane").classList.add("tirman"); await acil("tirmanan", x, k.alt - 12); bak(x + 40, k.ust);
+    const y0 = S.y; await bekle(850, o => { S.y = kar(y0, y0 - 74, o); S.faz = o * Math.PI * 5; });
+    bak(k.sol + 180, k.ust + 60); $("#kutuphane").classList.add("alindi"); await bekle(500, o => { S.r = Math.sin(o * Math.PI) * 5; });
+  },
+  // Counts on his fingers.
+  async hesapliyor(e) {
+    kalk(); isaretle(); const y = yer(); await acil("sayan", y.orta + 16, y.taban - 26, { topY: 0 }); bak(S.x - 60, S.y - 90);
+    await bekle(e.sure, o => { S.say = Math.min(8, Math.floor(o * 9) + AKISLI(sinir((o * 9 % 1) * 2, 0, 1))); G.hedef = { x: S.x + (S.say > 4 ? 60 : -60), y: S.y - 90 }; });
+  },
+  async taslak(e) {
+    kalk(); isaretle(e.belge); taslakYaz(0); const l = [...document.querySelectorAll("#taslak p")].map(orta); await acil("kalem", l[0].sol, l[0].alt - 3, {});
+    for (const [i, p] of l.entries()) {
+      if (i) await git(110, null, { x: p.sol, y: p.alt - 3 }); bak(p.sag, p.y - 20);
+      await bekle(e.sure / l.length, (o, t) => { S.x = kar(p.sol, p.sag, o); S.y = p.alt - 3 - Math.abs(Math.sin(t / 34)) * 4 * Math.min(1, (1 - o) * 8); S.r = Math.sin(t / 48) * 2.5 * Math.min(1, o * 8, (1 - o) * 8); taslakYaz((i + o) / l.length); });
+    }
+  },
+};
+// yan: goes round a paper through this side instead of over its text.
+async function zipla(x, y, yan = 0) {
+  const y0 = S.y, x0 = S.x, yn = x > x0 ? 1 : -1; bak(x, y);
+  if (S.uzuv === "kopek" && Math.sign(S.yon) !== yn) await git(110, null, { yon: yn });
+  const ms = 230 + Math.hypot(x - x0, y - y0) * .55 + (yan ? 200 : 0); await git(70, null, { ey: .9, ex: 1.05, r1: 0, r2: 0 }, { egri: CIK });
+  await bekle(ms, o => { const k = AKISLI(o) * .5 + o * .5; S.x = yan ? kar(kar(x0, yan, k), kar(yan, x, k), k) : kar(x0, x, k); S.y = kar(y0, y, k) - Math.sin(Math.PI * k) * 34; S.ex = kar(1.05, 1, Math.min(1, o * 4)); S.ey = kar(.9, 1, Math.min(1, o * 4)); });
+}
+// Walks round his books, hands behind his back.
+HAREKET.uzunDusunuyor = async e => {
+  kalk(); const y = yer(), konum = q => ({ x: y.orta + 14 + 44 * Math.sin(q), y: y.taban + 1 + 11 * Math.cos(q), s: .84 + .08 * Math.cos(q), yon: sinir(Math.cos(q) * 3.2, -1, 1) }), q0 = -.4;
+  await acil("yuruyen", konum(q0).x, konum(q0).y, { ek: konum(q0) }); const f0 = S.faz, turlar = Math.max(1, Math.round(e.sure / 1900));
+  await bekle(e.sure, o => { const q = q0 + (o * .85 + AKISLI(o) * .15) * turlar * Math.PI * 2; Object.assign(S, konum(q)); S.faz = f0 + (q - q0) * 5; G.hedef = { x: S.x + S.yon * 60, y: S.y + 20 }; });
+};
+
+/* ==== 6. Playing ==== */
+const sakin = () => $("#sakin").checked;
+let sira = 0;
+const sakinBekle = ms => new Promise(r => setTimeout(r, ms));
+function kes() { sira++; gecis = bekleyen = null; bak(); temizle(); if (disarda && dusun() && !dusun().classList.contains("gitti")) dusun().classList.add("gitti"); return sira; }
+const basili = id => document.querySelectorAll("[data-olay]").forEach(b => b.setAttribute("aria-pressed", b.dataset.olay === id));
+async function olay(e, no) {
+  basili(e.olay); durum(SOZ[e.olay](e)); if (e.olay !== "kanun") $("#kutuphane").classList.remove("tirman", "alindi");
+  if (!sakin()) { if (e.olay === "dusunuyor" || e.olay === "uzunDusunuyor") isaretle(); return HAREKET[e.olay](e); }
+  isaretle(...(e.belgeler || [e.belge || e.bulunan || (e.olay === "kanun" ? "kutuphane" : "")])); if (e.bulunan) $("#" + e.bulunan).classList.add("bulundu"); if (e.olay === "taslak") taslakYaz(1);
+  dusun().classList.remove("gitti"); await sakinBekle(1100); if (no !== sira) await new Promise(() => {});
+}
+function sakinBitir() { disarda = false; $("#sahne").setAttribute("hidden", ""); kutu.classList.remove("gozsuz"); }
+async function gonder() {
+  const m = yaz.value.trim() || SORU, no = kes(); if (sakin()) sakinBitir(); taslakYaz(0);
+  if (!disarda) cik(); const e = EV(); turAc(m); yaz.value = ""; kutuCiz(); const ben = tur.querySelector(".ben"); durum("");
+  if (sakin()) { sakinBitir(); ben.classList.remove("yolda"); }
+  else {
+    await git(280, "cubuk", { x: Math.min(S.x, e.x), y: e.y - 40 }, { egri: CIK }); const b = orta(ben); bak(b.x, b.y);
+    await git(420, "cubuk", { x: b.x, y: b.y }); ben.classList.replace("yolda", "birak"); await git(150, null, { y: b.y + 34 }, { egri: CIK });
+  }
+  for (const o of AKIS) await olay(o, no);
+  temizle(); basili(""); tur.querySelector(".yz").insertAdjacentHTML("beforeend", CEVAP.map(p => `<p>${gercek(p)}</p>`).join(""));
+  const yz = tur.querySelector(".yz"), d = dusun(); if (!sakin()) kalk(); d.remove();
+  setTimeout(() => { for (const k of yz.querySelectorAll(".kart")) { k.classList.add("don"); setTimeout(() => { k.textContent = "Murat Karaçelik"; k.className = "kart g"; }, 220); } }, 1300);
+  if (!sakin()) await eve(); yaz.value = SORU; kutuCiz();
+}
+async function tek(id) {
+  const no = kes(), e = AKIS.find(o => o.olay === id); if (sakin()) sakinBitir(); if (!dusun()) { if (!disarda) cik(); turAc(""); if (sakin()) sakinBitir(); }
+  await olay(id === "dusunuyor" ? { ...e, sure: 2600 } : e, no); if (!sakin()) await bekle(250);
+  temizle(); basili(""); if (!sakin()) { kalk(); durum(""); await eve(); } tur?.remove(); tur = null; if (!$("#mesajlar .tur")) $("#bas").hidden = false;
+}
+$("#panel").innerHTML = `<button class="birincil" id="basla">Soruyu gönder</button>` + [["dusunuyor", "Düşünüyor"], ["uzunDusunuyor", "Uzun düşünüyor"], ["ariyor", "Arıyor"], ["okuyor", "Okuyor"], ["karsilastiriyor", "Karşılaştırıyor"], ["kanun", "Kanuna bakıyor"], ["hesapliyor", "Hesaplıyor"], ["taslak", "Taslak yazıyor"]].map(([k, a]) => k === "ariyor" ? `<span><button data-olay="${k}">${a}</button><button data-arama="A" aria-label="Arama A: bütün tahtayı dolaşır">A</button><button data-arama="B" aria-label="Arama B: doğrudan belgeye gider">B</button></span>` : `<button data-olay="${k}">${a}</button>`).join("")
+  + `<span id="hizlar"><button data-hiz=".3">Yavaş</button><button data-hiz=".65">Normal</button><button data-hiz="1">Hızlı</button></span><label><input type="checkbox" id="sakin"> Hareketi azalt</label>`;
+const sec = (ad, d) => document.querySelectorAll(`[data-${ad}]`).forEach(b => b.setAttribute("aria-pressed", b.dataset[ad] === d));
+$("#panel").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "basla") gonder(); else if (b.dataset.olay) tek(b.dataset.olay); else if (b.dataset.arama) { aramaTuru = b.dataset.arama; sec("arama", aramaTuru); tek("ariyor"); } else { hiz = +b.dataset.hiz; sec("hiz", b.dataset.hiz); }
+};
+$("#yazma").onsubmit = e => { e.preventDefault(); gonder(); };
+yaz.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); gonder(); } };
+yaz.oninput = kutuCiz; new ResizeObserver(kutuCiz).observe(kutu);
+$("#sakin").onchange = () => { kes(); basili(""); sakinBitir(); tur?.remove(); tur = null; $("#bas").hidden = false; };
+if (matchMedia("(prefers-reduced-motion:reduce)").matches) $("#sakin").checked = $("#sakin").disabled = true;
+sec("arama", "A"); sec("hiz", ".65"); basili(""); yaz.value = SORU; kutuCiz(); $("#ipucu").textContent = "Bildiği adları örter. Kaçan olabilir, siz de bakın.";
+let onceki = performance.now(), elle = false;
+function kare(t) { const dt = Math.min(50, t - onceki); onceki = t; if (!elle && !sakin()) ilerle(dt); requestAnimationFrame(kare); }
+requestAnimationFrame(kare);
+</script></html>

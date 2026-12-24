@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saklı, karşılama (B yönü)</title>
+<style>
+/* A quiet law office: a pale wall, a pile of cloth-bound files on a shelf, and a deep green diary on the right.
+   The one bold thing is the greeting: Mim is the missing word in it, and that word is the search box. */
+:root {
+  --duvar: #eef1f1; --raf: #dbe1e0; --kagit: #fff; --yazi: #1c2740; --soluk: #4a5569;
+  --defter: #123d35; --defter-acik: #1d5146; --defter-yazi: #dfeae6; --defter-cizgi: #3a6a5f;
+  --dava: #6d2338; --icra: #d3a545; --sozlesme: #24566b; --danisma: #56683c;
+  --acil: #a8152f; --mim: #1c2740; --odak: #2a3f9d;
+  --baslik: "Sitka Banner", "Sitka Display", Sitka, Constantia, serif;
+  --ara: "Sitka Heading", "Sitka Subheading", Sitka, Constantia, serif;
+  --govde: Corbel, "Segoe UI", sans-serif;
+  --kenar: clamp(32px, 6.200vw, 96px);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--duvar); color: var(--yazi); font: 400 17px/1.4 var(--govde); font-variant-numeric: lining-nums; }
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+h1, h2, p, ul, ol { margin: 0; padding: 0; } ul, ol { list-style: none; }
+:focus-visible { outline: 3px solid var(--odak); outline-offset: 3px; }
+.gizli { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.sayfa { display: grid; grid-template-columns: minmax(0, 1fr) clamp(330px, 29.500vw, 440px); min-height: 100%; }
+
+/* ---------- left: wall and shelf ---------- */
+.oda { display: grid; grid-template-rows: auto auto 1fr auto; min-width: 0; }
+.ust { display: flex; align-items: center; gap: 30px; padding: 26px var(--kenar) 0; }
+.ust .logo { margin-right: 14px; line-height: 0; }
+.ust .logo svg { height: 30px; width: auto; }
+.ust nav { display: flex; gap: 26px; }
+.ust a { color: var(--yazi); text-decoration: none; padding: 6px 0; border-bottom: 2px solid transparent; }
+.ust a:hover { border-color: currentColor; }
+.karsila { position: relative; padding: clamp(28px, 7.800vh, 74px) var(--kenar) 0; }
+.tarih { font: 400 20px/1.2 var(--ara); color: var(--soluk); }
+.cumle { margin-top: 10px; font: 400 clamp(38px, 4.300vw, 62px)/1.24 var(--baslik); letter-spacing: -.012em; }
+.cumle > span { display: block; }
+.cumle .soru { display: flex; align-items: center; }
+.mim-yer { position: relative; display: inline-flex; align-items: center; margin: 0 .16em; padding: 0 .3em 0 .46em; min-width: 0; cursor: text; }
+.mim-yer .beden { position: absolute; inset: .1em 0 .02em; background: var(--mim); border-radius: .26em; transform: skewX(-10deg); }
+.mim-yer:focus-within .beden { box-shadow: 0 0 0 3px var(--duvar), 0 0 0 6px var(--odak); }
+.mim-yer input { position: relative; width: auto; field-sizing: content; min-width: 4.700em; max-width: 100%; height: 1.240em; padding: 0; text-overflow: ellipsis; border: 0; outline: 0; background: none; color: #fff; font: inherit; letter-spacing: inherit; caret-color: #fff; }
+.mim-yer.uzun input { min-width: 11.500em; height: 2.254em; font-size: .55em; letter-spacing: 0; }   /* a long question gets smaller, the sentence stays on its line */
+.mim-yer input::placeholder { color: #c3cce2; opacity: 1; }
+.goz { position: relative; flex: none; display: flex; gap: .2em; margin-left: .24em; transform: skewX(-10deg); transition: translate .18s ease-out; }
+.goz i { width: .16em; height: .34em; border-radius: .08em; background: #fff; animation: kirp 6.500s infinite; }
+@keyframes kirp { 0%, 95%, 100% { transform: none; } 97.500% { transform: scaleY(.1); } }
+.ipucu { margin-top: 14px; color: var(--soluk); max-width: 84ch; }
+
+/* ---------- what the search finds ---------- */
+.bulunan { position: absolute; z-index: 5; left: var(--kenar); right: var(--kenar); top: calc(100% - 22px); max-height: 52vh; overflow: auto; background: var(--kagit); border-radius: 4px 16px 16px 16px; box-shadow: 0 24px 60px #1c274033; padding: 10px; }
+.bulunan button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 20px; width: 100%; padding: 10px 14px; border-radius: 8px; }
+.bulunan button:is(:hover, .secili) { background: #e6ebf4; }
+.bulunan strong { font-weight: 700; }
+.bulunan .nerede { color: var(--soluk); }
+.bulunan .parca { grid-column: 1 / -1; color: var(--soluk); }
+.bulunan mark { background: #ffe07a; color: inherit; }
+.bulunan .sor { margin-top: 6px; padding-top: 14px; padding-bottom: 14px; background: var(--mim); color: #fff; }
+.bulunan .sor:is(:hover, .secili) { background: #2c3b60; }
+.bulunan .sor .parca { color: #d3dbee; }
+.bulunan .yok { padding: 12px 14px; }
+.giden { padding: 12px 14px 14px; outline: 0; }
+.giden h2 { font: 400 23px/1.3 var(--ara); }
+.giden li { margin-top: 10px; padding-left: 14px; border-left: 3px solid var(--mim); }
+.giden b { background: var(--mim); color: #fff; border-radius: 4px; padding: 0 6px; font-weight: 400; }
+.giden p { margin-top: 12px; color: var(--soluk); }
+
+/* ---------- the pile ---------- */
+.yigin-alan { display: flex; flex-direction: column; justify-content: flex-end; padding: 30px var(--kenar) 0; }
+.yigin-alan h2 { font: 400 23px/1.2 var(--ara); margin-bottom: 16px; }
+.cilt { --bez: var(--dava); --ciltyazi: #fff; position: relative; display: flex; transition: translate .22s cubic-bezier(.2, .8, .3, 1); }
+.cilt:nth-child(1) { margin: 0 5% 0 2%; } .cilt:nth-child(2) { margin: 0 1% 0 0; } .cilt:nth-child(3) { margin: 0 7% 0 3.500%; } .cilt:nth-child(4) { margin: 0 0 0 1%; }
+.cilt:is(:hover, :focus-within) { translate: 16px 0; }
+.icra { --bez: var(--icra); --ciltyazi: #1c2740; } .sozlesme { --bez: var(--sozlesme); } .danisma { --bez: var(--danisma); }
+.sirt { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 18px; min-height: clamp(62px, 8.600vh, 78px); padding: 8px 14px 8px 46px; color: var(--ciltyazi); background: linear-gradient(90deg, #0000 18px, #0003 18px 21px, #0000 21px 27px, #0003 27px 30px, #0000 30px), var(--bez); border-radius: 7px 3px 3px 7px; box-shadow: inset 0 1px 0 #ffffff2e, inset 0 -3px 0 #00000030; }
+.sirt strong { display: block; font: 400 23px/1.2 var(--ara); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sirt .kaldi { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.etiket { display: grid; align-content: center; min-width: 150px; min-height: 46px; padding: 3px 12px; background: var(--kagit); color: var(--yazi); border-radius: 2px; line-height: 1.2; font-size: 15px; }
+.etiket b { font-size: 18px; } .etiket.acil b { color: var(--acil); }
+/* the document that waits is a slip sticking out of its own file */
+.fis { position: absolute; right: 14px; bottom: calc(100% - 3px); z-index: -1; padding: 7px 14px 10px; background: #ffe07a; border-radius: 3px 3px 0 0; font-size: 16px; transition: translate .2s; }
+.fis:hover { translate: 0 -5px; } .fis u { text-underline-offset: 3px; }
+.raf { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; padding: 20px var(--kenar) 24px; background: var(--raf); box-shadow: inset 0 5px 0 #c4cdcb; }
+.raf a, .raf button { font-weight: 700; color: var(--yazi); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.raf :is(a, button):hover { text-decoration-thickness: 2px; }
+.raf .yeni { padding: 10px 20px; background: var(--defter); color: #fff; border-radius: 6px; text-decoration: none; }
+.raf .yeni:hover { background: var(--defter-acik); }
+.raf .ornek { margin-left: auto; color: var(--soluk); font-size: 15px; } .raf .ornek button { font-weight: 400; color: inherit; }
+.raf .ornek [aria-pressed=true] { font-weight: 700; text-decoration: none; }
+
+/* ---------- right: the diary ---------- */
+.defter { display: flex; flex-direction: column; gap: 24px; padding: 28px clamp(24px, 2.600vw, 40px) 26px; background: var(--defter); color: #fff; }
+.defter :focus-visible { outline-color: #fff; }
+.ay-bas { display: flex; align-items: center; gap: 4px; }
+.ay-bas h2 { flex: 1; font: 400 25px/1.2 var(--ara); }
+.ay-bas button { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; }
+.ay-bas button:hover, .gunler button:hover { background: var(--defter-acik); }
+.ay-bas svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 1.800; stroke-linecap: round; stroke-linejoin: round; }
+.gunler { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 8px; text-align: center; }
+.gunler span { color: var(--defter-yazi); font-size: 15px; padding: 5px 0; }
+.gunler button { position: relative; justify-self: center; width: 42px; height: 40px; border-radius: 8px; text-align: center; }
+.gunler .hafta-sonu { color: #a9c6bd; }
+.gunler .bugun { font-weight: 700; box-shadow: inset 0 0 0 1.500px #fff; }
+.gunler [aria-pressed=true] { background: #fff; color: var(--yazi); font-weight: 700; }
+.gunler button i { position: absolute; left: 50%; bottom: 5px; width: 5px; height: 5px; margin-left: -2.500px; border-radius: 50%; background: currentColor; }
+.gunler button i.sure { width: 18px; height: 4px; margin-left: -9px; border-radius: 2px; background: #ffd35c; }
+.gunler [aria-pressed=true] i.sure { background: #a86200; }
+.gun { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.gun .isler { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8fb3a9 transparent; margin-inline: -6px; padding-inline: 6px; }
+/* a full day takes the room of the later dates, the whole day stays on one screen */
+.defter.dolu { gap: 14px; } .defter.dolu .isler li { padding: 5px 0; } .defter.dolu .sureler li:nth-child(n+3) { display: none; } .defter.dolu .sureler li button { padding: 5px 0; }
+.gun h2, .sureler h2 { font: 400 22px/1.2 var(--ara); }
+.isler { margin-top: 8px; }
+.isler li { display: flex; gap: 14px; padding: 9px 0; }
+.isler .bitir { flex: none; width: 24px; height: 24px; margin-top: 1px; border: 2px solid #fff; border-radius: 50%; display: grid; place-items: center; }
+.isler .bitir svg { width: 14px; fill: none; stroke: var(--defter); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.isler .bitti .bitir { background: #fff; } .isler .bitti .bitir svg { opacity: 1; }
+.isler .bitir:hover { background: var(--defter-acik); } .isler .bitti .bitir:hover { background: #fff; }
+.isler p { background: linear-gradient(currentColor, currentColor) 0 55% / 0 1px no-repeat; display: inline; transition: background-size .3s; }
+.isler .bitti p { background-size: 100% 1px; color: var(--defter-yazi); }
+.isler small, .sureler small { display: block; font-size: 15px; color: var(--defter-yazi); }
+.bos { margin-top: 10px; color: var(--defter-yazi); }
+.ekle { margin-top: 8px; }
+.ekle input { width: 100%; padding: 8px 0; background: none; border: 0; border-bottom: 1px solid #8fb3a9; color: #fff; }
+.ekle input::placeholder { color: var(--defter-yazi); opacity: 1; }
+.ekle input:focus { outline: 0; border-bottom: 2px solid #fff; padding-bottom: 7px; }
+.sureler li button { display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: center; width: 100%; padding: 8px 0; }
+.sureler li button:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.sureler b { font: 400 21px/1 var(--ara); } .sureler b.acil { justify-self: start; margin-left: -8px; padding: 5px 8px; background: #fff; color: var(--acil); border-radius: 4px; }
+.sureler ol { margin-top: 6px; }
+.haber { position: fixed; right: calc(clamp(330px, 29.500vw, 440px) + var(--kenar)); bottom: 21px; z-index: 9; padding: 12px 20px; background: var(--yazi); color: #fff; border-radius: 6px; box-shadow: 0 12px 34px #1c274055; }
+.haber button { margin-left: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+@media (min-width: 861px) { .defter { position: sticky; top: 0; height: 100vh; min-height: 640px; } }
+@media (max-width: 1100px), (max-height: 760px) {
+  body { font-size: 16px; }
+  .ust { padding-top: 18px; } .karsila { padding-top: 24px; } .cumle { margin-top: 4px; font-size: clamp(32px, 3.900vw, 46px); } .ipucu { margin-top: 8px; }
+  .yigin-alan { padding-top: 18px; } .yigin-alan h2 { margin-bottom: 10px; font-size: 20px; }
+  .sirt { min-height: 56px; padding-block: 4px; } .sirt strong { font-size: 20px; } .etiket { min-width: 126px; min-height: 42px; }
+  .raf { padding-block: 13px 14px; }
+  .defter { gap: 14px; padding-block: 18px 16px; } .gunler button { height: 32px; width: 36px; } .gunler { margin-top: 2px; } .gunler span { padding: 2px 0; } .gunler button i { bottom: 2px; }
+  .isler li { padding: 5px 0; } .sureler li button { padding: 5px 0; } .ekle { margin-top: 2px; }
+}
+@media (max-width: 860px) {
+  .sayfa { grid-template-columns: minmax(0, 1fr); } .ust { flex-wrap: wrap; gap: 8px 22px; } .etiket { min-width: 104px; } .fis { right: 20px; } .haber { right: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="sayfa">
+  <div class="oda">
+    <header class="ust">
+      <a class="logo" href="#" aria-label="Saklı, ana sayfa"><svg viewBox="0 0 312 64" aria-hidden="true" fill="#1c2740"><!-- no eyes here: on this page Mim is in the greeting --><rect x="-44" y="-15" width="88" height="30" rx="8" transform="translate(63 42) scale(1.33333) skewX(-10)"/><g transform="translate(144 22)"><path transform="translate(-6)" fill="none" stroke="#1c2740" stroke-width="9.800" d="M31.500 12.500C29 7.500 24 4.900 18 4.900C11.500 4.900 7 7.600 7 12C7 21.800 31 17.600 31 28C31 32.800 25.500 35.100 18.500 35.100C12 35.100 7 32.600 4 27.500"/><ellipse cx="55" cy="20" rx="13.300" ry="14.700" fill="none" stroke="#1c2740" stroke-width="11.500"/><rect x="63" width="12" height="40" rx="2"/><rect x="84" y="-20" width="12" height="60" rx="2"/><path d="M95 17.500 108.200 1.200Q109.200 0 110.800 0H121.500Q123.600 0 122.300 1.600L107.800 19.300 123.200 38.300Q124.600 40 122.400 40H112Q110.300 40 109.200 38.700L95 21.500z"/><rect x="129" y="-20" width="12" height="60" rx="2"/><rect x="150" width="12" height="40" rx="2"/></g></svg></a>
+      <nav aria-label="Sayfalar"><a href="#dosyalar">Dosyalar</a><a href="#belgeler">Belgeler</a><a href="#takvim">Takvim</a><a href="#ayarlar">Ayarlar</a></nav>
+    </header>
+    <section class="karsila">
+      <p class="tarih" id="tarih"></p>
+      <h1 class="cumle"><span id="ozet"></span><span class="soru"><span>Size</span><label class="mim-yer" id="mimYer"><span class="beden"></span><input id="ara" autocomplete="off" spellcheck="false" placeholder="neyi" aria-label="Dosyalarda ve belgelerde ara" role="combobox" aria-expanded="false" aria-controls="bulunan"><span class="goz" id="goz" aria-hidden="true"><i></i><i></i></span></label><span>bulayım?</span></span></h1>
+      <p class="ipucu">Dosya adı, belgede geçen bir söz ya da soru yazın. Arama bu bilgisayarda yapılır.</p>
+      <div class="bulunan" id="bulunan" hidden></div>
+    </section>
+    <section class="yigin-alan" aria-labelledby="yiginBaslik"><h2 id="yiginBaslik">Son baktıklarınız</h2><div id="yigin"></div></section>
+    <footer class="raf"><button class="yeni" data-ac="Yeni dosya penceresi">Yeni dosya</button><a href="#dosyalar">Bütün dosyalar</a><span class="ornek">Uydurma veri: <button data-gun="olagan" aria-pressed="true">olağan gün</button>, <button data-gun="dolu" aria-pressed="false">dolu gün</button>, <button data-gun="bos" aria-pressed="false">boş gün</button></span></footer>
+  </div>
+  <aside class="defter" aria-label="Takvim ve hatırlatmalar">
+    <section><div class="ay-bas"><h2 id="ayAdi" aria-live="polite"></h2><button data-ay="-1" aria-label="Önceki ay"><svg viewBox="0 0 24 24"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg></button><button data-ay="1" aria-label="Sonraki ay"><svg viewBox="0 0 24 24"><path d="M9.500 5.500 16 12l-6.500 6.500"/></svg></button></div><div class="gunler" id="gunler"></div></section>
+    <section class="gun"><h2 id="gunAdi"></h2><ul class="isler" id="isler"></ul><form class="ekle" id="ekle"><input name="is" autocomplete="off" aria-label="Bu güne iş ekle" placeholder="Bu güne iş ekleyin"></form></section>
+    <section class="sureler"><h2>Yaklaşan süreler</h2><ol id="sureler"></ol></section>
+  </aside>
+</div>
+<div class="haber" id="haber" role="status" hidden></div>
+
+<script>
+// Made-up data. Nobody here is real.
+const BUGUN = new Date(2026, 11, 24);
+const AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+const GUNLER = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+const DOSYALAR = [
+  { ad: "Yalıçınar kira tahliyesi", tur: "dava", kaldi: "Cevap dilekçesi, 2. sayfada kaldınız", sure: "u1", bekleyen: "Kira sözleşmesi" },
+  { ad: "Karaçelik, işçilik alacağı", tur: "dava", kaldi: "Bilirkişi raporu, 4. sayfada kaldınız", sure: "u2" },
+  { ad: "Anka ortaklık sözleşmesi", tur: "sozlesme", kaldi: "Sözleşme taslağı, 6. maddede kaldınız", sure: "u5" },
+  { ad: "Oruçhan icra takibi", tur: "icra", kaldi: "İtiraz dilekçesi, 1. sayfada kaldınız", sure: "u3" }
+];
+const METINLER = [   // [document, file, page, sentence, sentence as the AI would see it]
+  ["Bilirkişi raporu", "Karaçelik", "4. sayfa", "Kapı giriş-çıkış kayıtlarındaki 47 saat raporda değerlendirilmemiştir."],
+  ["Dava dilekçesi", "Karaçelik", "2. sayfa", "Kapı kayıtlarına göre bu ayın fazla mesaisi 47 saattir."],
+  ["Bilirkişi raporu", "Karaçelik", "3. sayfa", "Vardiya amiri Nihat Karaçelik, temmuz ayında dört cumartesi çalışıldığını söylemiştir.", "Vardiya amiri [İSİM_1], temmuz ayında dört cumartesi çalışıldığını söylemiştir."],
+  ["Cevap dilekçesi", "Yalıçınar", "1. sayfa", "Müvekkil kira bedellerini süresinde ödemiştir. Ödeme dekontları ektedir."],
+  ["Ortaklık sözleşmesi", "Anka", "6. madde", "Ortaklıktan ayrılma üç ay önceden yazılı bildirilir."],
+  ["İtiraz dilekçesi", "Oruçhan", "1. sayfa", "Borçlu Cem Oruçhan takibe konu borcun tamamına itiraz etmektedir.", "Borçlu [İSİM_1] takibe konu borcun tamamına itiraz etmektedir."]
+];
+const SURELER = [
+  { id: "u1", ad: "Cevap dilekçesi", dosya: "Yalıçınar", gun: "2026-12-28" }, { id: "u2", ad: "Rapora itiraz", dosya: "Karaçelik", gun: "2026-12-31" },
+  { id: "u3", ad: "İtirazın kontrolü", dosya: "Oruçhan", gun: "2027-01-05" }, { id: "u4", ad: "Duruşma, 10.30", dosya: "Karaçelik", gun: "2027-01-08" }, { id: "u5", ad: "Taslak teslimi", dosya: "Anka", gun: "2027-01-15" }
+];
+const SONRA = [["2026-12-25", "14.00", "Cevap dilekçesini UYAP'tan gönder", "Yalıçınar"], ["2026-12-29", "12.00", "Baro aidatını öde", ""], ["2026-12-30", "09.30", "İtiraz dilekçesini son kez oku", "Karaçelik"]];
+const GUN_HALLERI = {
+  olagan: [["2026-12-24", "11.00", "Müvekkille görüşme", "Pelitaşı"], ["2026-12-24", "17.12", "Müvekkili ara, kapı kayıtlarını iste", "Karaçelik"]],
+  dolu: [["2026-12-24", "09.30", "Duruşma dosyasını hazırla", "Oruçhan"], ["2026-12-24", "11.00", "Müvekkille görüşme", "Pelitaşı"], ["2026-12-24", "13.30", "Tanık listesini gözden geçir", "Karaçelik"], ["2026-12-24", "15.00", "İhtarnameye cevap yaz", "Yalıçınar"], ["2026-12-24", "17.12", "Müvekkili ara, kapı kayıtlarını iste", "Karaçelik"]],
+  bos: []
+};
+const isYap = ([gun, saat, ad, dosya]) => ({ gun, saat, ad, dosya, bitti: false });
+let isler = [...GUN_HALLERI.olagan, ...SONRA].map(isYap), ay = new Date(2026, 11, 1), secili = "2026-12-24";
+
+const $ = s => document.querySelector(s);
+const kac = s => s.replace(/[&<>"]/g, h => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[h]);
+const kod = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const gunYap = k => { const [y, a, g] = k.split("-").map(Number); return new Date(y, a - 1, g); };
+const kalan = k => Math.round((gunYap(k) - BUGUN) / 864e5);
+const gunYaz = k => { const d = gunYap(k); return `${d.getDate()} ${AYLAR[d.getMonth()]} ${GUNLER[d.getDay()]}`; };
+const kalanYaz = k => kalan(k) === 0 ? "Bugün" : kalan(k) + " gün";
+
+let haberSayaci;
+function haber(metin, geri) {
+  const h = $("#haber");
+  h.textContent = metin; h.hidden = false;
+  if (geri) { const b = document.createElement("button"); b.textContent = "Geri al"; b.onclick = () => { h.hidden = true; geri(); }; h.append(b); }
+  clearTimeout(haberSayaci); haberSayaci = setTimeout(() => { h.hidden = true; }, 5000);
+}
+const acilir = ad => haber(`Bu örnekte açılmıyor: ${ad}`);
+
+// ---------- greeting ----------
+function ozetCiz() {
+  const saat = new Date().getHours(), selam = saat < 12 ? "Günaydın" : saat < 18 ? "İyi günler" : "İyi akşamlar";
+  const bugunku = isler.filter(i => i.gun === kod(BUGUN)), n = bugunku.filter(i => !i.bitti).length;
+  const sayi = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"][n] || n;
+  $("#ozet").textContent = `${selam}. ` + (n ? `Bugün ${sayi} işiniz var.` : bugunku.length ? "Bugünün işleri bitti." : "Bugün işiniz yok.");
+  $("#tarih").textContent = `${BUGUN.getDate()} ${AYLAR[BUGUN.getMonth()]} ${BUGUN.getFullYear()}, ${GUNLER[BUGUN.getDay()]}`;
+}
+
+// ---------- pile ----------
+$("#yigin").innerHTML = DOSYALAR.map(d => {
+  const s = SURELER.find(x => x.id === d.sure);
+  return `<div class="cilt ${d.tur}">${d.bekleyen ? `<button class="fis" data-ac="${d.bekleyen}, kontrol ekranı">${d.bekleyen} onayınızı bekliyor. <u>Kontrol et</u></button>` : ""}<button class="sirt" data-ac="${d.ad}"><span style="min-width:0"><strong>${d.ad}</strong><span class="kaldi">${d.kaldi}</span></span><span class="etiket ${kalan(s.gun) <= 5 ? "acil" : ""}"><b>${kalanYaz(s.gun)}</b>${s.ad}</span></button></div>`;
+}).join("");
+
+// ---------- diary ----------
+function takvimCiz() {
+  $("#ayAdi").textContent = `${AYLAR[ay.getMonth()]} ${ay.getFullYear()}`;
+  const bos = (ay.getDay() + 6) % 7, son = new Date(ay.getFullYear(), ay.getMonth() + 1, 0).getDate();
+  let h = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"].map(g => `<span aria-hidden="true">${g}</span>`).join("");
+  for (let g = 1; g <= son; g++) {
+    const d = new Date(ay.getFullYear(), ay.getMonth(), g), k = kod(d), sure = SURELER.some(s => s.gun === k), is = isler.some(i => i.gun === k && !i.bitti);
+    h += `<button data-gun-sec="${k}" ${g === 1 ? `style="grid-column:${bos + 1}"` : ""} class="${k === kod(BUGUN) ? "bugun" : ""} ${d.getDay() % 6 === 0 ? "hafta-sonu" : ""}" aria-pressed="${k === secili}" aria-label="${gunYaz(k)}${sure ? ", süre var" : ""}${is ? ", iş var" : ""}">${g}${sure ? '<i class="sure"></i>' : is ? "<i></i>" : ""}</button>`;
+  }
+  $("#gunler").innerHTML = h;
+}
+function gunCiz() {
+  $("#gunAdi").textContent = secili === kod(BUGUN) ? "Bugün" : gunYaz(secili);
+  const l = isler.filter(i => i.gun === secili).sort((a, b) => a.saat.localeCompare(b.saat)), sure = SURELER.filter(s => s.gun === secili);
+  $(".defter").classList.toggle("dolu", l.length + sure.length > 3);
+  $("#isler").innerHTML = sure.map(s => `<li><div><strong>${s.ad}</strong><small>${s.dosya}, ${kalan(s.gun) >= 0 ? kalanYaz(s.gun) + " kaldı" : "geçti"}</small></div></li>`).join("") +
+    l.map(i => `<li class="${i.bitti ? "bitti" : ""}"><button class="bitir" data-bitir="${isler.indexOf(i)}" aria-pressed="${i.bitti}" aria-label="${kac(i.ad)}, yapıldı"><svg viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg></button><div><p>${kac(i.ad)}</p><small>${[i.saat, i.dosya].filter(Boolean).join(", ")}</small></div></li>`).join("") || `<li class="bos">Bu gün için kayıt yok.</li>`;
+}
+function surelerCiz() {
+  $("#sureler").innerHTML = SURELER.slice(0, 3).map(s => `<li><button data-gun-sec="${s.gun}"><b class="${kalan(s.gun) <= 5 ? "acil" : ""}">${kalanYaz(s.gun)}</b><span>${s.ad}<small>${s.dosya}, ${gunYaz(s.gun)}</small></span></button></li>`).join("");
+}
+function ciz() { ozetCiz(); takvimCiz(); gunCiz(); surelerCiz(); }
+$("#ekle").onsubmit = e => {
+  e.preventDefault();
+  const ad = e.target.is.value.trim(); if (!ad) return;
+  const yeni = { gun: secili, saat: "", ad, dosya: "", bitti: false };
+  isler.push(yeni); e.target.reset(); ciz();
+  haber("Eklendi.", () => { isler = isler.filter(i => i !== yeni); ciz(); });
+};
+
+// ---------- search: done on this computer while typing ----------
+const kutu = $("#ara"), yer = $("#bulunan"), kucuk = s => s.toLocaleLowerCase("tr");
+let sira = -1, sonuclar = [];
+function isaretle(metin, soz) {
+  const i = kucuk(metin).indexOf(soz);
+  return i < 0 ? kac(metin) : kac(metin.slice(0, i)) + "<mark>" + kac(metin.slice(i, i + soz.length)) + "</mark>" + kac(metin.slice(i + soz.length));
+}
+const BOS_SOZ = new Set(["hangi", "nerede", "neredeydi", "belgedeydi", "belgede", "dosyada", "geçiyor", "için", "olan", "kaç", "nedir", "mıydı"]);
+function ara() {
+  const yazilan = kucuk(kutu.value.trim());
+  const sozler = yazilan.replace(/[?.,!]/g, "").split(/\s+/).filter(s => s.length > 1 && !BOS_SOZ.has(s));
+  if (!sozler.length) return aramaKapat();
+  const uyar = metin => sozler.every(s => kucuk(metin).includes(s)) || (sozler.length > 1 && kucuk(metin).includes(sozler[0]));
+  const dosyalar = DOSYALAR.filter(d => uyar(d.ad)), parcalar = METINLER.filter(m => uyar(m[0] + " " + m[3]));
+  sonuclar = parcalar; sira = -1;
+  yer.innerHTML = dosyalar.map(d => `<button data-ac="${d.ad}"><strong>${isaretle(d.ad, sozler[0])}</strong><span class="nerede">Dosya</span></button>`).join("") +
+    parcalar.map(m => `<button data-ac="${m[0]}, ${m[2]}"><strong>${isaretle(m[0], sozler[0])}</strong><span class="nerede">${m[1]}, ${m[2]}</span><span class="parca">${isaretle(m[3], sozler[0])}</span></button>`).join("") +
+    (dosyalar.length || parcalar.length ? "" : `<p class="yok">“${kac(kutu.value.trim())}” hiçbir dosyada geçmiyor. Daha kısa yazmayı deneyin.</p>`) +
+    (parcalar.length ? `<button class="sor" data-sor><strong>Yapay zekâya sor</strong><span class="parca">Yalnız bulunan ${parcalar.length} parça gider, bulunan adlar gizlenir.</span></button>` : "");
+  yer.hidden = false; kutu.setAttribute("aria-expanded", "true");
+}
+function aramaKapat() { yer.hidden = true; sira = -1; kutu.setAttribute("aria-expanded", "false"); }
+function gideniGoster() {
+  yer.innerHTML = `<div class="giden" tabindex="-1"><h2>Yapay zekâya bunlar gider</h2><ul>${sonuclar.map(m => `<li>${kac(m[4] || m[3]).replace(/\[([^\]]+)\]/g, "<b>$1</b>")}</li>`).join("")}</ul><p>Kaçan olabilir, siz de bakın. Bu örnekte soru gerçekten gönderilmez.</p></div>`;
+  yer.firstElementChild.focus();
+}
+kutu.oninput = () => { $("#mimYer").classList.toggle("uzun", kutu.value.length > 11); ara(); };
+kutu.onfocus = () => { if (kutu.value) ara(); };
+$(".karsila").addEventListener("keydown", e => {
+  if (e.key === "Escape") { aramaKapat(); kutu.focus(); return aramaKapat(); }
+  const l = [...yer.querySelectorAll("button")];
+  if (yer.hidden || !l.length || e.target !== kutu) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault(); sira = e.key === "ArrowDown" ? (sira + 1) % l.length : (sira <= 0 ? l.length : sira) - 1;
+    l.forEach((b, i) => b.classList.toggle("secili", i === sira)); l[sira].scrollIntoView({ block: "nearest" });
+  }
+  if (e.key === "Enter") { e.preventDefault(); l[Math.max(0, sira)].click(); }
+});
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("button, a");
+  if (!e.target.closest(".karsila")) aramaKapat();
+  if (!b) return;
+  if (b.tagName === "A") { e.preventDefault(); if (b.textContent) acilir(b.textContent + " sayfası"); return; }
+  const d = b.dataset;
+  if (d.ac) acilir(d.ac);
+  if ("sor" in d) gideniGoster();
+  if (d.ay) { ay = new Date(ay.getFullYear(), ay.getMonth() + Number(d.ay), 1); takvimCiz(); }
+  if (d.gunSec) { secili = d.gunSec; ay = new Date(gunYap(secili).getFullYear(), gunYap(secili).getMonth(), 1); takvimCiz(); gunCiz(); if (b.closest(".gunler")) $(`#gunler [data-gun-sec="${secili}"]`).focus(); }
+  if (d.bitir) { const i = isler[d.bitir]; i.bitti = !i.bitti; ozetCiz(); takvimCiz(); gunCiz(); $(`[data-bitir="${d.bitir}"]`).focus(); if (i.bitti) haber("Tamamlandı.", () => { i.bitti = false; ciz(); }); }
+  if (d.gun) { isler = [...GUN_HALLERI[d.gun], ...SONRA].map(isYap); secili = kod(BUGUN); ay = new Date(2026, 11, 1); document.querySelectorAll("[data-gun]").forEach(x => x.setAttribute("aria-pressed", x === b)); ciz(); }
+});
+
+// ---------- Mim, the host ----------
+// His eyes follow what the hand is on; one look, no wandering of his own.
+const goz = $("#goz"), sakin = matchMedia("(prefers-reduced-motion: reduce)");
+document.addEventListener("pointerover", e => {
+  const hedef = e.target.closest("button, a, input"); if (!hedef || sakin.matches) return;
+  const a = goz.getBoundingClientRect(), b = hedef.getBoundingClientRect(), x = b.x + b.width / 2 - a.x, y = b.y + b.height / 2 - a.y, u = Math.hypot(x, y) || 1;
+  goz.style.translate = `${(x / u * 5).toFixed(1)}px ${(y / u * 4).toFixed(1)}px`;
+});
+// Opening: he comes from the logo as the bar he is and settles into the gap of the sentence. Typing works from the first moment.
+function gelis() {
+  if (sakin.matches) return;
+  const l = $(".logo rect").getBoundingClientRect(), y = $("#mimYer").getBoundingClientRect(), beden = $("#mimYer .beden");
+  const x = l.x - y.x, d = l.y - y.y, en = l.width / y.width, boy = l.height / y.height;
+  beden.style.transformOrigin = "0 0";
+  beden.animate([
+    { transform: `translate(${x}px, ${d}px) scale(${en}, ${boy}) skewX(-10deg)` },
+    { transform: `translate(${x * .2}px, ${d * .3}px) scale(${en * 1.300}, ${boy * 1.500}) skewX(-16deg)`, offset: .5 },
+    { transform: "translate(0, 0) scale(1.030, .94) skewX(-10deg)", offset: .82 },
+    { transform: "translate(0, 0) scale(1, 1) skewX(-10deg)" }
+  ], { duration: 900, easing: "cubic-bezier(.4, 0, .2, 1)" }).onfinish = () => { beden.style.transformOrigin = ""; };
+  for (const o of [kutu, goz]) o.animate([{ opacity: 0 }, { opacity: 0, offset: .8 }, { opacity: 1 }], { duration: 950 });
+}
+ciz();
+document.fonts.ready.then(gelis);
+</script>
+</body>
+</html>

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saklı: logo ve ikonlar</title>
+<link rel="stylesheet" href="sakli.css">
+<style>
+html, body { height: auto; overflow: auto; }
+body { margin: 0; background: var(--masa); color: var(--murekkep); font: 400 15px/1.5 var(--yazi); }
+main { max-width: 1160px; margin: 0 auto; padding: 40px 24px 64px; }
+h1, h2, h3 { font-family: var(--yazi-baslik); line-height: 1.2; margin: 0; }
+h1 { font-size: 30px; }
+h2 { font-size: 21px; margin: 48px 0 16px; }
+h3 { font-size: 15px; margin: 24px 0 8px; }
+p { margin: 8px 0 0; max-width: 68ch; }
+.logolar { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+.kutu { background: var(--kagit); border-radius: var(--kose); padding: 24px; display: grid; gap: 16px; align-content: space-between; }
+.kutu.koyu { background: var(--murekkep); color: var(--beyaz); }
+.kutu img { display: block; }
+.sira { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; min-height: 64px; }
+.sira figure { margin: 0; display: grid; gap: 6px; justify-items: center; font-size: 13px; }
+.sira .sira { gap: 8px; }
+.ikonlar { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; }
+.ikonlar button { font: inherit; font-size: 13px; color: inherit; background: var(--kagit); border: 1px solid transparent; border-radius: var(--kose); padding: 12px 6px 8px; display: grid; gap: 8px; justify-items: center; cursor: pointer; }
+.ikonlar button:hover { border-color: var(--kenar); }
+.ikonlar button:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 2px; }
+.boylar { display: flex; gap: 10px; align-items: center; height: 24px; }
+.belgeler { display: flex; flex-wrap: wrap; gap: 24px; background: var(--belge-zemin); border-radius: var(--kose); padding: 24px; }
+.belgeler figure { margin: 0; display: flex; gap: 10px; align-items: flex-end; }
+#bilgi { min-height: 1.5em; }
+</style>
+</head>
+<body>
+<main>
+<h1>Saklı: logo ve ikonlar</h1>
+<p>Mim'in gövdesi ve gözleri ilk çizimle aynıdır. "saklı" yazısı elle çizildi, hiçbir yazı tipine bağlı değildir.</p>
+
+<h2>Logo</h2>
+<div class="logolar">
+  <div class="kutu"><img src="logo/logo.svg" width="250" height="51" alt="Saklı logosu"><span>Yatay logo. En az 96 piksel geniş kullanılır.</span></div>
+  <div class="kutu koyu"><img src="logo/logo-koyu.svg" width="250" height="51" alt="Koyu zeminde Saklı logosu"><span>Koyu zemin. Gözlerden zemin görünür.</span></div>
+  <div class="kutu"><img src="logo/logo-tek-renk.svg" width="250" height="51" alt="Tek renk Saklı logosu"><span>Tek renk: yazıcı ve damga için.</span></div>
+  <div class="kutu">
+    <div class="sira">
+      <figure><img src="logo/simge.svg" width="64" height="64" alt="">64</figure>
+      <figure><img src="logo/simge.svg" width="32" height="32" alt="">32</figure>
+      <figure><img src="logo/simge-kucuk.svg" width="24" height="24" alt="">24</figure>
+      <figure><img src="logo/simge-kucuk.svg" width="16" height="16" alt="">16</figure>
+    </div>
+    <span>Uygulama simgesi. 24 ve altında satırlar kalkar, Mim kalınlaşır.</span>
+  </div>
+  <div class="kutu">
+    <div class="sira">
+      <figure><span class="sira"><img src="logo/durum-normal.svg" width="48" height="48" alt=""><img src="logo/durum-normal.svg" width="20" height="20" alt=""></span>Normal</figure>
+      <figure><span class="sira"><img src="logo/durum-gizliyor.svg" width="48" height="48" alt=""><img src="logo/durum-gizliyor.svg" width="20" height="20" alt=""></span>Gizliyor</figure>
+      <figure><span class="sira"><img src="logo/durum-onay.svg" width="48" height="48" alt=""><img src="logo/durum-onay.svg" width="20" height="20" alt=""></span>Onay bekliyor</figure>
+    </div>
+    <span>Durum simgeleri. Yanında hep kısa yazı durur.</span>
+  </div>
+</div>
+
+<h2>İkonlar</h2>
+<p>Her ikon 16, 20 ve 24 piksel boyunda. Üstüne basınca kullanım satırı kopyalanır.</p>
+<p id="bilgi" role="status"></p>
+<div id="liste"></div>
+
+<h2>Belge kartları</h2>
+<p>Tahtada ve Belgeler sayfasında kullanılan büyük belge resimleri. Bant içindeki ad da çizimdir.</p>
+<div class="belgeler" id="belgeler" style="margin-top:16px"></div>
+</main>
+<script src="ikonlar.js"></script>
+<script>
+const GRUPLAR = {
+  "Gezinme": "ev geri ileri sol sag yukari asagi menu daha disari",
+  "Dosya ve belge": "dosya belge pdf doc xls txt udf resim taslak not",
+  "Gizleme": "ort ac goster gizle etiket sec tara kontrol onay kilit",
+  "Sohbet": "sohbet yeniSohbet gecmis gonder durdur atas kaynak",
+  "Tahta": "tahta igne bagla yakinlas uzaklas sigdir",
+  "Hatırlatma ve zaman": "hatirlatma takvim saat durusma sure",
+  "Yerler": "ara kutuphane kisi ayar",
+  "Pencere": "kucult buyut kapat yaslaSol yaslaSag yaslaAlt yuzen tamEkran",
+  "İşlemler": "ekle tamam duzenle sil indir yukle yazdir kopyala geriAl yinele yenile surukle",
+  "Durum": "uyari hata bilgi yardim"
+};
+const ADLAR = {
+  ev: "Ana sayfa", geri: "Geri", ileri: "İleri", sol: "Sol", sag: "Sağ", yukari: "Yukarı", asagi: "Aşağı", menu: "Menü", daha: "Daha fazla", disari: "Dışarıda aç",
+  dosya: "Dosya", belge: "Belge", pdf: "PDF", doc: "DOC", xls: "XLS", txt: "TXT", udf: "UDF", resim: "Resim", taslak: "Taslak", not: "Not",
+  ort: "Bilgiyi gizle", ac: "Bilgiyi göster", goster: "Göster", gizle: "Gizle", etiket: "Etiket", sec: "Seçip gizle", tara: "Tara", kontrol: "Kontrol et", onay: "Onayla", kilit: "Kilitli",
+  sohbet: "Sohbet", yeniSohbet: "Yeni sohbet", gecmis: "Geçmiş", gonder: "Gönder", durdur: "Durdur", atas: "Belge iliştir", kaynak: "Alıntı",
+  tahta: "Tahta", igne: "İğnele", bagla: "Bağla", yakinlas: "Yakınlaş", uzaklas: "Uzaklaş", sigdir: "Sığdır",
+  hatirlatma: "Hatırlatma", takvim: "Takvim", saat: "Saat", durusma: "Duruşma", sure: "Süre", ara: "Ara", kutuphane: "Kütüphane", kisi: "Kişi", ayar: "Ayarlar",
+  kucult: "Küçült", buyut: "Büyüt", kapat: "Kapat", yaslaSol: "Sola yasla", yaslaSag: "Sağa yasla", yaslaAlt: "Alta yasla", yuzen: "Yüzen pencere", tamEkran: "Tam ekran",
+  ekle: "Ekle", tamam: "Yapıldı", duzenle: "Düzenle", sil: "Sil", indir: "İndir", yukle: "Yükle", yazdir: "Yazdır", kopyala: "Kopyala", geriAl: "Geri al", yinele: "Yinele", yenile: "Yenile", surukle: "Sürükle",
+  uyari: "Uyarı", hata: "Hata", bilgi: "Bilgi", yardim: "Yardım"
+};
+const liste = document.getElementById("liste");
+for (const [grup, adlar] of Object.entries(GRUPLAR)) {
+  let kartlar = "";
+  for (const ad of adlar.split(" ")) {
+    kartlar += `<button type="button" data-ad="${ad}"><span class="boylar">${ikon(ad, 16)}${ikon(ad, 20)}${ikon(ad, 24)}</span>${ADLAR[ad]}</button>`;
+  }
+  liste.insertAdjacentHTML("beforeend", `<h3>${grup}</h3><div class="ikonlar">${kartlar}</div>`);
+}
+liste.addEventListener("click", async olay => {
+  const dugme = olay.target.closest("[data-ad]");
+  if (!dugme) return;
+  const satir = `ikon("${dugme.dataset.ad}")`;
+  let sonuc = "Kullanımı: " + satir;
+  try { await navigator.clipboard.writeText(satir); sonuc = "Kopyalandı: " + satir; } catch {}
+  document.getElementById("bilgi").textContent = sonuc;
+});
+for (const tur of Object.keys(BELGE)) {
+  document.getElementById("belgeler").insertAdjacentHTML("beforeend",
+    `<figure style="color:var(--${tur}, var(--murekkep))">${belgeIkonu(tur, 84)}${belgeIkonu(tur, 48)}</figure>`);
+}
+</script>
+</body>
+</html>

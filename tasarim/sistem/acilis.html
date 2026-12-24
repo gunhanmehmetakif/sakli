@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Saklı: açılış denemesi</title>
+<base href="ekranlar/">
+<link rel="icon" href="../logo/simge-kucuk.svg"><link rel="stylesheet" href="../sakli.css"><link rel="stylesheet" href="ekranlar.css"><link rel="stylesheet" href="ek.css">
+<style>#deneme { position: fixed; right: 18px; bottom: 18px; z-index: 90; display: flex; gap: 8px; padding: 8px; background: var(--kagit); border-radius: var(--kose-pencere); box-shadow: var(--golge-3); }</style>
+</head>
+<body>
+<header class="ust" id="ust"></header>
+<main id="ekran" tabindex="-1"></main>
+<div class="bildirim bildirim-yeri" id="haber" role="status" hidden><span></span><button type="button">Geri al</button></div>
+<div id="deneme"><button class="dugme ikincil" id="yavas" aria-pressed="false">Yavaş</button><button class="dugme ana" id="yeniden">Yeniden oynat</button></div>
+<script src="../ikonlar.js"></script><script src="../mim.js"></script><script src="veri.js"></script><script src="uygulama.js"></script><script src="giris.js"></script><script src="acilis.js"></script>
+<script>
+VERI.ayarlar.kuruldu = true; baslat();
+const yavas = document.getElementById("yavas"), oynat = () => Acilis.oynat({ hiz: yavas.getAttribute("aria-pressed") === "true" ? .25 : 1 });
+yavas.onclick = () => { yavas.setAttribute("aria-pressed", yavas.getAttribute("aria-pressed") !== "true"); oynat(); };
+document.getElementById("yeniden").onclick = oynat; oynat();
+</script>
+</body>
+</html>

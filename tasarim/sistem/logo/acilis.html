@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saklı: açılış hareketi (deneme)</title>
+<link rel="stylesheet" href="../sakli.css">
+<style>
+/* One 1.4s run; the last frame has the same geometry as logo.svg. */
+body { display: grid; grid-template-rows: 1fr auto; gap: var(--b6); padding: var(--b6); }
+.sahne { --cizim: var(--mim); --zemin: var(--kagit); display: grid; place-items: center; min-height: 300px; background: var(--zemin); border-radius: var(--kose-pencere); }
+#logo .govde { stroke: var(--zemin); stroke-width: 3; paint-order: stroke; }
+.sahne.koyu { --cizim: var(--beyaz); --zemin: var(--murekkep); }
+#logo { width: min(560px, 78%); overflow: visible; }
+#logo .yazi, #logo .govde { fill: var(--cizim); }
+#logo .cizgi { fill: none; stroke: var(--cizim); }
+#logo .goz { fill: var(--zemin); }
+.yer { transform: translate(63px, 42px); }
+.govde { x: -44px; y: -15px; width: 88px; height: 30px; rx: 8px; }
+.kapak { transform-origin: 17.5px -.5px; }
+.son-harf { transform-box: fill-box; transform-origin: 50% 100%; }
+.oynat :is(.yer, .govde, .goz, .kapak, .son-harf) { animation: 1.4s both var(--gidis); }
+.yavas.oynat * { animation-duration: 5.6s !important; }
+.oynat .yer { animation-name: yer; }
+.oynat .govde { animation-name: govde; }
+.oynat .goz { animation-name: goz; }
+.oynat .kapak { animation-name: kapak; }
+.oynat .son-harf { animation-name: harf; }
+/* stands as the last letter, hides the lower half of the word, walks to its own place */
+@keyframes yer { 0%, 14% { transform: translate(306px, 42px); } 20% { transform: translate(306px, 47px); } 31% { transform: translate(282px, 24px); } 43%, 58% { transform: translate(225px, 55px); } 84% { transform: translate(57px, 42px); } 100% { transform: translate(63px, 42px); } }
+@keyframes govde {
+  0%, 14% { x: -9px; y: -15px; width: 18px; height: 30px; rx: 6px; }
+  20% { x: -12px; y: -11px; width: 24px; height: 22px; rx: 7px; }
+  31% { x: -18px; y: -13px; width: 36px; height: 26px; rx: 12px; }
+  43%, 58% { x: -64px; y: -11px; width: 128px; height: 22px; rx: 7px; }
+  84% { x: -42px; y: -16px; width: 84px; height: 32px; rx: 9px; }
+  100% { x: -44px; y: -15px; width: 88px; height: 30px; rx: 8px; }
+}
+@keyframes goz { 0%, 14% { transform: translate(-7.900px, -5px) scale(.45); } 20% { transform: translate(-9.500px, -1px) scale(.45); } 31% { transform: translate(-16px, -1px) scale(.7); } 43%, 58% { transform: translate(24px, 0) scale(.86); } 84% { transform: translate(-10px, 0); } 100% { transform: none; } }
+@keyframes kapak { 0%, 5% { transform: none; } 8% { transform: scaleY(.12); } 11%, 38% { transform: none; } 44%, 60% { transform: scaleY(.2); } 66%, 100% { transform: none; } }
+/* the letter grows up from behind Mim, never appears at once */
+@keyframes harf { 0%, 43% { transform: scaleY(0); } 57% { transform: scaleY(1.1); } 64%, 100% { transform: none; } }
+.kontrol { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--b3); }
+</style>
+</head>
+<body>
+<div class="sahne oynat" id="sahne">
+  <svg id="logo" viewBox="0 0 312 64" role="img" aria-label="Saklı">
+    <g transform="translate(144 22)">
+      <path class="cizgi" transform="translate(-6)" stroke-width="9.800" d="M31.500 12.500C29 7.500 24 4.900 18 4.900C11.500 4.900 7 7.600 7 12C7 21.800 31 17.600 31 28C31 32.800 25.500 35.100 18.500 35.100C12 35.100 7 32.600 4 27.500"/>
+      <ellipse class="cizgi" cx="55" cy="20" rx="13.300" ry="14.700" stroke-width="11.500"/>
+      <g class="yazi">
+        <rect x="63" width="12" height="40" rx="2"/><rect x="84" y="-20" width="12" height="60" rx="2"/>
+        <path d="M95 17.500 108.200 1.200Q109.200 0 110.800 0H121.500Q123.600 0 122.300 1.600L107.800 19.300 123.200 38.300Q124.600 40 122.400 40H112Q110.300 40 109.200 38.700L95 21.500z"/>
+        <rect x="129" y="-20" width="12" height="60" rx="2"/><rect class="son-harf" x="150" width="12" height="40" rx="2"/>
+      </g>
+    </g>
+    <g class="yer"><g transform="scale(1.33333) skewX(-10)">
+      <rect class="govde"/>
+      <g class="goz"><g class="kapak"><rect x="6" y="-7" width="7" height="13" rx="3.500"/><rect x="22" y="-7" width="7" height="13" rx="3.500"/></g></g>
+    </g></g>
+  </svg>
+</div>
+<div class="kontrol">
+  <p><strong>Deneme, karar değil.</strong> Mim son harfin yerinden çıkar, adın altını gizler, sonra kendi yerine geçer. 1,4 saniye, açılışta bir kez.</p>
+  <div>
+    <button class="dugme ikincil" type="button" id="koyu" aria-pressed="false">Koyu zemin</button>
+    <button class="dugme ikincil" type="button" id="yavas" aria-pressed="false">Yavaş göster</button>
+    <button class="dugme ana" type="button" id="yeniden">Yeniden oynat</button>
+  </div>
+</div>
+<script>
+const sahne = document.getElementById("sahne");
+function oynat() {
+  sahne.classList.remove("oynat");
+  void sahne.offsetWidth;
+  sahne.classList.add("oynat");
+}
+for (const ad of ["koyu", "yavas"]) {
+  document.getElementById(ad).onclick = olay => {
+    olay.currentTarget.setAttribute("aria-pressed", sahne.classList.toggle(ad));
+    oynat();
+  };
+}
+document.getElementById("yeniden").onclick = oynat;
+// ?kare=600 freezes the motion at that millisecond, for checking single frames
+const kare = new URLSearchParams(location.search).get("kare");
+if (kare !== null) for (const a of sahne.getAnimations({ subtree: true })) { a.pause(); a.currentTime = Number(kare); }
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 312 64" role="img" aria-label="Saklı">
+<path transform="translate(63 42) scale(1.3333333333333333) skewX(-10)" fill="#fff" fill-rule="evenodd" d="M-36 -15h72a8 8 0 0 1 8 8v14a8 8 0 0 1-8 8h-72a8 8 0 0 1-8-8v-14a8 8 0 0 1 8-8zM9.5 -7h0a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 0 1-3.5 3.5h-0a3.5 3.5 0 0 1-3.5-3.5v-6a3.5 3.5 0 0 1 3.5-3.5zM25.5 -7h0a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 0 1-3.5 3.5h-0a3.5 3.5 0 0 1-3.5-3.5v-6a3.5 3.5 0 0 1 3.5-3.5z"/>
+<g transform="translate(144 22)" fill="#fff"><title>saklı</title>
+<path transform="translate(-6)" fill="none" stroke="#fff" stroke-width="9.800" d="M31.500 12.500C29 7.500 24 4.900 18 4.900C11.500 4.900 7 7.600 7 12C7 21.800 31 17.600 31 28C31 32.800 25.500 35.100 18.500 35.100C12 35.100 7 32.600 4 27.500"/>
+<ellipse cx="55" cy="20" rx="13.300" ry="14.700" fill="none" stroke="#fff" stroke-width="11.500"/><rect x="63" width="12" height="40" rx="2"/>
+<rect x="84" y="-20" width="12" height="60" rx="2"/><path d="M95 17.500 108.200 1.200Q109.200 0 110.800 0H121.500Q123.600 0 122.300 1.600L107.800 19.300 123.200 38.300Q124.600 40 122.400 40H112Q110.300 40 109.200 38.700L95 21.500z"/>
+<rect x="129" y="-20" width="12" height="60" rx="2"/><rect x="150" width="12" height="40" rx="2"/></g>
+</svg>

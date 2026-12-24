@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Saklı, arayüz parçaları</title>
+<link rel="stylesheet" href="sakli.css">
+<style>
+/* layout of this page only; every part comes from sakli.css */
+.kit { display: grid; grid-template-columns: 208px minmax(0, 1fr); }
+.kit nav { position: sticky; top: 0; height: 100vh; overflow: auto; padding: 22px 12px; background: var(--kagit); box-shadow: 1px 0 0 var(--cizgi); }
+.kit nav img { display: block; width: 132px; margin: 0 0 18px 6px; }
+.kit nav a { display: block; padding: 6px 10px; border-radius: var(--kose); color: inherit; text-decoration: none; }
+.kit nav a:hover { background: var(--vurgu-zemin); }
+.kit main { padding: 30px 36px 80px; max-width: 1240px; }
+.kit section { margin-top: 44px; scroll-margin-top: 20px; }
+.kit section > p { max-width: 72ch; margin: 4px 0 14px; color: var(--soluk); }
+.kit h3 { margin: 22px 0 10px; }
+.yuz { padding: 20px; background: var(--kagit); border-radius: var(--kose); box-shadow: var(--golge-1); }
+.haller { display: grid; grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)); gap: 22px 18px; align-items: start; }
+.haller > div { min-width: 0; }
+.haller > div > small { display: block; margin-top: 8px; }
+.sira { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.iki { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+.renkler { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 16px; }
+.renkler i { display: block; height: 52px; border-radius: var(--kose); box-shadow: inset 0 0 0 1px #17223b26; }
+.renkler b { display: block; margin-top: 6px; font-weight: var(--kalin); }
+.renkler small { display: block; }
+.dugmetablo { display: grid; grid-template-columns: 120px repeat(6, max-content); gap: 14px 20px; align-items: center; overflow-x: auto; padding: 4px; }
+.olcek > div { display: flex; align-items: center; gap: 14px; margin: 8px 0; }
+.olcek i { height: 16px; background: var(--vurgu); }
+.ikonlar { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 18px 8px; text-align: center; }
+.ikonlar span { display: flex; justify-content: center; margin-bottom: 4px; }
+.mimyer { padding: 14px 34px; }
+@media (max-width: 1200px) { #girdiler, #isaretler, #anahtarlar { --n: 3; } #dosyaTur { --n: 2 !important; } #mimHal { --n: 1 !important; } .kit main { padding: 24px 22px 60px; } .kit { grid-template-columns: 176px minmax(0, 1fr); } .dugmetablo { gap: 12px; grid-template-columns: 90px repeat(6, max-content); } }
+</style>
+</head>
+<body>
+<div class="kit">
+<nav aria-label="Bölümler"><img src="logo/logo.svg" alt="Saklı"><div id="dizin"></div></nav>
+<main>
+<h1>Saklı arayüz parçaları</h1>
+<p style="max-width:72ch;margin-top:8px;color:var(--soluk)">Uygulamadaki her ekran bu parçalardan kurulur. Parçalar canlıdır: tıklayın, yazın, Sekme tuşuyla gezin. Yan yana duranlar aynı parçanın hâlleridir.</p>
+
+<section id="renk"><h2>Renk</h2><p>Lacivert vurgu dokunulan şeyi anlatır. Kırmızı yalnız son 5 günde ve silmede kullanılır. Hata ve uyarı kehribardır.</p>
+<div class="yuz renkler" id="renkler"></div></section>
+
+<section id="yazi"><h2>Yazı</h2><p>Segoe UI Variable Windows'ta hazır gelir. Belge içinde Cambria kullanılır.</p>
+<div class="yuz iki"><div><p style="font:650 var(--boy-36)/1.2 var(--yazi-baslik)">Belgeyi buraya bırakın</p><small>36, yalnız açılış ekranı</small><h1 style="margin-top:14px">Karaçelik, işçilik alacağı</h1><small>28, sayfa başlığı</small><h2 style="margin-top:14px">Yaklaşan süreler</h2><small>19, bölüm başlığı</small></div>
+<div><p style="font-size:var(--boy-16)">Rapor yalnız bordrodaki 12 saati esas almış.</p><small>16, sohbet</small><p style="margin-top:12px">Önemli yerler bu bilgisayarda gizlenir.</p><small>15, düğme, liste ve form</small><p style="margin-top:12px;font-size:var(--boy-14)">Kaldığınız yer: bilirkişi raporu, 4. sayfa</p><small>14, kart içi ikinci satır</small><p style="margin-top:12px;font-size:var(--boy-13)">31 Aralık Perşembe, 09.30</p><small>13, tarih ve açıklama</small><p style="margin-top:12px;font:var(--boy-16)/1.7 var(--yazi-belge)">Mahkemenin sayılı dosyasında davacı ile davalı arasındaki</p><small>16 Cambria, belge</small></div></div></section>
+
+<section id="olcu"><h2>Boşluk, köşe, gölge</h2><p>Boşluk 4'ün katıdır. Köşe malzemeyi söyler: kâğıt keskin, karton yuvarlak.</p>
+<div class="yuz iki"><div class="olcek" id="olcek"></div><div class="sira" id="koseler" style="gap:26px"></div></div></section>
+
+<section id="ikon"><h2>İkon</h2><p>Çizgi ailesi, 24 birim ızgara. Ekranda 20, not kâğıdında 16, belge kartında 34 birim. İkon tek başına kalırsa ipucu yazısı şarttır.</p>
+<div class="yuz"><div class="ikonlar" id="ikonlar">İkon dosyası henüz yüklenmedi.</div></div></section>
+
+<section id="dugme"><h2>Düğme</h2><p>Bir ekranda tek dolu düğme olur. Düğme ne yapacağını söyler: “Onayla ve konuş”.</p>
+<div class="yuz"><div class="dugmetablo" id="dugmeler"></div><h3>İkonlu, küçük ve bekleyen</h3><div class="sira"><button class="dugme ikincil"><span data-ikon="yukle"></span>Belge seç</button><button class="dugme"><span data-ikon="indir"></span>İndir</button><button class="dugme kare ipucu" data-ipucu="Ayarlar" aria-label="Ayarlar"><span data-ikon="ayar"></span></button><button class="dugme ikincil kucuk">Aç</button><button class="dugme ana bekliyor" aria-busy="true">Taranıyor</button></div></div></section>
+
+<section id="form"><h2>Form alanı</h2><p>Hata, neyin yanlış olduğunu ve nasıl düzeleceğini alanın altında söyler.</p>
+<div class="yuz"><div class="haller" id="girdiler"></div><h3>Seçim, uzun yazı, işaret kutusu</h3><div class="iki"><label class="alan"><span>Dosya türü</span><select class="girdi"><option>Dava</option><option>İcra</option><option>Sözleşme</option><option>Danışmanlık</option></select></label><label class="alan"><span>Müvekkil ne anlattı?</span><textarea class="girdi" placeholder="Olduğu gibi yazın"></textarea></label></div><div class="haller" id="isaretler" style="margin-top:18px"></div></div></section>
+
+<section id="anahtar"><h2>Anahtar</h2><p>Hemen etkili olan açık/kapalı ayarlar için. Kaydet düğmesi istemez.</p><div class="yuz haller" id="anahtarlar"></div></section>
+
+<section id="menu"><h2>Menü</h2><p>Silme en altta, çizgiyle ayrılır.</p><div class="yuz iki"><div style="min-height:250px"><button class="dugme ikincil" id="menuAc" aria-haspopup="menu" aria-expanded="false">Dosya işlemleri<span data-ikon="asagi" data-boy="16"></span></button><div class="menu" id="menuKutu" role="menu" style="margin-top:6px;width:240px"><button role="menuitem"><span data-ikon="duzenle"></span>Adını değiştir</button><button role="menuitem"><span data-ikon="indir"></span>Gizlenmiş halini indir</button><button role="menuitem"><span data-ikon="kopyala"></span>Kopyala</button><hr><button role="menuitem" class="sil" data-pencere="silme"><span data-ikon="sil"></span>Dosyayı sil</button></div></div><div><small>Menü satırının hâlleri</small><div class="menu" id="menuHal" style="margin-top:6px"></div></div></div></section>
+
+<section id="sekme"><h2>Sekme</h2><p>Aynı sayfanın bölümleri arasında geçiş. Ok tuşlarıyla da gezilir.</p><div class="yuz"><div class="sekmeler" role="tablist" id="sekmeler"><button role="tab" aria-selected="true" aria-controls="panel">Sohbet</button><button role="tab" aria-selected="false" aria-controls="panel" tabindex="-1">Tahta</button><button role="tab" aria-selected="false" aria-controls="panel" tabindex="-1">Belgeler</button></div><p id="panel" role="tabpanel" style="padding:16px 4px 22px">Sohbet bölümü burada görünür.</p><div class="sekmeler" id="sekmeHal" style="flex-wrap:wrap"></div></div></section>
+
+<section id="dosya"><h2>Dosya kartı</h2><p>Renk dosyanın türüdür. Üstüne gelince kapak aralanır. Kalan gün her zaman rakamla yazılır.</p><div class="haller" id="dosyaTur" style="--n:4"></div><h3>Hâlleri</h3><div class="haller" id="dosyaHal" style="--n:3"></div></section>
+
+<section id="belge"><h2>Belge kartı</h2><p>Belgenin adı, biçimi ve kaç bilginin gizli olduğu görünür.</p><div class="haller" id="belgeler" style="--n:3"></div></section>
+
+<section id="not"><h2>Not kâğıdı</h2><p>Tahtadaki notlar. Tutturan küçük iğnenin gözü yoktur, gözlü olan yalnız Mim'dir.</p><div class="sira" id="notTur" style="gap:22px;padding-top:6px"></div><h3>Hâlleri</h3><div class="haller" id="notHal" style="--n:3;padding-top:6px"></div></section>
+
+<section id="sure"><h2>Süre rozeti</h2><p>Son 5 günde dolu kırmızı kutu ve beyaz rakam. Onaylanmamış süre kesik çizgilidir ve geri saymaz.</p><div class="yuz sira"><span class="sure acil"><b>4<small>gün</small></b><span>Cevap dilekçesi<br>28 Aralık Pazartesi</span></span><span class="sure"><b>12<small>gün</small></b><span>İtirazın kontrolü<br>5 Ocak Salı</span></span><span class="sure onaysiz"><span>Fesih süresi<br>Onayınızı bekliyor</span></span><span class="gun acil">4 gün</span><span class="gun">12 gün</span></div></section>
+
+<section id="hatirlatma"><h2>Hatırlatma satırı</h2><p>Yuvarlağa basınca biter, silinmez. Yeniden basınca geri gelir.</p><div class="yuz"><ul class="hatirlatmalar haller" id="hatirlatmalar" style="--n:3"></ul></div></section>
+
+<section id="ortulu"><h2>Gizli bilgi</h2><p>Gizli yer Mim'in rengindedir. Tıklanınca o bilgi geçtiği her yerde birlikte gösterilir veya gizlenir. Açık gidecek bilgi kesik çizgilidir.</p>
+<div class="iki"><article class="kagit" id="ornekBelge"></article><div class="yuz"><h3 style="margin-top:0">Cevapta gerçek ada dönüş</h3><div class="cevap" id="donus"></div><button class="dugme ikincil" id="cevir" style="margin-top:14px">Yapay zekâya giden hali</button><h3>Hâlleri</h3><div class="haller" id="ortuHal" style="--n:3"></div></div></div></section>
+
+<section id="mim"><h2>Mim mesaj kutusu</h2><p>Mesaj Mim'in içine yazılır. Satır arttıkça şişer, gözleri yazılan yere bakar. Bilinen bir ad geçince gözünü kapatır; “Murat Karaçelik” yazıp deneyin.</p>
+<div class="yuz mimyer"><p id="mimIpucu" style="min-height:26px"></p><div id="canliMim"></div><small id="mimSonuc" style="display:block;min-height:20px;margin-top:12px"></small></div><h3>Hâlleri</h3><div class="yuz haller" id="mimHal" style="--n:2;gap:22px 60px;padding:24px 34px"></div></section>
+
+<section id="sohbet"><h2>Sohbet</h2><p>Avukatın mesajı sağda balondadır. Cevap balonsuz durur, okuması kolay olsun diye.</p><div class="yuz"><div class="balon">Bilirkişi raporunda ne eksik?</div><div class="cevap" style="margin-top:18px"><p><span class="gercek-ad">Murat Karaçelik</span> için aradaki 35 saat hesaba katılmamış; saatlik 280,00 TL'den 9.800,00 TL ediyor.</p><div class="kaynaklar"><button class="dugme ikincil kucuk"><span data-ikon="pdf" data-boy="18"></span>Bilirkişi raporu, s. 4</button><button class="dugme ikincil kucuk"><span data-ikon="kutuphane" data-boy="18"></span>HMK m. 281</button></div></div><h3>Gönderilemeyen mesaj</h3><div class="balon hal-hata">Rapora itiraz için bir giriş yaz</div><p style="text-align:right;margin-top:6px"><span class="yardim hata">Bağlantı koptu, mesaj gitmedi.</span> <button class="dugme bag kucuk">Yeniden gönder</button></p></div></section>
+
+<section id="pencere"><h2>Pencere ve silme onayı</h2><p>Silme onayı neyin silineceğini ve neyin kalacağını söyler. Odak önce “Vazgeç” düğmesindedir. Bu pencerede Mim görünmez.</p><div class="yuz sira"><button class="dugme ikincil" data-pencere="duzenlePencere">Pencere aç</button><button class="dugme sil" data-pencere="silme">Belgeyi sil</button></div>
+<div class="iki" style="margin-top:18px"><div class="pencere" style="width:auto"><h2>Dosyanın adı</h2><label class="alan"><span>Ad</span><input class="girdi" value="Karaçelik, işçilik alacağı"></label><div class="dugmeler"><button class="dugme">Vazgeç</button><button class="dugme ana">Adı kaydet</button></div></div><div class="pencere" style="width:auto"><h2>Bilirkişi raporu silinsin mi?</h2><p>Belge ve gizlenmiş hali bu dosyadan silinir. Sohbetler ve notlar kalır. Bu işlem geri alınamaz.</p><div class="dugmeler"><button class="dugme ikincil">Vazgeç</button><button class="dugme sil dolu">Belgeyi sil</button></div></div></div></section>
+
+<section id="bildirim"><h2>Bildirim ve ipucu</h2><p>Bildirim altta çıkar, 6 saniye sonra kapanır. Geri alınabilen işte “Geri al” bulunur. Bildirimde müvekkil adı yazmaz.</p><div class="yuz"><div class="sira"><button class="dugme ikincil" id="bildir">Bildirim göster</button><button class="dugme ikincil ipucu" data-ipucu="Üstüne gelince çıkan kısa yazı">İpucu için üstüne gelin</button></div><div class="haller" style="--n:3;margin-top:44px"><div><div class="bildirim">Hatırlatma tamamlandı<button>Geri al</button></div><small>Normal</small></div><div><div class="bildirim">Hatırlatma tamamlandı<button class="hal-uzeri">Geri al</button></div><small>Üzerine gelince</small></div><div><div class="bildirim">Hatırlatma tamamlandı<button class="hal-odak">Geri al</button></div><small>Odak</small></div><div style="padding-top:6px"><button class="dugme ikincil kare ipucu hal-uzeri" data-ipucu="Sil" aria-label="Sil"><span data-ikon="sil"></span></button><small>İpucu açık</small></div></div></div></section>
+
+<section id="serit"><h2>Açıklama, uyarı, hata</h2><p>Hata ne olduğunu, neyin kaybolmadığını ve ne yapılacağını söyler.</p><div class="iki"><div class="serit"><span data-ikon="bilgi"></span><div><strong>Belge bu bilgisayarda taranır</strong>Onaylamadan yapay zekâya gitmez.</div></div><div class="serit uyari"><span data-ikon="uyari"></span><div><strong>Kaçan olabilir, siz de bakın</strong>Gizlenmemiş bir ad görürseniz fareyle seçip gizleyin.</div></div><div class="serit hata" role="alert"><span data-ikon="hata"></span><div><strong>Belge okunamadı</strong>Dosya parola korumalı. Parolasını kaldırıp yeniden ekleyin.</div><button class="dugme ikincil kucuk">Yeniden dene</button></div><div class="serit tamam"><span data-ikon="tamam"></span><div><strong>Belge dosyaya eklendi</strong>8 bilgi gizli.</div></div></div></section>
+
+<section id="tablo"><h2>Tablo</h2><p>Satıra tıklayınca seçilir. Hâlleri son sütunda yazıyor.</p><table class="tablo" id="tabloKutu"><thead><tr><th>Belge</th><th>Dosya</th><th class="sayi">Gizli bilgi</th><th>Hâli</th></tr></thead><tbody id="satirlar"></tbody></table></section>
+
+<section id="bos"><h2>Boş ekran</h2><p>Boş ekran ne yapılacağını söyler ve tek düğme verir.</p><div class="iki"><div class="bos" id="birak"><h2>Bu dosyada belge yok</h2><p>Belgeyi buraya bırakın. Önemli yerler bu bilgisayarda gizlenir.</p><button class="dugme ana"><span data-ikon="yukle"></span>Belge seç</button></div><div class="bos uzerinde"><h2>Bırakın, tarayalım</h2><p>PDF, Word ve TXT açılır.</p><small>Belge üstüne sürüklenince</small></div></div></section>
+
+<section id="yukleniyor"><h2>Yükleniyor</h2><p>Süre biliniyorsa çubuk, bilinmiyorsa düşünen Mim. Yanında ne yapıldığı yazar.</p><div class="iki"><div class="yuz"><p style="margin-bottom:10px">Belge taranıyor, 18 / 40 sayfa</p><div class="ilerleme" role="progressbar" aria-label="Tarama" aria-valuemin="0" aria-valuemax="40" aria-valuenow="18"><i style="width:45%"></i></div><h3>Liste gelirken</h3><span class="iskelet" style="width:72%"></span><span class="iskelet" style="width:90%;margin-top:12px"></span><span class="iskelet" style="width:54%;margin-top:12px"></span></div><div class="yuz"><div class="dusunuyor"><svg width="112" height="110" viewBox="0 0 112 110" aria-hidden="true">
+    <path d="M8 80h54v7H8zM12 89h54v7H12zM7 98h55v7H7z" fill="#b7c2cd"/>
+    <path d="M36 74L84 72L86 101H97" fill="none" stroke="#1c2740" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    <g class="salla"><rect x="20" y="15" width="44" height="63" rx="15" fill="#1c2740" transform="rotate(11 42 47)"/>
+    <g class="goz" fill="#fff"><rect x="42" y="25" width="7" height="13" rx="3.5"/><rect x="56" y="27" width="7" height="13" rx="3.5"/></g>
+    <path d="M36 56L84 64L68 49" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M36 56L84 64L68 49" fill="none" stroke="#1c2740" stroke-width="8.500" stroke-linecap="round" stroke-linejoin="round"/><circle cx="68" cy="49" r="6" fill="#1c2740"/></g></svg><span>Cevap hazırlanıyor</span></div></div></div></section>
+</main></div>
+
+<dialog class="pencere" id="duzenlePencere" aria-labelledby="dp"><h2 id="dp">Dosyanın adı</h2><form method="dialog"><label class="alan"><span>Ad</span><input class="girdi" value="Karaçelik, işçilik alacağı"></label><div class="dugmeler"><button class="dugme">Vazgeç</button><button class="dugme ana" value="kaydet">Adı kaydet</button></div></form></dialog>
+<dialog class="pencere" id="silme" role="alertdialog" aria-labelledby="sb" aria-describedby="sa"><h2 id="sb">Bilirkişi raporu silinsin mi?</h2><p id="sa">Belge ve gizlenmiş hali bu dosyadan silinir. Sohbetler ve notlar kalır. Bu işlem geri alınamaz.</p><form method="dialog" class="dugmeler"><button class="dugme ikincil" autofocus>Vazgeç</button><button class="dugme sil dolu" value="sil">Belgeyi sil</button></form></dialog>
+<div class="bildirim bildirim-yeri" id="bildirimYeri" role="status" hidden><span>Hatırlatma tamamlandı</span><button>Geri al</button></div>
+
+<script src="ikonlar.js" onerror="this.remove()"></script>
+<script>
+const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
+const HALLER = [["", "Normal"], ["hal-uzeri", "Üzerine gelince"], ["hal-odak", "Odak"], ["hal-basili", "Basılı"], ["hal-kapali", "Kapalı"], ["hal-hata", "Hata"]];
+const haller = (yer, ciz, liste = HALLER) => { $(yer).innerHTML = liste.map(([sinif, ad]) => "<div>" + ciz(sinif, ad) + "<small>" + ad + "</small></div>").join(""); };
+const kapali = s => s === "hal-kapali" ? " disabled" : "";
+const im = (ad, boy = 20, sinif = "") => '<span class="' + sinif + '" data-ikon="' + ad + '" data-boy="' + boy + '"></span>';
+
+// icons arrive from ikonlar.js; without it the page only loses the pictures
+function ikonlariKoy(yer = document) {
+  if (typeof IKON === "undefined") return;
+  for (const e of yer.querySelectorAll("[data-ikon]")) if (IKON[e.dataset.ikon]) e.innerHTML = ikon(e.dataset.ikon, Number(e.dataset.boy) || 20);
+}
+
+const RENKLER = [["masa", "Masa"], ["kagit", "Kâğıt"], ["kagit-ikinci", "İkinci kâğıt"], ["murekkep", "Mürekkep"], ["soluk", "İkinci yazı"], ["vurgu", "Vurgu"], ["vurgu-zemin", "Vurgu zemini"], ["balon", "Mesaj balonu"], ["mim", "Mim ve gizli yer"], ["acil", "Son 5 gün, silme"], ["uyari", "Uyarı yazısı"], ["uyari-zemin", "Uyarı zemini"], ["tamam", "Tamam"], ["kenar", "Alan kenarı"], ["cizgi", "İnce çizgi"], ["dava", "Dava"], ["icra", "İcra"], ["sozlesme", "Sözleşme"], ["danisma", "Danışmanlık"], ["not-kisi", "Kişi notu"], ["not-olay", "Olay notu"], ["not-delil", "Delil notu"]];
+const deger = ad => getComputedStyle(document.documentElement).getPropertyValue("--" + ad).trim();
+$("#renkler").innerHTML = RENKLER.map(([d, ad]) => '<div><i style="background:var(--' + d + ')"></i><b>' + ad + "</b><small>" + deger(d).toUpperCase() + "</small><small>--" + d + "</small></div>").join("");
+$("#olcek").innerHTML = ["b1", "b2", "b3", "b4", "b5", "b6", "b8", "b12"].map(b => '<div><i style="width:var(--' + b + ')"></i>' + deger(b) + " <small>--" + b + "</small></div>").join("");
+$("#koseler").innerHTML = [["kose-kagit", "golge-1", "Kâğıt"], ["kose", "golge-1", "Düğme, panel"], ["kose-karton", "golge-2", "Karton"], ["kose-pencere", "golge-3", "Pencere"]].map(([k, g, ad]) => '<div style="width:112px;height:92px;display:grid;place-content:center;text-align:center;background:var(--kagit);border-radius:var(--' + k + ");box-shadow:var(--" + g + ')">' + ad + "<small>" + deger(k) + "</small></div>").join("");
+if (typeof IKON !== "undefined") $("#ikonlar").innerHTML = Object.keys(IKON).map(a => "<div>" + im(a, 24) + "<small>" + a + "</small></div>").join("");
+
+const DUGMELER = [["ana", "Ana", "Onayla ve konuş"], ["ikincil", "İkincil", "Belge seç"], ["", "Sade", "Vazgeç"], ["bag", "Bağ", "Hatırlatma ekle"], ["sil", "Silme", "Belgeyi sil"], ["sil dolu", "Silme onayı", "Belgeyi sil"]];
+$("#dugmeler").innerHTML = "<span></span>" + ["Normal", "Üzerine gelince", "Odak", "Basılı", "Kapalı", "Bekliyor"].map(h => "<small>" + h + "</small>").join("") + DUGMELER.map(([s, ad, yazi]) => "<small>" + ad + "</small>" + ["", "hal-uzeri", "hal-odak", "hal-basili", "hal-kapali", "bekliyor"].map(h => '<button class="dugme ' + s + " " + h + '"' + kapali(h) + ">" + yazi + "</button>").join("")).join("");
+
+haller("#girdiler", s => '<label class="alan"><span>Dava numarası</span><input class="girdi ' + s + '"' + kapali(s) + (s === "hal-hata" ? ' aria-invalid="true" value="2025-9941"' : ' placeholder="2025/9941"') + ">" + (s === "hal-hata" ? '<span class="yardim hata">Yıl ve sayı arasına / koyun</span>' : '<span class="yardim">Boş bırakılabilir</span>') + "</label>");
+haller("#isaretler", s => '<label class="isaret ' + s + '"><input type="checkbox"' + (s === "" ? " checked" : "") + kapali(s) + (s === "hal-hata" ? ' aria-invalid="true"' : "") + ">Belgeye baktım</label>");
+haller("#anahtarlar", s => '<button class="anahtar ' + s + '" role="switch" aria-checked="' + (s !== "hal-kapali" && s !== "hal-hata") + '"' + kapali(s) + ">Hatırlat<i></i></button>");
+$("#menuHal").innerHTML = HALLER.slice(0, 5).map(([s, ad]) => '<button class="' + s + '"' + kapali(s) + ">" + im("indir") + ad + "</button>").join("") + '<button aria-checked="true" role="menuitemradio">' + im("tamam") + "Seçili</button>";
+$("#sekmeHal").innerHTML = HALLER.map(([s, ad]) => '<button class="' + s + '"' + kapali(s) + ">" + ad + "</button>").join("") + '<button aria-selected="true">Seçili</button>';
+
+const dosya = (tur, kulak, ad, yer, ne, s = "") => '<button class="dosya ' + tur + " " + s + '"' + kapali(s) + '><span class="kulak">' + kulak + '</span><span class="on"><strong>' + ad + '</strong><span class="yer">' + yer + '</span><span class="ne">' + ne + "</span></span></button>";
+$("#dosyaTur").innerHTML = [["dava", "Dava", "Yalıçınar kira tahliyesi", "Kaldığınız yer: cevap dilekçesi", '<b class="gun acil">4 gün</b>Cevap dilekçesi'], ["icra", "İcra", "Oruçhan icra takibi", "Kaldığınız yer: itiraz dilekçesi", '<b class="gun">12 gün</b>İtirazın kontrolü'], ["sozlesme", "Sözleşme", "Anka ortaklık sözleşmesi", "Kaldığınız yer: taslak, 6. madde", '<b class="gun">22 gün</b>Taslak teslimi'], ["danisma", "Danışmanlık", "Pelitaşı danışmanlık", "Kaldığınız yer: yazışmalar", "Yaklaşan süre yok"]].map(d => dosya(...d)).join("");
+haller("#dosyaHal", s => dosya("dava", "Dava", "Karaçelik, işçilik alacağı", s === "hal-kapali" ? "Arşivde" : "Kaldığınız yer: bilirkişi raporu", s === "hal-hata" ? "Bir belge okunamadı" : '<b class="gun">7 gün</b>Rapora itiraz', s));
+
+const belge = (tur, ad, alt, s = "") => '<button class="belge ' + s + '"' + kapali(s) + ">" + im(tur, 34, "bicim " + tur) + "<span><strong>" + ad + "</strong><small>" + alt + "</small></span></button>";
+haller("#belgeler", s => belge("pdf", "Bilirkişi raporu", s === "hal-kapali" ? "Taranıyor, 18 / 40 sayfa" : s === "hal-hata" ? "Okunamadı, parola korumalı" : "8 bilgi gizli, 12 sayfa", s));
+$("#belgeler").innerHTML += [["doc", "Dava dilekçesi"], ["xls", "Puantaj tablosu"], ["txt", "Yazışmalar"], ["udf", "Cevap dilekçesi"], ["taslak", "Rapora itiraz"]].map(([t, ad]) => "<div>" + belge(t, ad, "3 bilgi gizli") + "</div>").join("");
+
+const not = (tur, ad, ik, yazi, s = "") => '<button class="not ' + tur + " " + s + '"' + kapali(s) + '><span class="tur">' + im(ik, 16) + ad + "</span>" + yazi + "</button>";
+$("#notTur").innerHTML = not("kisi", "Kişi", "kisi", "Vardiya amiri, müvekkille akrabalığı yok.") + not("olay", "Olay", "takvim", "Temmuzda dört cumartesi çalışılmış.") + not("delil", "Delil", "belge", "Kapı kayıtları raporda değerlendirilmemiş.") + not("soru", "Soru", "yardim", "İşveren olayı hangi gün öğrendi?");
+haller("#notHal", s => not("olay", "Olay", "takvim", s === "hal-hata" ? "Not kaydedilemedi, yazınız duruyor." : "Temmuzda dört cumartesi çalışılmış.", s));
+
+haller("#hatirlatmalar", s => '<div class="hatirlatma ' + s + '"><button class="bitir" aria-pressed="false" aria-label="Yapıldı"' + kapali(s) + '></button><div><span class="metin">Kapı kayıtlarını iste</span><small>' + (s === "hal-hata" ? "Kaydedilemedi, yeniden deneyin" : "Bugün 17.12") + "</small></div></div>", [...HALLER, ["bitti", "Bitti"]]);
+for (const h of $$(".hatirlatma.bitti .bitir")) h.setAttribute("aria-pressed", true);
+$("#hatirlatmalar").onclick = e => { const b = e.target.closest(".bitir"); if (b) b.setAttribute("aria-pressed", b.closest(".hatirlatma").classList.toggle("bitti")); };
+
+// covered text: one click changes every place of the same value
+const BILGI = { a: { e: "İSİM_1", d: "Murat Karaçelik", ortulu: true }, b: { e: "KURUM_1", d: "Uydurma Depoculuk Ltd. Şti.", ortulu: true } };
+function belgeCiz() {
+  const y = k => BILGI[k].ortulu ? '<button class="ortulu" data-bilgi="' + k + '">' + BILGI[k].e + "</button>" : '<button class="acik-bilgi" data-bilgi="' + k + '">' + BILGI[k].d + "</button>";
+  $("#ornekBelge").innerHTML = "<p>Davacı " + y("a") + ", davalı " + y("b") + " bünyesinde forklift operatörü olarak çalışmıştır.</p><p>Sonuç olarak " + y("a") + " için 3.360,00 TL fazla çalışma ücreti hesaplanmıştır.</p>";
+}
+$("#ornekBelge").onclick = e => { const k = e.target.dataset.bilgi; if (k) { BILGI[k].ortulu = !BILGI[k].ortulu; belgeCiz(); $('#ornekBelge [data-bilgi="' + k + '"]').focus(); } };
+belgeCiz();
+haller("#ortuHal", s => '<button class="ortulu ' + s + '"' + kapali(s) + ">İSİM_1</button>", HALLER.slice(0, 5));
+$("#ortuHal").innerHTML += '<div><button class="acik-bilgi">Murat Karaçelik</button><small>Açık gidecek</small></div>';
+let gercek = false;
+function donusCiz() { $("#donus").innerHTML = '<p>Rapor, <span class="' + (gercek ? "gercek-ad" : "ortulu") + '">' + (gercek ? "Murat Karaçelik" : "[İSİM_1]") + "</span> için aradaki 35 saati hesaba katmamış.</p>"; }
+function don() { $("#donus span").classList.add("donuyor"); setTimeout(() => { gercek = !gercek; donusCiz(); $("#donus span").classList.add("donuyor"); $("#donus span").style.animationDelay = "-180ms"; $("#cevir").textContent = gercek ? "Yapay zekâya giden hali" : "Gerçek hali"; }, 180); }
+donusCiz(); setTimeout(don, 1500); $("#cevir").onclick = don;
+
+// Mim message box, same drawing as ornekler/arayuz-6.html
+function govde(w,h,sis,yat){
+  const x=w/2,y=h/2,r=Math.min(18,y*.55),k=r*.45,u=sis*.45;
+  const p=(a,b)=>(a-yat/2*b/y).toFixed(1)+" "+b.toFixed(1)+" "; // lean: the top goes right, the bottom left
+  const a=(x-r)/2,b=(y-r)/2,c=u*(r-k)/a,d=sis*(r-k)/b;      // c, d keep the corners smooth when the sides swell
+  return 'path("M'+p(-x+r,-y)+"C"+p(-a,-y-u)+p(a,-y-u)+p(x-r,-y)+"C"+p(x-k,-y+c)+p(x-d,-y+k)+p(x,-y+r)
+    +"C"+p(x+sis,-b)+p(x+sis,b)+p(x,y-r)+"C"+p(x-d,y-k)+p(x-k,y-c)+p(x-r,y)
+    +"C"+p(a,y+u)+p(-a,y+u)+p(-x+r,y)+"C"+p(-x+k,y-c)+p(-x+d,y-k)+p(-x,y-r)
+    +"C"+p(-x-sis,b)+p(-x-sis,-b)+p(-x,-y+r)+"C"+p(-x+d,-y+k)+p(-x+k,-y+c)+p(-x+r,-y)+'Z")';
+}
+const mimKutu = (s = "", yazi = "Bu dosya hakkında yazın") => '<div class="mim-kutu ' + s + '"><svg class="govde" aria-hidden="true"><path/></svg><textarea rows="1" aria-label="Mesajınız" placeholder="' + yazi + '"' + kapali(s) + '></textarea><div class="kenar-yer"><svg class="gozler" viewBox="0 0 32 20" aria-hidden="true"><g class="bakan"><g class="acikgoz"><rect x="3" y="2" width="8" height="16" rx="4"/><rect x="20" y="2" width="8" height="16" rx="4"/></g><g class="kapaligoz"><rect x="0" y="9" width="13" height="3.5" rx="1.7"/><rect x="18" y="9" width="13" height="3.5" rx="1.7"/></g></g></svg><button class="gonder' + (s === "hal-basili" ? " hal-basili" : "") + '"' + kapali(s) + ">Gönder</button></div></div>";
+function mimCiz(kutu) {
+  const yaz = kutu.querySelector("textarea"), satir = Math.max(1, Math.round((yaz.scrollHeight - 4) / 24));
+  kutu.querySelector(".govde path").style.setProperty("d", govde(kutu.offsetWidth, kutu.offsetHeight, Math.min(30, (satir - 1) * 2.8), Math.max(0, 11 - (satir - 1) * 3)));
+}
+$("#canliMim").innerHTML = mimKutu();
+haller("#mimHal", s => mimKutu(s, s === "hal-kapali" ? "Önce belgeyi onaylayın" : undefined));
+$("#mimHal").innerHTML += "<div>" + mimKutu("dolu") + "<small>Dört satır, bilinen ad geçiyor</small></div><div>" + mimKutu("gozsuz") + "<small>Mim sohbette düşünürken</small></div>";
+const dolu = $("#mimHal .dolu"); dolu.querySelector("textarea").value = "Raporu okudum.\nKapı kayıtları hesaba girmemiş.\nMurat Karaçelik için bu farkı\nnasıl anlatalım?"; dolu.classList.add("goz-kapali");
+const izle = new ResizeObserver(l => { for (const x of l) mimCiz(x.target); });
+for (const k of $$(".mim-kutu")) { izle.observe(k); k.onclick = e => { if (!e.target.closest("button")) k.querySelector("textarea").focus(); }; }
+const canli = $("#canliMim .mim-kutu"), yaz = canli.querySelector("textarea");
+yaz.oninput = () => {
+  const ad = Object.values(BILGI).filter(b => yaz.value.includes(b.d));
+  canli.classList.toggle("goz-kapali", ad.length > 0); mimCiz(canli);
+  $("#mimIpucu").innerHTML = ad.length ? ad.map(b => b.d + ' yerine <span class="ortulu">[' + b.e + "]</span> gider").join(", ") : "Bildiği adları gizler. Kaçan olabilir, siz de bakın.";
+  const son = Math.min(1, yaz.value.split("\n").pop().length / 40);
+  canli.querySelector(".bakan").style.transform = "translate(" + (son * 4 - 6) + "px," + Math.min(6, (canli.offsetHeight - 60) / 24) + "px)";
+};
+const gonder = () => { if (!yaz.value.trim()) return; $("#mimSonuc").textContent = "Mesaj gönderildi. Bütün yolculuk için ornekler/arayuz-6.html dosyasına bakın."; yaz.value = ""; yaz.oninput(); yaz.focus(); };
+yaz.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); gonder(); } };
+canli.querySelector(".gonder").onclick = gonder; yaz.oninput();
+
+$("#satirlar").innerHTML = [["", "Normal"], ["hal-uzeri", "Üzerine gelince"], ["hal-odak", "Odak"], ["secili", "Seçili"], ["hal-kapali", "Kapalı, taranıyor"], ["hal-hata", "Hata, okunamadı"]].map(([s, ad], i) => '<tr class="' + s + '"' + (s === "secili" ? ' aria-selected="true"' : "") + (s === "hal-kapali" ? "" : ' tabindex="0"') + "><td>" + ["Bilirkişi raporu", "Dava dilekçesi", "İş sözleşmesi", "Fesih bildirimi", "Yazışmalar", "Puantaj tablosu"][i] + "</td><td>Karaçelik, işçilik alacağı</td><td class=\"sayi\">" + [8, 5, 11, 4, "", ""][i] + "</td><td>" + ad + "</td></tr>").join("");
+const satirSec = tr => { if (!tr || tr.classList.contains("hal-kapali")) return; for (const x of $$("#satirlar tr")) x.removeAttribute("aria-selected"); tr.setAttribute("aria-selected", true); };
+$("#satirlar").onclick = e => satirSec(e.target.closest("tr"));
+$("#satirlar").onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); satirSec(e.target.closest("tr")); } };
+
+// behaviour of the live samples
+document.addEventListener("click", e => {
+  const s = e.target.closest(".anahtar"), p = e.target.closest("[data-pencere]"), m = $("#menuKutu");
+  if (s && !s.disabled) s.setAttribute("aria-checked", s.getAttribute("aria-checked") !== "true");
+  if (p) $("#" + p.dataset.pencere).showModal();
+  if (e.target.closest("#menuAc")) m.hidden = !m.hidden; else if (e.target.closest("#menuKutu button")) m.hidden = true;
+  $("#menuAc").setAttribute("aria-expanded", !m.hidden);
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#menuKutu").hidden && $("#menu").contains(document.activeElement)) { $("#menuKutu").hidden = true; $("#menuAc").setAttribute("aria-expanded", false); $("#menuAc").focus(); } });
+$("#menuKutu").onkeydown = e => { const l = [...$$("#menuKutu button")], i = l.indexOf(document.activeElement), y = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (y) { e.preventDefault(); l[(i + y + l.length) % l.length].focus(); } };
+const sekmeSec = b => { for (const x of $$("#sekmeler button")) { x.setAttribute("aria-selected", x === b); x.tabIndex = x === b ? 0 : -1; } b.focus(); $("#panel").textContent = b.textContent + " bölümü burada görünür."; };
+$("#sekmeler").onclick = e => { if (e.target.matches("button")) sekmeSec(e.target); };
+$("#sekmeler").onkeydown = e => { const l = [...$$("#sekmeler button")], i = l.indexOf(document.activeElement), y = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (y) sekmeSec(l[(i + y + l.length) % l.length]); };
+let sayac; $("#bildir").onclick = () => { $("#bildirimYeri").hidden = false; clearTimeout(sayac); sayac = setTimeout(() => { $("#bildirimYeri").hidden = true; }, 6000); };
+$("#bildirimYeri button").onclick = () => { $("#bildirimYeri").hidden = true; };
+$("#dizin").innerHTML = [...$$("main section")].map(s => '<a href="#' + s.id + '">' + s.querySelector("h2").textContent + "</a>").join("");
+ikonlariKoy();
+</script>
+</body>
+</html>
