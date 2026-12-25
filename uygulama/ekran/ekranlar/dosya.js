@@ -53,6 +53,7 @@
         ${sohbetHtml()}
       </div></div>`;
     kok.onclick = olay;
+    kok.onkeydown = e => desteTusu(d, e);
     kok.oninput = e => { const { taslak, alan } = e.target.dataset; if (taslak) halAl(taslak)[alan] = e.target.value; };
     kutuKur();
     mim = mimOlustur({ katman: $("#alan"), ev: mimEvi() });
@@ -77,7 +78,7 @@
     if (kutu && d) h().taslak = kutu.deger;
     mim?.kapat(); gozcu?.disconnect(); gozcu = mim = kutu = null;
     clearInterval(saatci);
-    if (kok) kok.onclick = kok.oninput = null;
+    if (kok) kok.onclick = kok.oninput = kok.onkeydown = null;
     removeEventListener("keydown", tahtaTus);
   }
 
@@ -385,9 +386,11 @@
     $("#sohbetAd").textContent = s.ad; $("#sohbetAd").title = s.ad; $("#model").textContent = MODELLER[modeli()].split(",")[0];
     $("#dolu").innerHTML = `<i style="--d:${s.dolu}%"></i>%${s.dolu}`; $("#dolu").title = `Yapay zekânın belleği %${s.dolu} dolu`;
     const hazir = oneriler().map(x => `<button class="dugme ikincil" data-soru="${kac(x.gider)}">${kac(x.soru)}${x.belge ? `<small>${kac(x.belge)}</small>` : ""}</button>`).join("");
+    const odak = kartOdagi();
     l.innerHTML = `<p class="gizli-sayi"><small>${belgeVar ? `${n} bilgi gizli` : "Bu dosyada henüz belge yok"}</small></p>` + (s.mesajlar.length ? s.mesajlar.map(mesajHtml).join("") + (hazir && !SUREC[d.id] && !d.arsiv ? `<div class="oneriler">${hazir}</div>` : "") : `<div class="cevap"><p>${bosYazi}</p>${d.arsiv ? "" : `<div class="oneriler">${belgeVar ? hazir : `<button class="dugme ikincil" data-is="yeniBelge">${im("yukle")}Belge ekle</button>`}</div>`}</div>`)
       + (s.dolu >= 80 && !s.surdur && !d.arsiv ? `<div class="serit uyari"><div><strong>Bu sohbet dolmak üzere: %${s.dolu}.</strong>Özetleyip yeni sohbette sürdürebiliriz. Bu sohbet geçmişte kalır.</div><button class="dugme ikincil kucuk" data-is="ozetle">Özetle, yeni sohbete geç</button><button class="dugme kucuk" data-is="surdur">Burada sürdür</button></div>` : "")
       + (s.ozetHata ? `<div class="serit hata" role="alert"><div><strong>Özet çıkarılamadı.</strong>Bu sohbet olduğu gibi duruyor.</div><button class="dugme ikincil kucuk" data-is="ozetle">Yeniden dene</button><button class="dugme bag kucuk" data-is="yeniSohbet">Özetsiz yeni sohbet</button></div>` : "");
+    desteOlcusu(l); kartOdaginiKoy(odak);
     if (altaIn) altaKay();
   }
   const altaKay = () => { const m = $("#mesajlar"); if (m) m.scrollTop = m.scrollHeight; };
@@ -643,6 +646,7 @@
   };
   // the buttons of the request cards, in the chat and in the open document (istekler.js)
   for (const [ad, is] of Object.entries(ISTEK_ISLERI)) ISLER[ad] = b => { const yer = istekBul(d, b.dataset.istek); if (yer) is(d, yer, b); };
+  for (const [ad, is] of Object.entries(DESTE_ISLERI)) ISLER[ad] = b => is(d, b);       // the deck (deste.js)
   function siradanAl(i) { const m = sohbet().mesajlar.splice(i, 1)[0], k = SUREC[d.id]?.kuyruk, n = k ? k.findIndex(x => x.m === m) : -1; if (n >= 0) k.splice(n, 1); if (SUREC[d.id]?.sor && !k.length) { delete SUREC[d.id]; bekleyeniCiz(); } kaydet(); sohbetCiz(false); return m; }
   function sohbetSil() {
     const s = sohbet(), i = d.sohbetler.indexOf(s), dosya = d;
@@ -656,6 +660,8 @@
   const belgeAc = (id, satir) => git("dosya", { id: d.id, belge: id, ...(satir ? { satir } : {}) });
   function olay(e) {
     const b = e.target.closest("[data-is]"), o = e.target.closest(".oge"), s = e.target.closest("[data-soru]"), k = e.target.closest("[data-kaynak]");
+    // the second click of a double click would land on the next card of the deck
+    if (e.detail > 1 && b?.matches("button:not([data-is=desteGit])") && b.closest(".istek-kart")) return;
     if (b && !b.disabled) return ISLER[b.dataset.is]?.(b, Number(b.dataset.i));
     if (s) return gonder(s.dataset.soru);
     if (k) return belgeAc(k.dataset.kaynak, k.dataset.satir);
@@ -706,6 +712,7 @@
     geriKoy: m => { kutu.deger = [duzYaz(etiketDuz(m.metin)), kutu.deger].filter(Boolean).join(" "); h().secilen = [...m.secilen || []]; sohbetCiz(); kutu.odak(); },
     notKoy: not => { const [x, y] = $("#ogeler") ? bosYer() : [60, 60 + d.notlar.length * 40]; d.notlar.push(Object.assign(not, { x, y })); d.sonOge = not.id; },
     kayitDegisti, istekGosterildi, yaninaYer,
+    sohbetTazele: () => sohbetCiz(false),
     ogeGoster: id => { const e = $(`[data-oge="${id}"]`); if (e) ortala(e); },
     etiketDegisti: () => { etiketYenile(); kayitDegisti(); }
   };

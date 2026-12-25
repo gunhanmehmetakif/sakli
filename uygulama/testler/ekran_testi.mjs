@@ -761,7 +761,7 @@ G.istek = async g => {
     const sonuc_ = () => AG(t, "istek_sonucu");
     await t.sor("Not al");
     await t.bitti("Öneriyorum.", { istekler: [{ id: "i1", is: "not", tur: "olay", metin: "{İsim|Selin Arkan} dinlenecek", durum: "bekliyor" }] });
-    bak(g, ad + " not kartı", await t.var("Tahtaya not eklemek istiyor") && await t.var("Selin Arkan dinlenecek") && await t.var("Bunu hep yap") && await t.js('dosyaBul("d1").notlar.length===0'));
+    bak(g, ad + " not kartı", await t.var("Tahtaya not eklemek istiyor") && await t.var("Selin Arkan dinlenecek") && await t.var("Not eklemeyi hep yap") && await t.js('dosyaBul("d1").notlar.length===0'));
     await sigiyor(g, t, ad + " izin kartı");
     await t.resim("sohbet-kart-" + en);
     await t.tik("[data-is=istekOnay]"); await t.bekle(400);
@@ -774,7 +774,7 @@ G.istek = async g => {
     await t.tik('[data-istek="i2"][data-is=istekOnay]'); await t.bekle(300);
     bak(g, ad + " süre takvime", await t.js('VERI.sureler[0].is==="Rapora itiraz"&&VERI.sureler[0].tarih==="2027-01-05"&&VERI.sureler[0].kaynak==="Tutanak"'));
     await t.tik('[data-istek="i3"][data-is=istekRet]'); await t.bekle(300);
-    bak(g, ad + " Vazgeç: eklenmez, ret bildirilir", await t.js("VERI.hatirlatmalar.length===0") && (await sonuc_()).at(-1).join() === "istek_sonucu,i3,ret" && await t.var("Vazgeçtiniz"));
+    bak(g, ad + " Vazgeç: eklenmez, ret bildirilir", await t.js("VERI.hatirlatmalar.length===0") && (await sonuc_()).at(-1).join() === "istek_sonucu,i3,ret" && await t.var("1 istek yapıldı, 1 istekten vazgeçildi."));
     await t.sor("Hep yap");
     await t.bitti("Olur.", { istekler: [{ id: "i4", is: "not", tur: "kisi", metin: "Birinci", durum: "bekliyor" }] });
     await t.js('document.querySelector(".istek-kart .hep-yap").click()'); await t.tik("[data-is=istekOnay]"); await t.bekle(300);
@@ -838,11 +838,11 @@ G.degisiklik = async g => {
   for (const [en, boy] of BOYLAR) {
     const ad = en + "x" + boy, t = await sohbetAc(g + en, { en, boy });
     await askIle(t, "Düzelt şunu", DEGISTIR("i1", { digerDosyalar: 2 }));
-    bak(g, ad + " kartta belge, satır, − ve +, not", await metinVar(t, "Belgede değişiklik öneriyor", "Tutanak, satır 2", "Asıl dosyanız değişmez.", "2 dosyada daha var", "Belgede gör", "Bunu hep yap") && await t.js('document.querySelector(".istek-kart .cikan b").textContent==="−"&&document.querySelector(".istek-kart .giren b").textContent==="+"&&document.querySelector(".istek-kart .giren mark").textContent.trim()==="eski"'));
+    bak(g, ad + " kartta belge, satır, − ve +, not", await metinVar(t, "Belgede değişiklik öneriyor", "Tutanak, satır 2", "Asıl dosyanız değişmez.", "2 dosyada daha var", "Belgede gör", "Belgede değişikliği hep yap") && await t.js('document.querySelector(".istek-kart .cikan b").textContent==="−"&&document.querySelector(".istek-kart .giren b").textContent==="+"&&document.querySelector(".istek-kart .giren mark").textContent.trim()==="eski"'));
     await sigiyor(g, t, ad + " değişiklik kartı");
     await t.js('document.querySelector("#mesajlar").scrollTop=1e6'); await t.resim("degisiklik-kart-" + en);
     await t.tik("[data-is=istekBelge]"); await t.bekle(700);
-    bak(g, ad + " belgede satırında − + ve düğmeler", await t.js('(()=>{const e=document.querySelectorAll("#belgeKagit .parca > *");const f=e[1];return e.length===6&&f.matches(".fark-yeri")&&f.querySelector(".cikan").innerText.includes("tanık")&&f.querySelector(".giren").innerText.includes("eski tanık")&&["Onayla","Düzelt","Vazgeç","Bunu hep yap"].every(s=>f.innerText.includes(s))})()'));
+    bak(g, ad + " belgede satırında − + ve düğmeler", await t.js('(()=>{const e=document.querySelectorAll("#belgeKagit .parca > *");const f=e[1];return e.length===6&&f.matches(".fark-yeri")&&f.querySelector(".cikan").innerText.includes("tanık")&&f.querySelector(".giren").innerText.includes("eski tanık")&&["Onayla","Düzelt","Vazgeç","Belgede değişikliği hep yap"].every(s=>f.innerText.includes(s))})()'));
     bak(g, ad + " tek değişiklikte üst şerit yok", await t.js('document.querySelector("#farkSerit").hidden'));
     await tasmaYok(g, t, ad + " belge");
     await t.resim("degisiklik-belge-" + en);
@@ -941,7 +941,9 @@ G.tahta = async g => {
     await t.bitti("Yaptım.", { istekler: [ISTEK("a7", "bagla", { a: "n1", b: "n2" }), ISTEK("a8", "yanina", { a: "n2", b: "b1" }), ISTEK("a9", "not_sil", { not: "yok" })] });
     bak(g, ad + " izinliyse kendiliğinden", await t.js(`${d}.ipler.length===1&&${d}.notlar[1].y!==320`), await t.js(`[${d}.ipler,${d}.notlar[1].x]`));
     await t.git("#dosya?id=d1"); await t.bekle(400);
-    bak(g, ad + " dönünce satırlar ve Geri al", await metinVar(t, "Bağlandı.", "Yan yana kondu.", "Öğe artık tahtada yok.") && await t.js('document.querySelectorAll("[data-is=istekGeri]").length>=2'));
+    bak(g, ad + " dönünce tek satır", await metinVar(t, "2 istek yapıldı, 1 istek yapılamadı.", "Hepsini geri al"));
+    await t.tik("=Göster"); await t.bekle(300);
+    bak(g, ad + " Göster: satırlar, neden ve Geri al", await metinVar(t, "Bağ: Birinci not ile İkinci not", "Taşıma: İkinci not, Tutanak yanına", "Öğe artık tahtada yok.") && await t.js('document.querySelectorAll(".deste-son [data-is=istekGeri]").length===2'));
     await geri("a7"); bak(g, ad + " kendiliğinden yapılan da geri alınır", await t.js(`${d}.ipler.length===0`));
     await t.resim("tahta-" + en);
     await bitir(g, t);
@@ -952,7 +954,7 @@ G.arama = async g => {
   for (const [en, boy] of BOYLAR) {
     const ad = en + "x" + boy, t = await sohbetAc(g + en, { en, boy });
     await askIle(t, "Ara", ISTEK("w1", "ara", { sorgu: "kıdem tazminatı faizi", etiketli: false, adsiz: "kıdem tazminatı faizi" }));
-    bak(g, ad + " etiketsiz kart", await metinVar(t, "İnternette aramak istiyor", "Aranacak söz", "Bunu hep yap") && await t.js('document.querySelector("[data-taslak=w1]").value==="kıdem tazminatı faizi"&&[...document.querySelectorAll(".istek-kart .sira-dugme button")].map(b=>b.textContent).join()==="Vazgeç,Ara"'));
+    bak(g, ad + " etiketsiz kart", await metinVar(t, "İnternette aramak istiyor", "Aranacak söz", "İnternette aramayı hep yap") && await t.js('document.querySelector("[data-taslak=w1]").value==="kıdem tazminatı faizi"&&[...document.querySelectorAll(".istek-kart .sira-dugme button")].map(b=>b.textContent).join()==="Vazgeç,Ara"'));
     await t.js('(()=>{const y=document.querySelector("[data-taslak=w1]");y.value="kıdem faizi 2026";y.dispatchEvent(new Event("input",{bubbles:true}))})()');
     await t.tik('[data-istek="w1"][data-is=istekAra]'); await t.bekle(400);
     bak(g, ad + " düzeltilen sorgu gider", (await sonIstek(t)) === "w1,onay" && await t.js('window.__k.ekler.at(-1).metin==="kıdem faizi 2026"&&!!window.__k.ekler.at(-1).mesajId&&!("sorgu" in window.__k.ekler.at(-1))'));
@@ -1054,8 +1056,10 @@ G.resim = async g => {
     await t.sor("Resimler"); 
     bak(g, ad + " istekte tahta.resimler", await t.js('JSON.stringify(window.__k.istek.at(-1).tahta.resimler)===JSON.stringify([{id:"r1",aciklama:"{İsim|Selin Arkan} kapıda",izin:true},{id:"r2",aciklama:"",izin:false}])'), await t.js('window.__k.istek.at(-1).tahta.resimler'));
     await t.bitti("Bakayım.", { istekler: [ISTEK("p1", "resim_iste", { resim: "r:r2" }), ISTEK("p2", "resim_aciklama", { resim: "r2", metin: "Arka giriş" }), ISTEK("p3", "bagla", { a: "r:r1", b: "b1" })] });
-    bak(g, ad + " resim kartı aynı uyarıyla", await metinVar(t, "Bir resme bakmak istiyor", "Resimde gizleme yok", "Bu resme bakabilir", "Resme açıklama yazmak istiyor"));
+    bak(g, ad + " resim kartı aynı uyarıyla, destede önde", await metinVar(t, "3 istek onayınızı bekliyor", "Bir resme bakmak istiyor", "Resimde gizleme yok", "Bu resme bakabilir", "2 istek onayla") === false && await metinVar(t, "3 istek onayınızı bekliyor", "Bir resme bakmak istiyor", "Resimde gizleme yok", "Bu resme bakabilir", "2 isteği onayla", "1 istek sizden seçim bekliyor"));
     await t.js('document.querySelector("#mesajlar").scrollTop=0;document.querySelector(".kart-resim").scrollIntoView({block:"start"})'); await t.resim("resim-kart-" + en);
+    await t.tik("[data-yon='1']");
+    bak(g, ad + " ok ile açıklama kartı", await metinVar(t, "Resme açıklama yazmak istiyor", "2 / 3"));
     await t.tik('[data-istek="p2"][data-is=istekOnay]'); await t.bekle(400);
     bak(g, ad + " açıklama isteği yazılır", await t.js(`${d}.resimler[1].aciklama==="Arka giriş"`));
     await t.tik('[data-istek="p3"][data-is=istekOnay]'); await t.bekle(500);
@@ -1117,6 +1121,163 @@ G.yerlesim = async g => {
     await t.js('document.querySelector("#kutu textarea").value="Selin Arkan";document.querySelector("#kutu textarea").dispatchEvent(new Event("input",{bubbles:true}))'); await t.bekle(200);
     bak(g, ad + " yazarken model yine açıkta", await gorunur() && await metinVar(t, "yerine [İSİM_2] gider"));
     await t.resim("yerlesim-" + en);
+    await bitir(g, t);
+  }
+};
+
+// ---------- 12. the deck: many requests of one answer ----------
+const ONIKI = () => [
+  ISTEK("k1", "not", { tur: "kisi", metin: "{İsim|Selin Arkan} tanık, depo sorumlusu." }), ISTEK("k2", "not", { tur: "olay", metin: "İşe giriş tarihi." }),
+  ISTEK("k3", "not", { tur: "delil", metin: "Kamera görüntüleri." }), ISTEK("k4", "not", { tur: "soru", metin: "İzin defteri istendi mi?" }),
+  ISTEK("k5", "not_degistir", { not: "n1", metin: "Yeni birinci not" }), ISTEK("k6", "not_degistir", { not: "yok", metin: "Olmayan not" }),
+  ISTEK("k7", "bagla", { a: "n1", b: "n2" }), ISTEK("k8", "sure", { ad: "Rapora itiraz", tarih: "2027-01-05", saat: "", belge: "b1", satir: 2 }),
+  ISTEK("k9", "hatirlat", { zaman: "2026-12-28T10:00", metin: "Aranacak" }), DEGISTIR("k10"),
+  DEGISTIR("k11", { satir: 6, eski: "Sonuç", yeni: "Karar", eskiSatir: "Sonuç bölümü.", yeniSatir: "Karar bölümü." }),
+  ISTEK("k12", "birlestir", { a: "{İsim|Akif Demirsoy}", b: "{İsim|Selin Arkan}", etiketA: "İSİM_1", etiketB: "İSİM_2" })];
+const DURUMU = 'JSON.stringify([dosyaBul("d1").notlar.map(n=>[n.id,n.metin]),dosyaBul("d1").ipler,VERI.sureler,VERI.hatirlatmalar,belgeBul("b1").metin])';
+const sira = t => t.js('document.querySelector(".deste-sira")?.textContent||""');
+const dugmeYeri = t => t.js('Math.round(document.querySelector(".deste-karar > .sira-dugme").getBoundingClientRect().top-document.querySelector(".deste").getBoundingClientRect().top)');
+const odakta = t => t.js('document.activeElement?.closest(".deste-karar")?document.activeElement.textContent:""');
+const gorunce = t => t.js('document.querySelector(".deste")?.scrollIntoView({block:"nearest"})');
+// two quick presses at the same place, as a double click sends them
+async function ciftTik(t, s) {
+  const [x, y] = await t.js(`(()=>{const e=document.querySelector(${JSON.stringify(s)});e.scrollIntoView({block:"nearest"});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
+  for (const clickCount of [1, 2]) for (const type of ["mousePressed", "mouseReleased"]) await t.c("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount });
+  await t.bekle(400);
+}
+
+G.deste = async g => {
+  for (const [en, boy] of BOYLAR) {
+    const ad = en + "x" + boy, t = await sohbetAc(g + en, { en, boy, veri: await tahtaDosyasi() }), d = 'dosyaBul("d1")';
+    const onceki = await t.js(DURUMU);
+    await askIle(t, "Dosyayı incele", ...ONIKI());
+    bak(g, ad + " on iki istek tek destede", await t.js('document.querySelectorAll(".deste").length===1&&document.querySelectorAll("#liste .istek-kart").length===1&&document.querySelectorAll(".deste-kart").length===12') && await metinVar(t, "12 istek onayınızı bekliyor", "11 isteği onayla", "Hepsinden vazgeç", "1 istek sizden seçim bekliyor") && (await sira(t)) === "1 / 12");
+    bak(g, ad + " okların adı ve sıra duyurusu", await t.js('document.querySelector("[data-yon=\'-1\']").ariaLabel==="Önceki istek"&&document.querySelector("[data-yon=\'1\']").ariaLabel==="Sonraki istek"&&document.querySelector(".deste-sira").ariaLive==="polite"&&document.querySelector("[data-yon=\'-1\']").disabled'));
+    bak(g, ad + " görünmeyen kartlar Tab ile gezilmez", await t.js('[...document.querySelectorAll(".deste :is(button,input,textarea)")].filter(e=>getComputedStyle(e).visibility!=="hidden").every(e=>!e.closest(".deste-kart:not(.onde),.deste-izin>div:not(.onde)"))&&[...document.querySelectorAll(".deste-kart:not(.onde),.deste-izin>div:not(.onde)")].every(e=>{e.style.transition="none";return getComputedStyle(e).visibility==="hidden"})'));
+    await sigiyor(g, t, ad + " deste");
+    await gorunce(t); await t.bekle(400); await t.resim("deste-" + en);
+    // the buttons stay at one height on every card, the keyboard walks through them
+    const yerler = [await dugmeYeri(t)];
+    await t.js('document.querySelector(".deste").focus({preventScroll:true})');
+    for (let i = 1; i < 12; i++) { await t.tus("ArrowRight", 0, 39); await t.bekle(60); yerler.push(await dugmeYeri(t)); }
+    bak(g, ad + " sağ tuşla on ikinci karta, düğmeler yerinde", (await sira(t)) === "12 / 12" && new Set(yerler).size === 1, yerler);
+    bak(g, ad + " kişi kartında kutucuk yok", await t.js('!document.querySelector(".deste-izin>.onde .hep-yap")'));
+    for (let i = 0; i < 5; i++) await t.tus("ArrowLeft", 0, 37);
+    bak(g, ad + " sol tuş", (await sira(t)) === "7 / 12");
+    bak(g, ad + " izin yazısı ne açtığını söyler", await metinVar(t, "Tahta düzenlemeyi hep yap", "Not değiştirme, silme, bağlama ve taşımayı kapsar."));
+    await t.js('sohbetiCiz(dosyaBul("d1"))'); await t.bekle(200);
+    bak(g, ad + " yeniden çizimde kart korunur", (await sira(t)) === "7 / 12");
+    for (let i = 0; i < 6; i++) await t.tik("[data-yon='-1']");
+    // one by one
+    const kaydirma = await t.js('document.querySelector("#mesajlar").scrollTop'), y0 = await dugmeYeri(t);
+    await t.tik('[data-istek="k1"][data-is=istekOnay]'); await t.bekle(500);
+    bak(g, ad + " onay: sıradaki gelir, odak aynı düğmede, bildirim yok", await metinVar(t, "11 istek onayınızı bekliyor", "1 istek yapıldı.") && await t.js(`${d}.notlar.length===3&&document.querySelector("#haber").hidden`) && (await odakta(t)) === "Ekle" && await t.js('document.querySelector(".deste-kart.onde").innerText.includes("İşe giriş")'), await odakta(t));
+    bak(g, ad + " sohbet zıplamaz, düğme yerinde", Math.abs((await t.js('document.querySelector("#mesajlar").scrollTop')) - kaydirma) < 5 && (await dugmeYeri(t)) === y0, [kaydirma, y0, await dugmeYeri(t)]);
+    await t.tik('[data-istek="k2"][data-is=istekRet]'); await t.bekle(400);
+    bak(g, ad + " vazgeç: sayılır, odak Vazgeç'te", await metinVar(t, "10 istek onayınızı bekliyor", "1 istek yapıldı, 1 istekten vazgeçildi.") && (await sonIstek(t)) === "k2,ret" && (await odakta(t)) === "Vazgeç");
+    await ciftTik(t, '[data-istek="k3"][data-is=istekOnay]');
+    bak(g, ad + " çift tıklama tek iş yapar", await t.js(`${d}.notlar.length===4`) && await metinVar(t, "9 istek onayınızı bekliyor") && (await AG(t, "istek_sonucu")).length === 3);
+    // all at once: a missing note and a line that no longer fits are told, the others go on
+    await t.js(UYGULANDI("k10", YENI_METIN, 10) + ';window.__k.sonuc.k11={tamam:false,hata:"uymuyor"};window.__k.ekler.length=0');
+    await t.tik("[data-is=desteOnay]"); await t.bekle(900);
+    bak(g, ad + " toplu onay: tek bildirim", (await t.metin("#haber span")) === "6 istek yapıldı." && (await t.metin("#haber button")) === "Geri al", await t.metin("#haber span"));
+    bak(g, ad + " toplu onay: kişi birleştirme bekler", await metinVar(t, "1 istek onayınızı bekliyor", "8 istek yapıldı, 1 istekten vazgeçildi, 2 istek yapılamadı.", "Aynı kişi mi?") && await t.js('!document.querySelector(".deste-sira")&&!document.querySelector(".deste-alt")'));
+    bak(g, ad + " istek sırasıyla yapıldı", await t.js('window.__k.ag.filter(x=>x[0]==="istek_sonucu").slice(3).map(x=>x[1]+x[2]).join()==="k4onay,k5onay,k6ret,k7onay,k8onay,k9onay,k10onay,k11onay,k11ret"'), await AG(t, "istek_sonucu"));
+    await t.tik("=Göster"); await t.bekle(300);
+    bak(g, ad + " liste: nedenler ve satır başına Geri al", await metinVar(t, "Öğe artık tahtada yok.", "Bu satır artık aynı değil", "Gizle", "Belge: tanık yerine eski tanık") && await t.js('document.querySelectorAll(".deste-son li").length===11&&document.querySelectorAll(".deste-son li [data-is=istekGeri]").length===8&&document.querySelectorAll(".deste-son li.yok").length===1'));
+    await t.js('document.querySelector(".deste-son").scrollIntoView({block:"end"})'); await t.resim("deste-bitti-" + en);
+    await t.js(`window.__k.geriSonuc={tamam:true,metin:${JSON.stringify(BELGE_METNI)},etiketler:{},degisen:{},bakilacak:[]}`);
+    await t.tik("[data-is=desteGeri]"); await t.bekle(1500);
+    bak(g, ad + " Hepsini geri al: tahta ve belge ilk haline döner", (await t.js(DURUMU)) === onceki && (await t.metin("#haber span")) === "Yapılanlar geri alındı.", [await t.js(DURUMU), await t.metin("#haber span")]);
+    bak(g, ad + " geri alınanlar ayrı sayılır", await metinVar(t, "8 istek geri alındı, 1 istekten vazgeçildi, 2 istek yapılamadı.") && !(await t.var("Hepsini geri al")));
+    // the record opens again as it is
+    const kayit = await t.yazilan();
+    await bitir(g, t);
+    const u = await sohbetAc(g + "yeni" + en, { en, boy, veri: kayit });
+    bak(g, ad + " yeniden açınca kayıt doğru gelir", await metinVar(u, "1 istek onayınızı bekliyor", "8 istek geri alındı, 1 istekten vazgeçildi, 2 istek yapılamadı.", "Aynı kişi mi?"));
+    await u.tik('[data-istek="k12"][data-is=istekRet]'); await u.bekle(300);
+    bak(g, ad + " son karardan sonra deste kalkar", await u.js('!document.querySelector(".deste")') && await metinVar(u, "8 istek geri alındı, 2 istekten vazgeçildi"));
+    await bitir(g, u);
+  }
+};
+
+G.destehep = async g => {
+  for (const [en, boy] of BOYLAR) {
+    const ad = en + "x" + boy, t = await sohbetAc(g + en, { en, boy, veri: await tahtaDosyasi() }), d = 'dosyaBul("d1")';
+    const NOT = (id, metin) => ISTEK(id, "not", { tur: "olay", metin });
+    await askIle(t, "Bir", NOT("h1", "Eski cevabın notu"), ISTEK("h2", "bagla", { a: "n1", b: "n2" }));
+    await askIle(t, "İki", NOT("h3", "Yeni not"), NOT("h4", "Bir not daha"));
+    await t.js('[...document.querySelectorAll(".deste")].at(-1).querySelector(".deste-izin>.onde .hep-yap").click()');
+    await t.tik('[data-istek="h3"][data-is=istekOnay]'); await t.bekle(600);
+    bak(g, ad + " hep yap önceki cevaptaki bekleyeni de yapar", await t.js(`${d}.notlar.length===5&&${d}.ipler.length===0&&VERI.ayarlar.izinler.not==="oto"`) && (await t.metin("#haber span")) === "Not eklemeyi hep yapacak. Bekleyen 2 istek de yapıldı.", await t.metin("#haber span"));
+    bak(g, ad + " bağlama kartı kalır", await metinVar(t, "1 istek onayınızı bekliyor", "İki öğeyi bağlamak istiyor"));
+    // allowed already: several jobs, one notice
+    await askIle(t, "Üç", NOT("h5", "Beş"), NOT("h6", "Altı"));
+    bak(g, ad + " izinliyse tek bildirim", await t.js(`${d}.notlar.length===7`) && await metinVar(t, "2 istek yapıldı."));
+    // only the cards of the deck that are not for Python are refused or approved together; refusing takes all
+    await askIle(t, "Dört", ISTEK("h7", "bagi_kaldir", { a: "n1", b: "n2" }), ISTEK("h8", "not_sil", { not: "n1" }), ISTEK("h9", "ara", { sorgu: "faiz", etiketli: false, adsiz: "faiz" }));
+    await t.js('window.__k.ag.length=0');
+    await t.tik("[data-is=desteRet]"); await t.bekle(500);
+    bak(g, ad + " Hepsinden vazgeç destedeki her şeyi reddeder", (await AG(t, "istek_sonucu")).map(x => x[1] + x[2]).join() === "h7ret,h8ret,h9ret" && await metinVar(t, "3 istekten vazgeçildi."));
+    // an archived file cannot be changed, an old record opens
+    await t.js(`${d}.arsiv=true;${d}.sohbetler[0].mesajlar.push({kim:"yz",gercek:true,id:"eski",hal:"bitti",metin:["Eski"],istekler:[{id:"e1",is:"not",tur:"olay",metin:"a",durum:"yapildi",kayit:"z"},{id:"e2",is:"not",tur:"olay",metin:"b",durum:"bekliyor"}]});ekranCiz()`); await t.bekle(500);
+    bak(g, ad + " arşivde deste yok, iş yapılamaz", await t.js('!document.querySelector(".deste")&&!document.querySelector("#liste [data-is=istekOnay]")') && await metinVar(t, "Dosya arşivde, yapılamaz."));
+    await t.js(`${d}.arsiv=false;ekranCiz()`); await t.bekle(500);
+    bak(g, ad + " eski kayıt açılır", await metinVar(t, "1 istek yapıldı.", "Tahtaya not eklemek istiyor"));
+    await bitir(g, t);
+  }
+};
+
+G.destearama = async g => {
+  for (const [en, boy] of BOYLAR) {
+    const ad = en + "x" + boy, t = await sohbetAc(g + en, { en, boy });
+    const ARA = (id, sorgu, ek = {}) => ISTEK(id, "ara", { sorgu, etiketli: false, adsiz: sorgu, ...ek });
+    const dugme = () => t.js('(()=>{const b=document.querySelector("[data-is=aramaHepsi]");return b.textContent+(b.disabled?" kapalı":"")})()');
+    const isaret = id => t.tik(`input[data-istek="${id}"]`);
+    const yazdir = (id, v) => t.deger(`textarea[data-taslak="${id}"]`, v);
+    await askIle(t, "Araştır", ARA("s1", "bilirkişi itiraz süresi"), ARA("s2", "ödeme ispat yükü"), ARA("s3", "{İsim|Selin Arkan} emsal karar", { etiketli: true, adsiz: "emsal karar" }));
+    bak(g, ad + " yalnız aramalar: destesiz tek kart", await t.js('!document.querySelector(".deste")&&document.querySelectorAll("#liste .istek-kart").length===1&&document.querySelectorAll(".arama-liste li").length===3') && await metinVar(t, "İnternette 3 şey aramak istiyor", "İnternette aramayı hep yap", "Ad internete gider"));
+    bak(g, ad + " adlı satır seçilmeden kapalı", (await dugme()) === "Üçünü de ara kapalı", await dugme());
+    await sigiyor(g, t, ad + " arama kartı");
+    await t.js('document.querySelector("#mesajlar").scrollTop=1e6'); await t.resim("deste-arama-" + en);
+    await t.tik('[data-istek="s3"][data-tur=adsiz]');
+    bak(g, ad + " seçince açılır, odak seçimde", (await dugme()) === "Üçünü de ara" && await t.js('document.activeElement?.dataset.tur==="adsiz"&&document.activeElement.ariaPressed==="true"'));
+    await isaret("s2"); bak(g, ad + " işaret kalkınca İkisini ara", (await dugme()) === "İkisini ara" && await t.js('document.querySelector(".arama-liste li.cikti")!==null'));
+    await isaret("s1"); await isaret("s3"); bak(g, ad + " hiç işaret yoksa kapalı", (await dugme()) === "Ara kapalı");
+    await isaret("s1"); await isaret("s3");
+    await yazdir("s1", "itiraz süresi 2026"); await t.js('sohbetiCiz(dosyaBul("d1"))'); await t.bekle(200);
+    bak(g, ad + " yazılan söz yeniden çizimde durur", await t.js('document.querySelector("textarea[data-taslak=s1]").value==="itiraz süresi 2026"'));
+    await t.js('document.querySelector("textarea[data-taslak=s1]").focus()'); await t.tus("ArrowRight", 0, 39);
+    await t.js('window.__k.sonuc.s1={tamam:false,hata:"cok_arama",kalan:1}'); await t.tik("[data-is=aramaHepsi]"); await t.bekle(500);
+    bak(g, ad + " sınır aşılırsa kalan söylenir, kart bekler", await metinVar(t, "Bu mesajdan sonra en çok 1 arama daha yapılabilir.") && await t.js('!SUREC.d1&&dosyaBul("d1").sohbetler[0].mesajlar.at(-1).istekler.every(x=>x.durum==="bekliyor")'));
+    await t.js('window.__k.sonuc.s1={tamam:false,hata:"tarama",istek:"s3"}'); await t.tik("[data-is=aramaHepsi]"); await t.bekle(500);
+    bak(g, ad + " hata kendi satırında", await t.js('document.querySelector("input[data-istek=s3]").closest("li").innerText.includes("Arama başlatılamadı")&&document.querySelectorAll(".arama-liste .istek-hata").length===1') && (await dugme()) === "İkisini ara");
+    await t.js('delete window.__k.sonuc.s1;window.__k.ekler.length=0;window.__k.ag.length=0'); await t.tik("[data-is=aramaHepsi]"); await t.bekle(500);
+    const ek = await t.js("window.__k.ekler[0]");
+    bak(g, ad + " tek çağrı, sözleşmedeki ek", (await AG(t, "istek_sonucu")).length === 1 && (await sonIstek(t)) === "s1,onay" && ek.metin === "itiraz süresi 2026" && !("sorgu" in ek) && !!ek.mesajId && JSON.stringify(ek.digerleri) === '[{"id":"s3","sorgu":"adsiz"}]' && JSON.stringify(ek.vazgecilen) === '["s2"]', ek);
+    bak(g, ad + " aranan yapıldı, ötekisi vazgeçildi", await t.js('dosyaBul("d1").sohbetler[0].mesajlar.at(-2).istekler.map(x=>x.durum).join()==="yapildi,reddedildi,yapildi"') && await metinVar(t, "İnternette arandı: itiraz süresi 2026", "İnternette arandı, adlar çıkarıldı", "Aramadan vazgeçtiniz."));
+    // while that answer is written, a new search and a picture wait
+    await t.js(`dosyaBul("d1").sohbetler[0].mesajlar.at(-2).istekler.push({id:"s9",is:"ara",sorgu:"harç",etiketli:false,adsiz:"harç",durum:"bekliyor"});sohbetiCiz(dosyaBul("d1"))`); await t.bekle(300);
+    bak(g, ad + " başka cevap hazırlanırken arama kapalı ve nedeni yazar", await t.js('document.querySelector("[data-istek=s9][data-is=istekAra]").disabled') && await metinVar(t, "Başka bir cevap hazırlanıyor. Bitince açılır."));
+    await DEVAM(t, "window.__k.ekler[0].mesajId", "s3", BITTI_DEVAM("Buldum."), 900);
+    bak(g, ad + " cevap bitince açılır", await t.js('!document.querySelector("[data-istek=s9][data-is=istekAra]").disabled') && !(await t.var("Bitince açılır.")));
+    await t.tik('[data-istek="s9"][data-is=istekRet]'); await t.bekle(300);
+    // in a deck: the searches are one card; a typed name asks on its own row and the typed text is what goes
+    await askIle(t, "Karışık", ISTEK("m1", "not", { tur: "olay", metin: "Bir" }), ARA("m2", "faiz"), ISTEK("m3", "not", { tur: "olay", metin: "İki" }), ARA("m4", "harç"));
+    bak(g, ad + " aramalar destede tek kart", await metinVar(t, "3 istek onayınızı bekliyor", "2 isteği onayla") && await t.js('document.querySelectorAll(".deste-kart").length===3'));
+    await t.tik("[data-yon='1']");
+    bak(g, ad + " arama kartı önde", await metinVar(t, "İnternette 2 şey aramak istiyor") && await t.js('document.querySelector("[data-is=aramaHepsi]").textContent==="İkisini ara"'));
+    await yazdir("m4", "Ali Veli harç");
+    await t.js('document.querySelector("textarea[data-taslak=m4]").focus()'); await t.tus("ArrowLeft", 0, 37);
+    bak(g, ad + " yazı alanında oklar karta dokunmaz", (await sira(t)) === "2 / 3");
+    await t.js('window.__k.sonuc.m2={tamam:false,hata:"secim",istek:"m4"}'); await t.tik("[data-is=aramaHepsi]"); await t.bekle(500);
+    bak(g, ad + " adlı satıra seçim gelir, deste aynı kartta", (await sira(t)) === "2 / 3" && (await dugme()) === "İkisini ara kapalı" && await metinVar(t, "Sorguda ad var."), [await sira(t), await dugme()]);
+    await t.tik('[data-istek="m4"][data-tur=gercek]');
+    await t.js('delete window.__k.sonuc.m2;window.__k.ekler.length=0;document.querySelector(".deste-izin>.onde .hep-yap").click()');
+    await ciftTik(t, "[data-is=aramaHepsi]");
+    bak(g, ad + " düzeltilen söz gider, çift tıklama tek çağrı", await t.js('window.__k.ekler.length===1&&window.__k.ekler[0].digerleri[0].metin==="Ali Veli harç"&&window.__k.ekler[0].digerleri[0].sorgu==="gercek"&&window.__k.ekler[0].vazgecilen.length===0&&VERI.ayarlar.izinler.web==="oto"'), await t.js("window.__k.ekler"));
+    bak(g, ad + " arama sürerken not kartları kalır", await metinVar(t, "2 istek onayınızı bekliyor", "İnternette arandı: faiz"));
+    await tasmaYok(g, t, ad);
     await bitir(g, t);
   }
 };

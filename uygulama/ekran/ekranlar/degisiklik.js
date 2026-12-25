@@ -55,20 +55,28 @@ function degisiklikUygula(belgeId, r) {
 // after an applied change the card remembers the line as it is now
 function degisiklikYapildi(x) {
   x.durum = "yapildi";
+  x.sira = siraAl();
   x.yeniSatir = belgeBul(x.belge)?.metin[x.satir - 1] ?? x.yeniSatir;
   delete x.sonuc;
   delete ISTEK_HAL[x.id];
 }
-async function degisiklikOnayla(dosya, { s, x }) {
+async function degisiklikOnayla(dosya, { s, x }, sessiz = false) {
   const hal = halAl(x.id);
   if (hal.bekliyor) return false;
   const duzelt = hal.duzelt !== undefined;
+  // an earlier change may have touched this line: the list keeps the line as it was just before this one
+  const b = belgeBul(x.belge);
+  if (b?.metin[x.satir - 1]?.includes(x.eski)) {
+    const { eski, yeni } = gorunenSatirlar(x, b);
+    Object.assign(x, { eskiSatir: eski, yeniSatir: yeni });
+  }
   hal.bekliyor = true;
   const r = await istekBildir(dosya, s, x, duzelt ? "duzelt" : "onay", duzelt ? { metin: isaretleriTasi(hal.duzelt, x.yeniSatir) } : null);
   hal.bekliyor = false;
   if (!r?.tamam) {
+    hal.kod = r?.hata;
     hal.hata = DEGISIKLIK_HATALARI[r?.hata] || "Değişiklik uygulanamadı. Yeniden deneyin.";
-    haber(hal.hata);
+    if (!sessiz) haber(hal.hata);
     dosyaEkrani(dosya.id)?.kayitDegisti();
     return false;
   }
@@ -79,23 +87,35 @@ async function degisiklikOnayla(dosya, { s, x }) {
   return true;
 }
 // "Geri al" of a card: the change is found in the list of the document by its line and its old text
-async function degisiklikKartiGeriAl(dosya, x) {
+async function degisiklikKartiGeriAl(dosya, s, x, sessiz) {
   const liste = (await cagir("degisiklik_listesi", x.belge))?.degisiklikler || [];
   const d = liste.filter(y => y.satir === x.satir && duzYaz(y.eski) === duzYaz(x.eskiSatir)).at(-1);
-  if (!d) return haber("Bu değişiklik artık listede yok.");
-  degisiklikGeriAl(dosya, x.belge, d.id);
+  if (!d) {
+    if (!sessiz) haber("Bu değişiklik artık listede yok.");
+    return false;
+  }
+  if (!(await degisiklikGeriAl(dosya, x.belge, d.id, sessiz))) return false;
+  x.durum = "geri";
+  istekBildir(dosya, s, x, "ret");
+  kaydet();
+  dosyaEkrani(dosya.id)?.kayitDegisti();
+  return true;
 }
-async function degisiklikGeriAl(dosya, belgeId, degisiklikId) {
+async function degisiklikGeriAl(dosya, belgeId, degisiklikId, sessiz = false) {
   const d = (await cagir("degisiklik_listesi", belgeId))?.degisiklikler.find(y => y.id === degisiklikId);
   const r = await cagir("degisiklik_geri_al", belgeId, degisiklikId);
-  if (!r?.tamam) return haber(r?.hata === "uymuyor" ? "Bu satır sonradan değişmiş. Önce sonraki değişikliği geri alın." : "Geri alınamadı. Yeniden deneyin.");
+  if (!r?.tamam) {
+    if (!sessiz) haber(r?.hata === "uymuyor" ? "Bu satır sonradan değişmiş. Önce sonraki değişikliği geri alın." : "Geri alınamadı. Yeniden deneyin.");
+    return false;
+  }
   degisiklikUygula(belgeId, r);
   for (const c of dosya.sohbetler) for (const m of c.mesajlar) for (const x of m.istekler || []) {
     if (x.is === "degistir" && x.durum === "yapildi" && x.belge === belgeId && d && x.satir === d.satir && duzYaz(x.eskiSatir) === duzYaz(d.eski)) x.durum = "geri";
   }
   kaydet();
-  haber("Değişiklik geri alındı.");
+  if (!sessiz) haber("Değişiklik geri alındı.");
   dosyaEkrani(dosya.id)?.kayitDegisti();
+  return true;
 }
 
 // ---------- the open document ----------
@@ -107,7 +127,7 @@ function bekleyenDegisiklikler(dosya, belgeId) {
   }
   return sonuc.sort((a, b) => a.x.satir - b.x.satir);
 }
-const belgeFarki = (x, b, yaz) => `<section class="istek-kart belge-fark" aria-label="Önerilen değişiklik">${farkHtml(x, ...Object.values(gorunenSatirlar(x, b)), yaz)}${degisiklikNotu(x)}${kartHatasi(x)}${hepYap()}<div class="sira-dugme">${degisiklikDugmeleri(x)}</div></section>`;
+const belgeFarki = (x, b, yaz) => `<section class="istek-kart belge-fark" aria-label="Önerilen değişiklik">${farkHtml(x, ...Object.values(gorunenSatirlar(x, b)), yaz)}${degisiklikNotu(x)}${kartHatasi(x)}${hepYap("belge")}<div class="sira-dugme">${degisiklikDugmeleri(x)}</div></section>`;
 // each changed line is put in place of the line itself, so that the line numbers stay
 function farklariCiz(dosya, b, yaz) {
   const satirlar = $$("#belgeKagit .parca > *"), bekleyen = dosya.arsiv ? [] : bekleyenDegisiklikler(dosya, b.id);

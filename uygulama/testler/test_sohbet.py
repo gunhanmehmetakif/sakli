@@ -179,8 +179,18 @@ class CevapTesti(Taban):
         self.sor("Peki.")
         istem = self.cagrilar()[0]["istem"]
         self.assertIn('"is": "unut"', istem)
-        self.assertIn("reddedildi", istem)
+        self.assertIn("avukat geri aldı", istem)
         self.assertNotIn(AD, istem)
+        self.assertEqual(self.kayit()["bekleyen"], [])
+
+    def test_geri_alinan_is_tek_kez_soylenir(self):
+        istekler = self.sor('⟦{"is": "not", "tur": "olay", "metin": "Bir"}⟧\n⟦{"is": "not", "tur": "olay", "metin": "İki"}⟧')["istekler"]
+        for kimlik, karar in ((istekler[0]["id"], "onay"), (istekler[0]["id"], "ret"), (istekler[1]["id"], "ret")):
+            self.assertEqual(self.sohbet.istek_sonucu("d1", "s1", kimlik, karar), {"tamam": True})
+        self.sor("Peki.")
+        istem = self.cagrilar()[-1]["istem"]
+        self.assertNotIn("onaylandı", istem)
+        self.assertEqual((istem.count("avukat geri aldı"), istem.count("reddedildi")), (1, 1))
         self.assertEqual(self.kayit()["bekleyen"], [])
 
     def test_ikinci_asama_baglantisi(self):

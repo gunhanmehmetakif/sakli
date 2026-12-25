@@ -16,6 +16,10 @@ const ISTEK_IZNI = { not: "not", not_degistir: "tahta", not_sil: "tahta", bagla:
 // what a card holds while the page is open: the typed text, the last error, a call on its way
 const ISTEK_HAL = {};
 const halAl = id => ISTEK_HAL[id] ||= {};
+let TOPLU = false;          // many requests are being done one after the other: every button waits
+let SON_SIRA = 0;           // the order the jobs were done in, so that they are taken back the other way round
+const siraAl = () => SON_SIRA = Math.max(Date.now(), SON_SIRA + 1);
+const izinAnahtari = x => x.is === "degistir" ? "belge" : x.is === "ara" ? "web" : ISTEK_IZNI[x.is];
 
 const notTuru = tur => Object.keys(NOT_TURLERI).find(k => k === tur || NOT_TURLERI[k] === tur) || "olay";
 function zamanOku(zaman) {
@@ -156,7 +160,7 @@ function ekranIsiniGeriAl(dosya, x) {
 const ISTEK_HABERI = { not: "Not tahtaya eklendi.", not_degistir: "Not değiştirildi.", not_sil: "Not silindi.", bagla: "Bağlandı.", bagi_kaldir: "Bağ kaldırıldı.", yanina: "Yan yana kondu.", resim_aciklama: "Resmin açıklaması yazıldı.", hatirlat: "Hatırlatma eklendi.", sure: "Süre eklendi." };
 
 const istekBildir = (dosya, s, x, karar, ek = null) => cagir("istek_sonucu", dosya.id, s.id, x.id, karar, ek);
-function istekOnayla(dosya, s, x) {
+function istekOnayla(dosya, s, x, sessiz = false) {
   const sonuc = EKRAN_ISLERI[x.is](dosya, x);
   x.durum = sonuc.neden ? "olmadi" : "yapildi";
   if (sonuc.neden) {
@@ -165,16 +169,21 @@ function istekOnayla(dosya, s, x) {
     return istekBildir(dosya, s, x, "ret");
   }
   x.geri = sonuc.geri;
+  x.sira = siraAl();
   kaydet();
   istekBildir(dosya, s, x, "onay");
-  haber(ISTEK_HABERI[x.is], () => istekGeriAl(dosya, s, x));
+  if (!sessiz) haber(ISTEK_HABERI[x.is], () => istekGeriAl(dosya, s, x));
 }
-async function istekGeriAl(dosya, s, x) {
-  if (x.durum !== "yapildi") return;
-  if (x.is === "degistir") return degisiklikKartiGeriAl(dosya, x);
-  if (x.is === "birlestir") return birlestirmeGeriAl(dosya, s, x);
+// true when the job is taken back; a search or a look at a picture cannot be
+async function istekGeriAl(dosya, s, x, sessiz = false) {
+  if (x.durum !== "yapildi" || x.is === "ara" || x.is === "resim_iste") return false;
+  if (x.is === "degistir") return degisiklikKartiGeriAl(dosya, s, x, sessiz);
+  if (x.is === "birlestir") return birlestirmeGeriAl(dosya, s, x, sessiz);
   if (x.is === "ogren" || x.is === "unut") {          // Python did it, so Python takes it back
-    if (!(await istekBildir(dosya, s, x, "ret"))?.tamam) return haber("Geri alınamadı. Yeniden deneyin.");
+    if (!(await istekBildir(dosya, s, x, "ret"))?.tamam) {
+      haber("Geri alınamadı. Yeniden deneyin.");
+      return false;
+    }
   } else {
     ekranIsiniGeriAl(dosya, x);
     istekBildir(dosya, s, x, "ret");
@@ -182,6 +191,7 @@ async function istekGeriAl(dosya, s, x) {
   x.durum = "geri";
   kaydet();
   dosyaEkrani(dosya.id)?.kayitDegisti();
+  return true;
 }
 
 // ---------- the answer that goes on by itself: after a web search or a picture ----------
@@ -208,21 +218,23 @@ function devamEslestir(dosya, s, o) {
   else return;
   sohbetiCiz(dosya);
 }
-// approves a job whose answer goes on; gives the answer of the bridge, null when another answer is running
-async function devamIste(dosya, s, x, ek, is) {
+// approves a job whose answer goes on; gives the answer of the bridge, null when another answer is running.
+// digerleri are done together with it, vazgecilen are refused with it (several searches)
+async function devamIste(dosya, s, x, ek, is, digerleri = [], vazgecilen = []) {
   if (SUREC[dosya.id]) {
     haber("Önce cevabın bitmesini bekleyin.");
     return null;
   }
   const mesajId = yeniId(), yeni = devamHazirla(dosya, s, mesajId, is);
-  x.durum = "yapildi";
+  for (const y of [x, ...digerleri]) y.durum = "yapildi";
+  for (const y of vazgecilen) y.durum = "reddedildi";
   sohbetiCiz(dosya);
   const r = await istekBildir(dosya, s, x, "onay", { ...ek, mesajId });
   if (r?.tamam) {
     kaydet();
     return r;
   }
-  x.durum = "bekliyor";
+  for (const y of [x, ...digerleri, ...vazgecilen]) y.durum = "bekliyor";
   if (SUREC[dosya.id] === yeni) {
     s.mesajlar.splice(s.mesajlar.indexOf(yeni.cevap), 1);
     delete SUREC[dosya.id];
@@ -237,21 +249,73 @@ const ARAMA_HATALARI = {
   mesgul: "Bu dosyada başka bir cevap hazırlanıyor. Bitince yeniden deneyin.", kurulu_degil: "Bu bilgisayarda Claude bulunamadı.",
   acik_kaldi: "Gizlenmesi gereken bir bilgi açık kalmış, aranmadı.", hazir_degil: "Tarama henüz hazır değil. Biraz sonra yeniden deneyin."
 };
-// tur: "" for a query without a name, "adsiz" or "gercek" for one with a name
-async function aramaBaslat(dosya, { s, x }, tur) {
-  const hal = halAl(x.id), ek = tur ? { sorgu: tur } : {};
-  if (hal.metin !== undefined && !hal.metin.trim()) return haber("Aranacak sözü yazın.");
-  if (hal.metin !== undefined && hal.metin !== duzYaz(x.sorgu)) ek.metin = isaretleriTasi(hal.metin, x.sorgu);
+const aramaHatasi = r => r.hata === "cok_arama" && r.kalan !== undefined ? `Bu mesajdan sonra en çok ${r.kalan} arama daha yapılabilir.` : ARAMA_HATALARI[r.hata] || "Arama başlatılamadı. Yeniden deneyin.";
+// what goes with one search; null when its box is empty. tur: "" for a query without a name, "adsiz" or "gercek" for one with a name
+function aramaEki(x, tur) {
+  const yazilan = ISTEK_HAL[x.id]?.metin, ek = tur ? { sorgu: tur } : {};
+  if (yazilan !== undefined && !yazilan.trim()) return null;
+  // a rewritten query goes every time: Python still holds the first one
+  if (x.duzeltildi || (yazilan !== undefined && yazilan !== duzYaz(x.sorgu))) ek.metin = isaretleriTasi(yazilan ?? duzYaz(x.sorgu), x.sorgu);
+  return ek;
+}
+function arandi(x, ek) {
+  x.sorgu = ek.metin || x.sorgu;
+  x.adsizArandi = ek.sorgu === "adsiz";
+}
+// Python says the query still has a name: the card asks how to search it
+function secimSor(x, ek) {
+  Object.assign(x, { etiketli: true, adsiz: ek.metin ? null : x.adsiz });
+  if (ek.metin) Object.assign(x, { sorgu: ek.metin, duzeltildi: true });
+  delete halAl(x.id).tur;
+}
+async function aramaBaslat(dosya, { s, cevap, x }, tur) {
+  const hal = halAl(x.id), ek = aramaEki(x, tur);
+  if (!ek) return haber("Aranacak sözü yazın.");
   delete hal.hata;
   const r = await devamIste(dosya, s, x, ek, "web");
   if (!r) return;
   if (r.tamam) {
-    x.sorgu = ek.metin || x.sorgu;
-    x.adsizArandi = tur === "adsiz";
+    arandi(x, ek);
     delete ISTEK_HAL[x.id];
   } else {
-    if (r.hata === "secim") Object.assign(x, { etiketli: true, sorgu: ek.metin || x.sorgu, adsiz: ek.metin ? null : x.adsiz });
-    hal.hata = ARAMA_HATALARI[r.hata] || "Arama başlatılamadı. Yeniden deneyin.";
+    if (r.hata === "secim") secimSor(x, ek);
+    hal.hata = aramaHatasi(r);
+    desteHali(cevap.id).kart = "ara";
+  }
+  kaydet();
+  sohbetiCiz(dosya);
+}
+// the searches of one answer go together with one approval; the unticked ones are refused
+async function aramalariBaslat(dosya, s, cevap, aramalar) {
+  const secilen = aramalar.filter(x => ISTEK_HAL[x.id]?.al !== false);
+  const vazgecilen = aramalar.filter(x => !secilen.includes(x));
+  const hal = desteHali(cevap.id), ekler = [];
+  delete hal.hata;
+  for (const x of secilen) {
+    delete halAl(x.id).hata;
+    const ek = aramaEki(x, x.etiketli ? halAl(x.id).tur : "");
+    if (!ek) {
+      halAl(x.id).hata = "Aranacak sözü yazın.";
+      return dosyaEkrani(dosya.id)?.sohbetTazele();
+    }
+    ekler.push(ek);
+  }
+  if (!secilen.length) return;
+  const digerleri = secilen.slice(1).map((x, i) => ({ id: x.id, ...ekler[i + 1] }));
+  const ek = { ...ekler[0], digerleri, vazgecilen: vazgecilen.map(x => x.id) };
+  const r = await devamIste(dosya, s, secilen[0], ek, "web", secilen.slice(1), vazgecilen);
+  if (!r) return;
+  if (r.tamam) {
+    secilen.forEach((x, i) => arandi(x, ekler[i]));
+    for (const x of aramalar) delete ISTEK_HAL[x.id];
+  } else {
+    const i = secilen.findIndex(x => x.id === r.istek);
+    if (i < 0) hal.hata = aramaHatasi(r);
+    else {
+      if (r.hata === "secim") secimSor(secilen[i], ekler[i]);
+      halAl(secilen[i].id).hata = aramaHatasi(r);
+    }
+    hal.kart = "ara";
   }
   kaydet();
   sohbetiCiz(dosya);
@@ -268,7 +332,7 @@ function siteListesi(m, i) {
 
 // ---------- letting Claude see a picture ----------
 const RESIM_HATALARI = { bulunamadi: "Resim bulunamadı.", bozuk: "Resim açılamadı.", mesgul: "Bu dosyada başka bir cevap hazırlanıyor. Bitince yeniden deneyin.", kurulu_degil: "Bu bilgisayarda Claude bulunamadı." };
-async function resmiGoster(dosya, { s, x }) {
+async function resmiGoster(dosya, { s, cevap, x }) {
   const resim = resimBul(dosya, x.resim), hal = halAl(x.id);
   if (!resim) {
     Object.assign(x, { durum: "olmadi", neden: "Resim artık tahtada yok." });
@@ -280,7 +344,10 @@ async function resmiGoster(dosya, { s, x }) {
   const r = await devamIste(dosya, s, x, {}, "dusun");
   if (!r) return;
   if (r.tamam) resim.izin = true;
-  else hal.hata = RESIM_HATALARI[r.hata] || "Resim gösterilemedi. Yeniden deneyin.";
+  else {
+    hal.hata = RESIM_HATALARI[r.hata] || "Resim gösterilemedi. Yeniden deneyin.";
+    desteHali(cevap.id).kart = String(x.id);
+  }
   kaydet();
   dosyaEkrani(dosya.id)?.kayitDegisti();
 }
@@ -288,7 +355,7 @@ async function resmiGoster(dosya, { s, x }) {
 // ---------- joining two people ----------
 const BIRLESTIRME_HATALARI = { uymuyor: "Bu iki kişi artık birleştirilemiyor.", acik_kaldi: "Bir bilgi açık kalacaktı, birleştirilmedi.", mesgul: "Bu dosyada başka bir cevap hazırlanıyor. Bitince yeniden deneyin." };
 const kisiEtiketi = (etiket, kisi) => etiket === kisi || etiket.startsWith(kisi + "_");
-async function birlestir(dosya, { s, x }, kalan) {
+async function birlestir(dosya, { s, x }, kalan, sessiz) {
   const hal = halAl(x.id), onceki = { ...dosya.etiketler };
   if (hal.bekliyor) return;
   hal.bekliyor = true;
@@ -302,18 +369,19 @@ async function birlestir(dosya, { s, x }, kalan) {
   const giden = kalan === x.etiketA ? x.etiketB : x.etiketA;
   dosya.etiketler = Object.fromEntries(Object.entries(dosya.etiketler || {}).filter(([, etiket]) => !kisiEtiketi(etiket, giden)));
   etiketleriYaz(r.etiketler);
-  Object.assign(x, { durum: "yapildi", onceki, kalan, sira: Date.now() });
+  Object.assign(x, { durum: "yapildi", onceki, kalan, sira: siraAl() });
   delete ISTEK_HAL[x.id];
   kaydet();
   dosyaEkrani(dosya.id)?.etiketDegisti();
-  haber("İki kişi birleştirildi.", () => birlestirmeGeriAl(dosya, s, x));
+  if (!sessiz) haber("İki kişi birleştirildi.", () => birlestirmeGeriAl(dosya, s, x));
 }
-async function birlestirmeGeriAl(dosya, s, x) {
-  if (x.durum !== "yapildi") return;
+async function birlestirmeGeriAl(dosya, s, x, sessiz = false) {
+  if (x.durum !== "yapildi") return false;
+  const soyle = yazi => { if (!sessiz) haber(yazi); return false; };
   const sonraki = dosya.sohbetler.some(c => c.mesajlar.some(m => m.istekler?.some(y => y.is === "birlestir" && y.durum === "yapildi" && y.sira > x.sira)));
-  if (sonraki) return haber("Önce sonraki birleştirmeyi geri alın.");
+  if (sonraki) return soyle("Önce sonraki birleştirmeyi geri alın.");
   const r = await cagir("birlestirme_geri_al", dosya.id);
-  if (!r?.tamam) return haber(r?.hata === "mesgul" ? BIRLESTIRME_HATALARI.mesgul : "Geri alınamadı.");
+  if (!r?.tamam) return soyle(r?.hata === "mesgul" ? BIRLESTIRME_HATALARI.mesgul : "Geri alınamadı.");
   dosya.etiketler = { ...x.onceki };
   etiketleriYaz(r.etiketler);
   x.durum = "geri";
@@ -321,14 +389,23 @@ async function birlestirmeGeriAl(dosya, s, x) {
   istekBildir(dosya, s, x, "ret");
   kaydet();
   dosyaEkrani(dosya.id)?.etiketDegisti();
+  return true;
 }
 
 // ---------- the cards ----------
 const istekSatiri = (yazi, dugmeler = "") => `<p class="istek-satiri">${yazi} ${dugmeler}</p>`;
-const istekDugme = (x, is, yazi, sinif = "", ek = "") => `<button class="dugme ${sinif} kucuk" data-is="${is}" data-istek="${kac(x.id)}" ${ek}>${yazi}</button>`;
-const hepYap = () => `<label class="isaret"><input type="checkbox" class="hep-yap">Bunu hep yap</label>`;
-const kartHatasi = x => ISTEK_HAL[x.id]?.hata ? `<p class="istek-hata" role="alert">${kac(ISTEK_HAL[x.id].hata)}</p>` : "";
+const istekDugme = (x, is, yazi, sinif = "", ek = "") => `<button class="dugme ${sinif} kucuk" data-is="${is}" data-istek="${kac(x.id)}" ${TOPLU || ISTEK_HAL[x.id]?.bekliyor ? "disabled" : ""} ${ek}>${yazi}</button>`;
+// what the box allows from now on, said by its own name
+const HEP_YAZILARI = { not: "Not eklemeyi hep yap", tahta: "Tahta düzenlemeyi hep yap", hatirlatma: "Süre ve hatırlatma eklemeyi hep yap", belge: "Belgede değişikliği hep yap", web: "İnternette aramayı hep yap" };
+const hepYap = izin => `<label class="isaret"><input type="checkbox" class="hep-yap">${HEP_YAZILARI[izin]}</label>${izin === "tahta" ? `<small class="hep-kapsam">Not değiştirme, silme, bağlama ve taşımayı kapsar.</small>` : ""}`;
+const hataYazisi = hata => hata ? `<p class="istek-hata" role="alert">${kac(hata)}</p>` : "";
+const kartHatasi = x => hataYazisi(ISTEK_HAL[x.id]?.hata);
+// a search and a picture start an answer of their own, so they wait while one is being written
+const mesgulNotu = dosya => SUREC[dosya.id] ? `<p class="fark-not">Başka bir cevap hazırlanıyor. Bitince açılır.</p>` : "";
+const mesgulKapali = dosya => SUREC[dosya.id] ? "disabled" : "";
 const istekKarti = (baslik, ic) => `<section class="oneri-kart istek-kart" aria-label="${baslik}"><strong>${baslik}</strong>${ic}</section>`;
+// a waiting request: { baslik, ic, izin: the "hep yap" box, dugmeler }; alone it is a card, with others it goes in the deck
+const kartHtml = p => istekKarti(p.baslik, `${p.ic}${p.izin || ""}<div class="sira-dugme">${p.dugmeler}</div>`);
 
 // { baslik, ic, onay: the word on the button, okunur: false when the request cannot be done as it is }
 const KART_ICERIGI = {
@@ -352,49 +429,68 @@ const KART_ICERIGI = {
 const eskiYeni = (eski, yeni, yaz) => `<p class="eski-yeni">${eski ? `<span>Eski: ${yaz(eski)}</span>` : ""}<span>Yeni: <strong>${yaz(yeni || "")}</strong></span></p>`;
 const ikiAd = (dosya, x, ara) => `<p><strong>${kac(ogeAdi(dosya, x.a))}</strong> ${ara} <strong>${kac(ogeAdi(dosya, x.b))}</strong></p>`;
 
-function ekranKarti(dosya, x, yaz) {
+function ekranParcalari(dosya, x, yaz) {
   const kart = KART_ICERIGI[x.is](dosya, x, yaz), okunur = kart.okunur !== false;
+  return { baslik: kart.baslik, ic: kart.ic, izin: okunur ? hepYap(izinAnahtari(x)) : "", dugmeler: istekDugme(x, "istekRet", "Vazgeç") + (okunur ? istekDugme(x, "istekOnay", kart.onay, "ana") : "") };
+}
+function ekranKarti(dosya, x, yaz) {
   const ozet = yaz(x.metin || x.ad || x.eski || "");
   if (x.durum === "yapildi") return istekSatiri(`${ISTEK_HABERI[x.is]} ${ozet}`, istekDugme(x, "istekGeri", "Geri al", "bag"));
   if (x.durum === "reddedildi") return istekSatiri("Vazgeçtiniz, hiçbir şey değişmedi.");
   if (x.durum === "geri") return istekSatiri("Geri alındı.");
   if (x.durum === "olmadi") return istekSatiri(`Yapılamadı, hiçbir şey değişmedi. ${kac(x.neden || "")}`);
-  if (dosya.arsiv) return istekSatiri(`${kart.baslik}. Dosya arşivde, yapılamaz.`);
-  return istekKarti(kart.baslik, `${kart.ic}${okunur ? hepYap() : ""}<div class="sira-dugme">${istekDugme(x, "istekRet", "Vazgeç")}${okunur ? istekDugme(x, "istekOnay", kart.onay, "ana") : ""}</div>`);
+  if (dosya.arsiv) return istekSatiri(`${KART_ICERIGI[x.is](dosya, x, yaz).baslik}. Dosya arşivde, yapılamaz.`);
+  return kartHtml(ekranParcalari(dosya, x, yaz));
+}
+const belgeGorDugmesi = x => belgeBul(x.belge) ? istekDugme(x, "istekBelge", "Belgede gör", "ikincil") : "";
+const belgeYeri = x => belgeBul(x.belge) ? `${kac(belgeBul(x.belge).ad)}, satır ${x.satir || "?"}` : "Kaldırılmış belge";
+function degisiklikParcalari(dosya, x, yaz) {
+  const satirlar = gorunenSatirlar(x, belgeBul(x.belge));
+  return { baslik: "Belgede değişiklik öneriyor", ic: `<p>${belgeYeri(x)}</p>${farkHtml(x, satirlar.eski, satirlar.yeni, yaz)}${degisiklikNotu(x)}${kartHatasi(x)}`, izin: hepYap("belge"), dugmeler: belgeGorDugmesi(x) + degisiklikDugmeleri(x) };
 }
 function degisiklikKarti(dosya, x, yaz) {
-  const b = belgeBul(x.belge), yer = b ? `${kac(b.ad)}, satır ${x.satir || "?"}` : "Kaldırılmış belge";
-  const goster = b ? istekDugme(x, "istekBelge", "Belgede gör", "ikincil") : "";
+  const yer = belgeYeri(x), goster = belgeGorDugmesi(x);
   if (x.durum === "yapildi") return istekSatiri(`Değişiklik yapıldı: ${yer}.`, goster + istekDugme(x, "istekGeri", "Geri al", "bag"));
   if (x.durum === "reddedildi") return istekSatiri("Değişiklikten vazgeçtiniz.");
   if (x.durum === "geri") return istekSatiri("Değişiklik geri alındı.", goster);
-  if (x.durum === "olmadi" || !b) return istekSatiri("Değişiklik yapılamadı: belgede o satır bulunamadı.");
+  if (x.durum === "olmadi" || !belgeBul(x.belge)) return istekSatiri("Değişiklik yapılamadı: belgede o satır bulunamadı.");
   if (dosya.arsiv) return istekSatiri(`${yer} için değişiklik önerdi. Dosya arşivde, yapılamaz.`, goster);
-  const satirlar = gorunenSatirlar(x, b);
-  return istekKarti("Belgede değişiklik öneriyor", `<p>${yer}</p>${farkHtml(x, satirlar.eski, satirlar.yeni, yaz)}${degisiklikNotu(x)}${kartHatasi(x)}${hepYap()}<div class="sira-dugme">${goster}${degisiklikDugmeleri(x)}</div>`);
+  return kartHtml(degisiklikParcalari(dosya, x, yaz));
+}
+// null: the query was rewritten, what stays without the name is not known yet
+const adsizYazisi = (x, yaz) => x.adsiz ? `<p>Adı çıkarınca: ${yaz(x.adsiz)}</p>` : x.adsiz === "" ? "<p>Ad çıkınca aranacak söz kalmıyor. Yanına bir konu yazın ya da gerçek adla arayın.</p>" : "";
+const sorguYazisi = x => ISTEK_HAL[x.id]?.metin ?? duzYaz(x.sorgu || "");
+function aramaParcalari(dosya, x, yaz) {
+  const kutu = `<label class="alan"><span>Aranacak söz</span><input class="girdi" data-taslak="${kac(x.id)}" data-alan="metin" value="${kac(sorguYazisi(x))}" autocomplete="off"></label>`;
+  const vazgec = istekDugme(x, "istekRet", "Vazgeç"), kapali = mesgulKapali(dosya);
+  const baslik = "İnternette aramak istiyor", alt = kartHatasi(x) + mesgulNotu(dosya);
+  if (!x.etiketli) return { baslik, ic: kutu + alt, izin: hepYap("web"), dugmeler: vazgec + istekDugme(x, "istekAra", "Ara", "ana", kapali) };
+  const gercek = istekDugme(x, "istekAra", "Gerçek adla ara", "ikincil", `data-sorgu="gercek" ${kapali}`);
+  return { baslik, ic: kutu + adsizYazisi(x, yaz) + alt, dugmeler: `${istekDugme(x, "istekAra", "Adı çıkararak ara", "ana", `data-sorgu="adsiz" ${kapali}`)}<span class="uyarili">${gercek}<small>Ad internete gider</small></span>${vazgec}` };
 }
 function aramaKarti(dosya, x, yaz) {
   if (x.durum === "yapildi") return istekSatiri(`İnternette arandı${x.adsizArandi ? ", adlar çıkarıldı" : ""}: ${yaz(x.sorgu || "")}`);
   if (x.durum === "reddedildi") return istekSatiri("Aramadan vazgeçtiniz.");
   if (x.durum === "olmadi") return istekSatiri(`Arama yapılamadı. ${ARAMA_HATALARI.cok_arama}`);
   if (dosya.arsiv) return istekSatiri("İnternette arama istedi. Dosya arşivde, yapılamaz.");
-  const metin = ISTEK_HAL[x.id]?.metin ?? duzYaz(x.sorgu || "");
-  const kutu = `<label class="alan"><span>Aranacak söz</span><input class="girdi" data-taslak="${kac(x.id)}" data-alan="metin" value="${kac(metin)}" autocomplete="off"></label>`;
-  const vazgec = istekDugme(x, "istekRet", "Vazgeç");
-  if (!x.etiketli) return istekKarti("İnternette aramak istiyor", `${kutu}${kartHatasi(x)}${hepYap()}<div class="sira-dugme">${vazgec}${istekDugme(x, "istekAra", "Ara", "ana")}</div>`);
-  // null: the query was rewritten, what stays without the name is not known yet
-  const adsiz = x.adsiz ? `<p>Adı çıkarınca: ${yaz(x.adsiz)}</p>` : x.adsiz === "" ? "<p>Ad çıkınca aranacak söz kalmıyor. Yanına bir konu yazın ya da gerçek adla arayın.</p>" : "";
-  return istekKarti("İnternette aramak istiyor", `${kutu}${adsiz}${kartHatasi(x)}<div class="sira-dugme">${istekDugme(x, "istekAra", "Adı çıkararak ara", "ana", `data-sorgu="adsiz"`)}<span class="uyarili">${istekDugme(x, "istekAra", "Gerçek adla ara", "ikincil", `data-sorgu="gercek"`)}<small>Ad internete gider</small></span>${vazgec}</div>`);
+  return kartHtml(aramaParcalari(dosya, x, yaz));
+}
+const kisiAdi = (x, etiket) => kac(duzYaz((etiket === x.etiketA ? x.a : x.b) || ""));
+function birlestirmeParcalari(dosya, x) {
+  const sec = etiket => istekDugme(x, "istekBirlestir", kisiAdi(x, etiket), "ikincil", `data-kalan="${kac(etiket)}"`);
+  return { baslik: "Aynı kişi mi? Doğru yazılış hangisi?", ic: `<p>${kisiAdi(x, x.etiketA)} ve ${kisiAdi(x, x.etiketB)}</p>${kartHatasi(x)}`, dugmeler: sec(x.etiketA) + sec(x.etiketB) + istekDugme(x, "istekRet", "Farklı kişiler") };
 }
 function birlestirmeKarti(dosya, x) {
-  const ad = etiket => kac(duzYaz((etiket === x.etiketA ? x.a : x.b) || ""));
-  if (x.durum === "yapildi") return istekSatiri(`Birleştirildi: doğru yazılış ${ad(x.kalan)}.`, istekDugme(x, "istekGeri", "Geri al", "bag"));
+  if (x.durum === "yapildi") return istekSatiri(`Birleştirildi: doğru yazılış ${kisiAdi(x, x.kalan)}.`, istekDugme(x, "istekGeri", "Geri al", "bag"));
   if (x.durum === "reddedildi") return istekSatiri("Farklı kişiler olarak kaldı.");
   if (x.durum === "geri") return istekSatiri("Birleştirme geri alındı.");
   if (x.durum === "olmadi") return istekSatiri("Birleştirilemedi.");
   if (dosya.arsiv) return istekSatiri("İki kişiyi birleştirmek istedi. Dosya arşivde, yapılamaz.");
-  const sec = etiket => istekDugme(x, "istekBirlestir", ad(etiket), "ikincil", `data-kalan="${kac(etiket)}"`);
-  return istekKarti("Aynı kişi mi? Doğru yazılış hangisi?", `<p>${ad(x.etiketA)} ve ${ad(x.etiketB)}</p>${kartHatasi(x)}<div class="sira-dugme">${sec(x.etiketA)}${sec(x.etiketB)}${istekDugme(x, "istekRet", "Farklı kişiler")}</div>`);
+  return kartHtml(birlestirmeParcalari(dosya, x));
+}
+function resimParcalari(dosya, x) {
+  const resim = resimBul(dosya, x.resim);
+  return { baslik: "Bir resme bakmak istiyor", ic: `<figure class="kart-resim">${resimImg(resim)}<figcaption>${kac(resim.ad)}</figcaption></figure><p>${RESIM_UYARISI}</p>${kartHatasi(x)}${mesgulNotu(dosya)}`, dugmeler: istekDugme(x, "istekRet", "Hayır") + istekDugme(x, "istekOnay", "Bu resme bakabilir", "ana", mesgulKapali(dosya)) };
 }
 function resimKarti(dosya, x) {
   const resim = resimBul(dosya, x.resim);
@@ -402,7 +498,7 @@ function resimKarti(dosya, x) {
   if (x.durum === "reddedildi") return istekSatiri("Resme bakmasına izin vermediniz.");
   if (x.durum === "olmadi" || !resim) return istekSatiri(`Resim gösterilemedi. ${kac(x.neden || "Resim artık tahtada yok.")}`);
   if (dosya.arsiv) return istekSatiri("Bir resme bakmak istedi. Dosya arşivde, yapılamaz.");
-  return istekKarti("Bir resme bakmak istiyor", `<figure class="kart-resim">${resimImg(resim)}<figcaption>${kac(resim.ad)}</figcaption></figure><p>${RESIM_UYARISI}</p>${kartHatasi(x)}<div class="sira-dugme">${istekDugme(x, "istekRet", "Hayır")}${istekDugme(x, "istekOnay", "Bu resme bakabilir", "ana")}</div>`);
+  return kartHtml(resimParcalari(dosya, x));
 }
 // what Claude learned or forgot: done without asking, taken back with one touch
 function ogrenmeSatiri(x, yaz) {
@@ -429,14 +525,24 @@ function istekBul(dosya, id) {
 const ISTEK_ISLERI = {
   istekOnay(dosya, yer, dugme) {
     const { s, x } = yer;
-    if (dugme.closest(".istek-kart")?.querySelector(".hep-yap")?.checked) izinVer(ISTEK_IZNI[x.is] || "belge", "oto");
+    if (x.durum !== "bekliyor" || ISTEK_HAL[x.id]?.bekliyor) return;
+    const kart = dugme.closest(".istek-kart"), destede = !!dugme.closest(".deste");
+    const izinYeri = kart?.querySelector(".deste-izin > .onde") || kart;      // in a deck only the box of the front card counts
+    const hep = izinYeri?.querySelector(".hep-yap")?.checked;
+    for (const b of dugme.closest(".sira-dugme")?.children || []) b.disabled = true;
+    if (hep) {
+      izinVer(izinAnahtari(x), "oto");
+      const ayni = ayniIzinliler(dosya, s, izinAnahtari(x));
+      if (ayni.length > 1) return hepYapUygula(dosya, x, ayni);
+    }
     if (x.is === "degistir") return degisiklikOnayla(dosya, yer);
     if (x.is === "resim_iste") return resmiGoster(dosya, yer);
-    istekOnayla(dosya, s, x);
+    istekOnayla(dosya, s, x, destede);
     kaydet();
     dosyaEkrani(dosya.id)?.istekGosterildi(x);
   },
   istekRet(dosya, { s, x }) {
+    if (x.durum !== "bekliyor" || ISTEK_HAL[x.id]?.bekliyor) return;
     x.durum = "reddedildi";
     delete ISTEK_HAL[x.id];
     istekBildir(dosya, s, x, "ret");
@@ -445,10 +551,17 @@ const ISTEK_ISLERI = {
   },
   istekGeri: (dosya, { s, x }) => istekGeriAl(dosya, s, x),
   istekAra(dosya, yer, dugme) {
-    if (!dugme.dataset.sorgu && dugme.closest(".istek-kart").querySelector(".hep-yap")?.checked) izinVer("web", "oto");
+    if (yer.x.durum !== "bekliyor") return;
+    const kart = dugme.closest(".istek-kart"), izinYeri = kart.querySelector(".deste-izin > .onde") || kart;
+    if (!dugme.dataset.sorgu && izinYeri.querySelector(".hep-yap")?.checked) izinVer("web", "oto");
     aramaBaslat(dosya, yer, dugme.dataset.sorgu || "");
   },
-  istekBirlestir: (dosya, yer, dugme) => birlestir(dosya, yer, dugme.dataset.kalan),
+  istekBirlestir(dosya, yer, dugme) {
+    if (yer.x.durum !== "bekliyor") return;
+    const destede = !!dugme.closest(".deste");
+    for (const b of dugme.closest(".sira-dugme").children) b.disabled = true;
+    birlestir(dosya, yer, dugme.dataset.kalan, destede);
+  },
   istekDuzelt(dosya, { x }) {
     const hal = halAl(x.id);
     if (hal.duzelt === undefined) hal.duzelt = duzYaz(x.yeniSatir);

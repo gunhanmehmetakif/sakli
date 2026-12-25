@@ -228,14 +228,18 @@ function cevapBitti(dosya, s, cevap, o) {
 // what was done without asking is taken over, the rest waits on its card
 function istekleriKarsila(dosya, s, cevap) {
   const oto = izinler();
+  const yapilacak = [];
   for (const x of cevap.istekler) {
     if (x.is === "unut") x.metin = OGRENILEN[dosya.id]?.[String(x.ogrenilen).replace(/^o:/, "")] || "";
     if (x.is === "degistir" && x.sonuc) {           // Python already changed the document
       degisiklikUygula(x.belge, x.sonuc);
       degisiklikYapildi(x);
     }
-    if (x.durum === "bekliyor" && oto[ISTEK_IZNI[x.is]] === "oto") istekOnayla(dosya, s, x);
+    if (x.durum === "bekliyor" && oto[ISTEK_IZNI[x.is]] === "oto") yapilacak.push(x);
   }
+  const cok = yapilacak.length > 1;               // many jobs, one notice
+  for (const x of yapilacak) istekOnayla(dosya, s, x, cok);
+  if (cok) topluBildir(dosya, yapilacak.filter(x => x.durum === "yapildi").map(x => ({ s, x })));
 }
 
 // ---------- a full chat is summed up and goes on in a new one ----------
@@ -327,7 +331,7 @@ function gercekCevapHtml(dosya, m, i, satirHtml) {
   if (m.hal === "hata") return kutu(yazi + hataHtml(m.hata, m, i, true));
   const bilinmeyen = m.bilinmeyen?.length ? `<div class="serit uyari"><div>Cevapta karşılığı bulunamayan bir etiket var: ${kac(m.bilinmeyen.join(", "))}. Bu yeri kendiniz kontrol edin.</div></div>` : "";
   const isler = `<div class="cevap-is"><button class="dugme kucuk" data-is="kopyala" data-i="${i}">${im("kopyala", 16)}Kopyala</button>${dosya.arsiv ? "" : `<button class="dugme kucuk" data-is="tahtaya" data-i="${i}">${im("not", 16)}Tahtaya ekle</button><button class="dugme kucuk" data-is="taslak" data-i="${i}">${im("taslak", 16)}Taslak yap</button>`}</div>`;
-  return kutu(yazi + kaynakSatiri(m) + siteListesi(m, i) + bilinmeyen + (m.istekler || []).map(x => istekHtml(dosya, x, satirHtml)).join("") + isler);
+  return kutu(yazi + kaynakSatiri(m) + siteListesi(m, i) + bilinmeyen + isteklerHtml(dosya, m, satirHtml) + isler);
 }
 
 // the hour a usage limit opens again, however it comes: seconds, a date or "17:00"
