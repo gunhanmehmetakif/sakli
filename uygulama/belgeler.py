@@ -3,7 +3,8 @@
 Düzen (veri klasörünün içinde):
   asillar/<id>/                    asil.uzanti, bilgi.json, metin.json   -> özel veri
   asillar/havuz_<dosyaId>.json     dosyanın etiket sözlüğü               -> özel veri
-  beyin/dosya_<dosyaId>/belgeler/  <id>.txt                              -> yalnız gizli metin
+  Claude'un klasörü (kayit.beyin_klasoru):
+  dosya_<dosyaId>/belgeler/        <id>.txt                              -> yalnız gizli metin
 
 Klasör ve dosya adlarında yalnız harf ve numara vardır.
 """
@@ -234,7 +235,7 @@ def havuz_yolu(dosya_id):
 
 
 def dosya_klasoru(dosya_id):
-    return os.path.join(kayit.yol("beyin"), "dosya_" + denetle(dosya_id))
+    return os.path.join(kayit.beyin_klasoru(), "dosya_" + denetle(dosya_id))
 
 
 def json_oku(yol):
@@ -282,9 +283,20 @@ def havuz_oku(dosya_id):
     if os.path.exists(havuz_yolu(dosya_id)):
         with open(havuz_yolu(dosya_id), "r", encoding="utf-8") as f:
             kayitlar = json.load(f)  # a broken pool is an error: an empty one would change the labels
-    for etiket, tur, kim, deger in kayitlar:
-        havuza_ekle(havuz, etiket, tur, kim, deger)
+    for kayit_ in kayitlar:
+        havuza_koy(havuz, *kayit_)
     return havuz, kayitlar
+
+
+def havuza_koy(havuz, etiket, tur, kim, deger):
+    havuza_ekle(havuz, etiket, tur, kim, deger)
+    if tur == "KISI" and kim:  # after a merge a writing may name its person on its own
+        havuz["numaralar"].setdefault((tur, deger_kimligi(tur, kim)), etiket.strip("[]").split("_YAZIM_")[0])
+
+
+def yedek_yolu(dosya_id):
+    """The pools from before the merges of two people."""
+    return os.path.join(asillar(), "havuz_" + denetle(dosya_id) + "_yedek.json")
 
 
 # ---- belge alma ve tarama ----
@@ -370,11 +382,19 @@ def sonuc_isle(mesaj):
     if mesaj["is"] == "bitti":
         if not metin_yaz(mesaj["id"], mesaj["metin"])["tamam"]:
             return None  # deleted meanwhile
+        degisiklikleri_unut(mesaj["id"])  # the text is the original one again
     elif mesaj["is"] == "hata" and mesaj["hata"] != "tarama":
         belge_sil(mesaj["id"])
     elif mesaj["is"] not in ("ilerleme", "hata"):
         return None
     return olay
+
+
+def degisiklikleri_unut(kimlik):
+    with KILIT:
+        bilgi = bilgi_oku(kimlik)
+        if bilgi and bilgi.pop("degisiklikler", None):
+            bilgi_yaz(kimlik, bilgi)
 
 
 # ---- metin ve silme ----
@@ -408,7 +428,7 @@ def metin_yaz(kimlik, metin):
 
 def gizli_kopyalari_sil(kimlik, kalan_dosyalar=()):
     """Belgenin, listede olmayan dosyalardaki gizli metnini siler."""
-    beyin = kayit.yol("beyin")
+    beyin = kayit.beyin_klasoru()
     if not os.path.isdir(beyin):
         return
     kalanlar = ["dosya_" + dosya_id for dosya_id in kalan_dosyalar]
@@ -453,8 +473,9 @@ def dosya_sil(dosya_id):
         with KILIT:
             if not klasoru_sil(dosya_klasoru(dosya_id)):
                 return {"tamam": False}
-            if os.path.exists(havuz_yolu(dosya_id)):
-                os.remove(havuz_yolu(dosya_id))
+            for yol in (havuz_yolu(dosya_id), yedek_yolu(dosya_id)):
+                if os.path.exists(yol):
+                    os.remove(yol)
             for kimlik in belge_kimlikleri():
                 bilgi = bilgi_oku(kimlik)
                 if bilgi and dosya_id in bilgi["dosyalar"]:
@@ -525,6 +546,8 @@ def belge_indir(kimlik, dosya_id, metin, acik, yer_sor):
         bilgi = bilgi_oku(kimlik)
         if not bilgi or not satir_listesi_mi(metin):
             return {"tamam": False, "hata": "yazilamadi"}
+        if bilgi.get("degisiklikler"):
+            return {"tamam": False, "hata": "degismis"}  # the places of the original file do not fit any more
         with KILIT:
             havuz, _ = havuz_oku(dosya_id)
         sonuc = gizle(metin, acik, havuz)

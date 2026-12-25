@@ -1,0 +1,60 @@
+/* Request cards, changes of a document, web sites and pictures (istekler.js, degisiklik.js, resim.js). */
+
+/* the card of a request */
+.istek-kart .sira-dugme { flex-wrap: wrap; align-items: flex-start; }
+.istek-kart .alan { margin: var(--b2) 0; }
+.istek-hata { color: var(--uyari); font-weight: var(--kalin); }
+.eski-yeni span { display: block; }
+.uyarili { display: grid; justify-items: center; gap: 2px; }
+.uyarili small { color: var(--uyari); font-size: var(--boy-13); }
+
+/* old and new line, one under the other: the signs stay, colour is not the only meaning */
+.fark { display: grid; gap: 2px; margin: var(--b2) 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fark > div { display: flex; gap: var(--b2); padding: var(--b1) var(--b2); border-radius: var(--kose-kagit); }
+.fark > div > :is(span, textarea) { flex: 1; min-width: 0; }
+.fark b { flex: none; width: 12px; text-align: center; }
+.cikan { background: #fbe3e3; }
+.giren { background: var(--tamam-zemin); }
+.fark mark { color: inherit; border-radius: 3px; font-weight: var(--kalin); }
+.cikan mark { background: #f2b8b8; }
+.giren mark { background: #a9ddb4; }
+.fark textarea { resize: vertical; font: inherit; }
+.fark .ortulu { white-space: normal; }
+.fark-not { color: var(--soluk); font-family: var(--yazi); font-size: var(--boy-13); }
+
+/* the open document */
+.belge-fark { margin: var(--b2) 0; }
+.fark-yeri.kaynak-satiri { background: none; box-shadow: 0 0 0 3px var(--belge-secim); }
+.belge-fark > :not(.fark) { font-family: var(--yazi); font-size: var(--boy-14); line-height: 1.45; }
+.fark-serit { position: sticky; top: 0; z-index: 3; align-items: center; flex-wrap: wrap; margin-bottom: var(--b3); }
+.fark-serit[hidden] { display: none; }
+.degisiklikler { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--b3); }
+.degisiklikler:not(:empty) { margin-bottom: var(--b3); }
+.degisiklik-listesi { flex: 1 1 320px; min-width: 0; padding: var(--b1) var(--b3); background: var(--kagit); border-radius: var(--kose); font-size: var(--boy-14); }
+.degisiklik-listesi summary { min-height: 28px; cursor: pointer; font-weight: var(--kalin); }
+.degisiklik-listesi ul { margin: 0; padding: 0; list-style: none; }
+.degisiklik-listesi li { padding: var(--b2) 0; border-top: 1px solid var(--cizgi); }
+
+/* sites of a web search */
+.siteler { margin-top: var(--b3); font-size: var(--boy-14); }
+.siteler ol { margin: var(--b1) 0; }
+.site { display: inline; padding: 2px 0; text-align: left; color: var(--vurgu); text-decoration: underline; overflow-wrap: anywhere; }
+
+/* pictures */
+.tahta-resim { position: absolute; width: calc(184px * var(--boy, 1)); padding: var(--b2); background: var(--kagit); border-radius: var(--kose-kagit); box-shadow: var(--golge-1); font-size: var(--boy-14); line-height: 1.35; cursor: pointer; overflow-wrap: anywhere; }
+.tahta-resim::before { content: ""; position: absolute; left: 50%; top: -6px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--mim); }
+/* the frame has its size before the picture comes, so the board can place it */
+.tahta-resim img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; margin-bottom: var(--b1); background: var(--kagit-ikinci); }
+.tahta-resim strong { display: block; font-weight: var(--kalin); }
+.resim-alt { display: flex; align-items: center; justify-content: space-between; gap: var(--b1); }
+.resim-alt .kucuk-anahtar { padding-left: 0; }
+.tahta-resim:is(:hover, :focus-visible) .not-tut { opacity: 1; }
+.baglaniyor .tahta-resim:hover { outline: 2px dashed var(--vurgu); outline-offset: 3px; }
+.kart-resim { margin: var(--b2) 0; }
+.kart-resim img { display: block; max-width: 100%; max-height: 140px; }
+.buyuk-resim { margin: 0; }
+.buyuk-resim img { display: block; max-width: 100%; max-height: 60vh; margin: auto; }
+
+/* what Claude learned */
+.ogrenilenler li { flex-wrap: wrap; }
+.ogrenilenler li > :first-child { flex: 1 1 240px; }

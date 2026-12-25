@@ -276,5 +276,81 @@ class Izin(Temel):
         self.assertEqual(kayit.yaz(ornek_veri(1)), {"tamam": False})
 
 
+class BeyinKlasoru(unittest.TestCase):
+    """PROGRAMDATA and LOCALAPPDATA point into a temporary folder; SAKLI_VERI is not set."""
+
+    def setUp(self):
+        gecici = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(gecici.cleanup)
+        ortam = mock.patch.dict(os.environ, {"PROGRAMDATA": os.path.join(gecici.name, "pd"),
+                                             "LOCALAPPDATA": os.path.join(gecici.name, "la")})
+        ortam.start()
+        self.addCleanup(ortam.stop)
+        os.environ.pop("SAKLI_VERI", None)
+        kayit.hazir_beyin.clear()
+        self.addCleanup(kayit.hazir_beyin.clear)
+        self.eski = kayit.yol("beyin")
+
+    def yaz(self, klasor, metin):
+        os.makedirs(os.path.join(klasor, "dosya_d1"), exist_ok=True)
+        kayit.dosya_yaz(os.path.join(klasor, "dosya_d1"), "a.txt", metin)
+
+    def oku(self, klasor):
+        with open(os.path.join(klasor, "dosya_d1", "a.txt"), encoding="utf-8") as f:
+            return f.read()
+
+    def yeniden_ac(self):
+        kayit.hazir_beyin.clear()
+        return kayit.beyin_klasoru()
+
+    def test_sakli_veri_varken_programdata_yok(self):
+        os.environ["SAKLI_VERI"] = os.path.join(os.environ["LOCALAPPDATA"], "deneme")
+        self.assertEqual(kayit.beyin_klasoru(), kayit.yol("beyin"))
+        self.assertFalse(os.path.exists(os.environ["PROGRAMDATA"]))
+
+    def test_tasima_izin_ve_adin_korunmasi(self):
+        self.yaz(self.eski, "gizli metin")
+        beyin = kayit.beyin_klasoru()
+        self.assertRegex(os.path.relpath(beyin, os.environ["PROGRAMDATA"]), r"^Sakli_[a-z]{8}[\\/]beyin$")
+        self.assertEqual(self.oku(beyin), "gizli metin")
+        self.assertFalse(os.path.exists(self.eski))
+        izinler = kayit.sistem_komutu("icacls.exe", os.path.dirname(beyin))
+        self.assertEqual(izinler.count(":(OI)(CI)(F)"), 2)  # this account and SYSTEM, nothing inherited
+        # the name alone is not a record, and it lives through every save
+        self.assertEqual(kayit.oku(), {"durum": "yeni", "veri": None})
+        for sayi in (1, 2, 3):
+            self.assertEqual(kayit.yaz(ornek_veri(sayi)), {"tamam": True})
+            self.assertEqual(self.yeniden_ac(), beyin)
+        self.assertEqual(kayit.oku()["durum"], "tamam")
+        self.assertFalse(os.path.exists(kayit.yol("kayit_bozuk")))
+
+    def test_ad_sonradan_verilince_kayit_bozulmaz(self):
+        kayit.yaz(ornek_veri())
+        beyin = kayit.beyin_klasoru()
+        self.assertEqual(kayit.oku()["durum"], "tamam")
+        kayit.yaz(ornek_veri(2))
+        kayit.yaz(ornek_veri(3))
+        self.assertEqual(self.yeniden_ac(), beyin)
+
+    def test_yarim_kalan_tasima_duzelir(self):
+        self.yaz(self.eski, "gizli metin")
+        for yama in ("shutil.copytree", "os.replace", "ayni_mi"):
+            hata = mock.Mock(return_value=False) if yama == "ayni_mi" else mock.Mock(side_effect=OSError)
+            kayit.yer_adi() or kayit.yeni_yer_adi()  # written with the real os.replace
+            with mock.patch("uygulama.kayit." + yama, hata), self.assertRaises(OSError):
+                self.yeniden_ac()
+            self.assertEqual(self.oku(self.eski), "gizli metin")  # the old one stays
+        self.assertEqual(self.oku(self.yeniden_ac()), "gizli metin")
+        self.assertFalse(os.path.exists(self.eski))
+
+    def test_silinemeyen_eski_klasor_yeniyi_ezmez(self):
+        self.yaz(self.eski, "eski")
+        with mock.patch("uygulama.kayit.shutil.rmtree"):
+            beyin = kayit.beyin_klasoru()
+        self.yaz(beyin, "yeni")
+        self.assertEqual(self.oku(self.yeniden_ac()), "yeni")
+        self.assertFalse(os.path.exists(self.eski + "_eski"))
+
+
 if __name__ == "__main__":
     unittest.main()

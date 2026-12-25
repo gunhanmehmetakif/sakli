@@ -1,12 +1,11 @@
 // A file: its board with notes and strings, an open document, and the talk.
 // Document open: the talk stands beside it. Board: the talk is a window that moves, resizes, sticks to an edge,
-// fills the screen or shrinks. Answers are ready-made samples (hazir in veri.js); the flow is the real one.
+// fills the screen or shrinks. A sample file answers with ready-made samples; the other files talk to Claude (sohbet.js).
 {
   const HATIRLA = {};              // for each file, while the page is open: { bak, taslak, gercek, dar }
   const GORULEN = new Set();       // files opened since the page started
-  const SUREC = {};                // for each file: the running answer and the waiting messages
-  let d, kok, mim, kutu, acikBelge, secili = null, bagla = null, gozcu;
-  const h = () => HATIRLA[d.id] ||= { bak: null, taslak: "", gercek: true, dar: "sohbet" };
+  let d, kok, mim, kutu, acikBelge, secili = null, bagla = null, gozcu, saatci;
+  const h = () => HATIRLA[d.id] ||= { bak: null, taslak: "", secilen: [], gercek: true, dar: "sohbet" };
   const sinirla = (v, a, b) => Math.max(a, Math.min(v, Math.max(a, b)));
   const gorunur = id => simdiki === "dosya" && d?.id === id && kok?.isConnected;
 
@@ -18,8 +17,7 @@
     return metin.split(DEGER_PARCA).map(p => p[0] === "{" ? p : degerler.reduce((s, v) => !s.includes(v) ? s : s.split(DEGER_PARCA).map(q => q[0] === "{" || !q.includes(v) ? q : q.split(v).join(`{${turu(v)}|${v}}`)).join(""), p)).join("");
   }
   const DEGER_PARCA = /(\{[^{}|]+\|[^{}]+\})/;
-  function etiketli(metin, gercek) {
-    const e = etiketler(d.id), acik = acikDegerler(d.id);
+  function etiketli(metin, gercek, e = etiketler(d.id), acik = acikDegerler(d.id)) {
     return metin.split(DEGER_PARCA).map(p => {
       if (p.includes("⟦")) return p.split(/(⟦[^⟧]+⟧)/).map(q => q[0] === "⟦" ? etiketKarti(q.slice(1, -1)) : kac(q)).join("");
       const m = p.match(/^\{([^{}|]+)\|([^{}]+)\}$/); if (!m) return gor(p);
@@ -41,6 +39,7 @@
     acikBelge = dosyaBelgeleri(d.id).find(b => b.id === secenek.belge) || null;
     if (acikBelge && d.kaldi?.belge !== acikBelge.id) d.kaldi = { belge: acikBelge.id, yer: "1. sayfa" };
     if (!d.sohbetler.length) sohbetAc();
+    if (secenek.satir) h().dar = "belge";
     kaydet();
     const son = yaklasanSureler(d.id)[0], n = dosyaBelgeleri(d.id).length;
     kok.innerHTML = `<div class="dosya-ekran ${d.tur}">
@@ -50,13 +49,17 @@
       ${d.arsiv ? `<div class="serit uyari arsiv-serit"><div>Bu dosya arşivde. Okuyabilirsiniz, değiştirmek için arşivden çıkarın.</div><button class="dugme ana kucuk" data-is="arsivdenCikar">Arşivden çıkar</button></div>` : ""}
       ${HAL.internet ? "" : internetSeridi}
       <div class="dosya-alan ${acikBelge ? "belgeli" : "tahtali"}" id="alan" data-dar="${h().dar}">
-        ${acikBelge ? `<div class="ikili dar-secim" role="group" aria-label="Görünen bölüm"><button data-dar="belge" aria-pressed="${h().dar === "belge"}">Belge</button><button data-dar="sohbet" aria-pressed="${h().dar === "sohbet"}">Sohbet</button></div>${belgeHtml()}` : `<section class="tahta" id="tahta" aria-label="Tahta"><div class="dunya" id="dunya"><svg class="ipler" id="ipler" aria-hidden="true"></svg><div id="ogeler"></div></div><div class="tahta-arac"><button class="dugme" data-is="not" ${d.arsiv ? "disabled" : ""}>${im("not")}<span>Not ekle</span></button><button class="dugme" data-is="belgeEkle" id="tahtaBelge" aria-haspopup="menu" aria-expanded="false" ${d.arsiv ? "disabled" : ""}>${im("atas")}<span>Belge ekle</span></button></div><div class="tahta-mercek"><button class="dugme kare" data-is="uzak" aria-label="Uzaklaştır">${im("uzaklas")}</button><button class="dugme kare" data-is="yakin" aria-label="Yakınlaştır">${im("yakinlas")}</button><button class="dugme" data-is="sigdir">Sığdır</button><button class="dugme" data-is="disarida" id="disarida" title="Sıradakini göster" hidden></button></div><div class="bag-serit" id="bagSerit" hidden>Bağlanacak notu veya belgeyi seçin.<button class="dugme kucuk" data-is="bagVazgec">Vazgeç</button></div></section>`}
+        ${acikBelge ? `<div class="ikili dar-secim" role="group" aria-label="Görünen bölüm"><button data-dar="belge" aria-pressed="${h().dar === "belge"}">Belge</button><button data-dar="sohbet" aria-pressed="${h().dar === "sohbet"}">Sohbet</button></div>${belgeHtml()}` : `<section class="tahta" id="tahta" aria-label="Tahta"><div class="dunya" id="dunya"><svg class="ipler" id="ipler" aria-hidden="true"></svg><div id="ogeler"></div></div><div class="tahta-arac"><button class="dugme" data-is="not" ${d.arsiv ? "disabled" : ""}>${im("not")}<span>Not ekle</span></button><button class="dugme" data-is="belgeEkle" id="tahtaBelge" aria-haspopup="menu" aria-expanded="false" ${d.arsiv ? "disabled" : ""}>${im("atas")}<span>Belge ekle</span></button>${KOPRU?.resim_sec ? `<button class="dugme" data-is="resimEkle" ${d.arsiv ? "disabled" : ""}>${im("yukle")}<span>Resim ekle</span></button>` : ""}</div><div class="tahta-mercek"><button class="dugme kare" data-is="uzak" aria-label="Uzaklaştır">${im("uzaklas")}</button><button class="dugme kare" data-is="yakin" aria-label="Yakınlaştır">${im("yakinlas")}</button><button class="dugme" data-is="sigdir">Sığdır</button><button class="dugme" data-is="disarida" id="disarida" title="Sıradakini göster" hidden></button></div><div class="bag-serit" id="bagSerit" hidden>Bağlanacak notu veya belgeyi seçin.<button class="dugme kucuk" data-is="bagVazgec">Vazgeç</button></div></section>`}
         ${sohbetHtml()}
       </div></div>`;
     kok.onclick = olay;
+    kok.oninput = e => { const { taslak, alan } = e.target.dataset; if (taslak) halAl(taslak)[alan] = e.target.value; };
     kutuKur();
     mim = mimOlustur({ katman: $("#alan"), ev: mimEvi() });
     sohbetCiz(); bekleyeniCiz();
+    saatci = setInterval(gecenYaz, 500);
+    if (acikBelge) { DEGISIKLIK_CIZICI = () => ({ yaz: belgeSatiri(), arsiv: d.arsiv }); belgeSusle(); degisiklikleriAl(acikBelge.id); }
+    if (acikBelge && secenek.satir) kaynagiGoster(Number(secenek.satir));
     if (acikBelge) belgeOlaylari(); else { tahtaCiz(); tahtaOlaylari(); pencereKur(); bakisKur(); }
     if (secenek.not) { const e = $(`[data-oge="${secenek.not}"]`); if (e) { sec(secenek.not); ortala(e); } }
     const donus = !acikBelge && !GORULEN.has(d.id) && d.kaldi && !yaklasanSureler(d.id).some(s => kalanGun(s.tarih) < 0) && $(`[data-oge="b:${d.kaldi.belge}"]`); GORULEN.add(d.id);
@@ -73,35 +76,53 @@
   function kapat() {
     if (kutu && d) h().taslak = kutu.deger;
     mim?.kapat(); gozcu?.disconnect(); gozcu = mim = kutu = null;
-    if (kok) kok.onclick = null;
+    clearInterval(saatci);
+    if (kok) kok.onclick = kok.oninput = null;
     removeEventListener("keydown", tahtaTus);
   }
 
   // ---------- open document ----------
-  function belgeHtml() {
+  // how one line of the open document is drawn, in the view that is chosen
+  function belgeSatiri() {
     const e = etiketler(d.id), g = h().gercek, acik = new Set(acikBelge.acik);
-    const satir = m => m.split(DEGER_PARCA).map(p => {
+    return m => m.split(DEGER_PARCA).map(p => {
       const x = p.match(/^\{([^{}|]+)\|([^{}]+)\}$/); if (!x) return gor(p);
       if (acik.has(x[2])) return `<span class="acik-bilgi" title="Yapay zekâya açık gidiyor">${gor(x[2])}</span>`;
       const etiket = e[x[2]] || ETIKETLER[x[1]] || "BİLGİ";
       return g ? `<span class="ortulu gercek-hal" title="Yapay zekâ bunu [${etiket}] olarak görür">${gor(x[2])}</span>` : `<span class="ortulu">${etiket}</span>`;
     }).join("");
+  }
+  function belgeHtml() {
+    const g = h().gercek, satir = belgeSatiri();
     const sayfa = sayfaSayisi(acikBelge);
     return `<section class="belge-goster" id="belgeGoster" aria-label="${kac(acikBelge.ad)}"><div class="belge-bas">${bicimIm(acikBelge.bicim)}<div><h2>${kac(acikBelge.ad)}</h2><small>${bilgiler(acikBelge).filter(b => b.gizli).length} bilgi gizli${sayfa ? ", " + sayfa : ""}${acikBelge.ornek ? ", örnek belge" : ""}</small></div><div class="ikili" role="group" aria-label="Belgenin görünümü"><button data-is="giden" aria-pressed="${!g}">Yapay zekâya giden</button><button data-is="gercek" aria-pressed="${g}">Gerçek hali</button></div>${d.arsiv ? "" : `<button class="dugme ikincil kucuk" data-is="gizlenenler">Gizlenenleri düzenle</button>`}<button class="dugme kare" data-is="tahta" aria-label="Belgeyi kapat">${im("kapat")}</button></div>
+      <div class="degisiklikler" id="degisiklikler" data-belge="${acikBelge.id}"></div><div class="serit uyari fark-serit" id="farkSerit" hidden></div>
       <article class="kagit" id="belgeKagit">${metinYok(acikBelge) ? "<p>Bu belgenin metni okunamadı.</p>" : parcaKutulari(parcalar(acikBelge.metin, satir))}</article></section>`;
+  }
+  // the waiting changes on their lines and the list of the applied ones
+  function belgeSusle() {
+    farklariCiz(d, acikBelge, belgeSatiri());
+    degisiklikleriCiz(acikBelge.id);
   }
   function belgeOlaylari() { $("#alan").querySelectorAll("[data-dar]").forEach(b => { b.onclick = () => { h().dar = b.dataset.dar; $("#alan").dataset.dar = b.dataset.dar; $$(".dar-secim button").forEach(x => x.setAttribute("aria-pressed", x === b)); kutu.yenile(); }; }); }
 
+  // the line a source points at: brought to the middle and lit for a short while
+  function kaynagiGoster(satir) {
+    const yer = $("#belgeGoster"), e = $$("#belgeKagit .parca > *")[satir - 1]; if (!e) return;
+    const ortala_ = () => { yer.scrollTop += e.getBoundingClientRect().top - yer.getBoundingClientRect().top - yer.clientHeight / 2; };
+    e.classList.add("kaynak-satiri");
+    ortala_(); requestAnimationFrame(ortala_);      // the far pieces get their height only when they come near
+    setTimeout(() => e.classList.remove("kaynak-satiri"), 4000);
+  }
+
   // ---------- board ----------
-  const ogeYeri = id => { const n = d.notlar.find(x => x.id === id); return n ? [n.x, n.y] : d.yerler[id.replace(/^b:/, "")]; };
-  const yerYaz = (id, x, y) => { const n = d.notlar.find(q => q.id === id); if (n) { n.x = x; n.y = y; } else d.yerler[id.replace(/^b:/, "")] = [x, y]; };
-  function kutular() { return $$("#ogeler > *").map(e => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight })); }
+  function kutular() { return $$("#ogeler > :not([data-yersiz])").map(e => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight })); }
   // first empty place, row by row
   function bosYer(w = 196, y = 130) {
     const l = kutular();
     // the reminder card and the documents have a place before they are drawn
-    if (d.yerler.hatirlatma) l.push({ x: d.yerler.hatirlatma[0], y: d.yerler.hatirlatma[1], w: 264, h: 180 });
-    for (const b of dosyaBelgeleri(d.id)) if (d.yerler[b.id]) l.push({ x: d.yerler[b.id][0], y: d.yerler[b.id][1], w: 130, h: 120 });
+    if (d.yerler.hatirlatma && !$('[data-oge="b:hatirlatma"]')) l.push({ x: d.yerler.hatirlatma[0], y: d.yerler.hatirlatma[1], w: 264, h: 180 });
+    if (!$("#ogeler")) for (const b of dosyaBelgeleri(d.id)) if (d.yerler[b.id]) l.push({ x: d.yerler[b.id][0], y: d.yerler[b.id][1], w: 130, h: 180 });
     const carp = (a, b) => l.some(k => a < k.x + k.w + 24 && a + w + 24 > k.x && b < k.y + k.h + 24 && b + y + 24 > k.y);
     if (h().bak) {
       const g = bakis(), q = bosAlan(), x0 = (q.x - g.x) / g.k + 16, y0 = (q.y - g.y) / g.k + 20, x1 = x0 + q.w / g.k - w - 32, y1 = y0 + q.h / g.k - y - 40;
@@ -111,19 +132,36 @@
     return [40, 40];
   }
   const notHtml = n => `<div class="not ${n.tur} oge" data-oge="${n.id}" tabindex="0" role="group" aria-label="${NOT_TURLERI[n.tur]} notu" style="left:${n.x}px;top:${n.y}px;--boy:${n.boy || 1}"><span class="tur">${im({ kisi: "kisi", olay: "takvim", delil: "belge", sure: "sure", soru: "yardim" }[n.tur], 16)}${NOT_TURLERI[n.tur]}${n.ai ? "<em>Yapay zekâ ekledi</em>" : ""}</span><div class="not-yazi">${gercekYaz(n.metin)}</div>${d.arsiv ? "" : `<i class="not-tut" title="Büyütmek için çekin"></i>`}</div>`;
+  const yerStili = yer => `style="left:${yer?.[0] || 0}px;top:${yer?.[1] || 0}px" ${yer ? "" : "data-yersiz"}`;
   function tahtaCiz() {
-    const belgeler = dosyaBelgeleri(d.id), yer = $("#ogeler"); if (!yer) return;
+    const belgeler = dosyaBelgeleri(d.id), resimler = d.resimler || [], yer = $("#ogeler"); if (!yer) return;
     yer.innerHTML = d.notlar.map(notHtml).join("");
     for (const b of belgeler) {
-      if (!d.yerler[b.id]) d.yerler[b.id] = bosYer(130, 120);
-      yer.insertAdjacentHTML("beforeend", `<button class="tahta-belge oge" data-oge="b:${b.id}" style="left:${d.yerler[b.id][0]}px;top:${d.yerler[b.id][1]}px">${bicimIm(b.bicim, 56)}<span class="belge-yazi"><strong>${kac(b.ad)}</strong>${b.ornek ? `<small class="ornek-etiket">Örnek belge</small>` : ""}${d.kaldi?.belge === b.id ? `<small>Kaldığınız yer: ${kac(d.kaldi.yer.replace(" ", "\u00a0"))}</small>` : ""}</span></button>`);
+      yer.insertAdjacentHTML("beforeend", `<button class="tahta-belge oge" data-oge="b:${b.id}" ${yerStili(d.yerler[b.id])}>${bicimIm(b.bicim, 56)}<span class="belge-yazi"><strong>${kac(b.ad)}</strong>${b.ornek ? `<small class="ornek-etiket">Örnek belge</small>` : ""}${d.kaldi?.belge === b.id ? `<small>Kaldığınız yer: ${kac(d.kaldi.yer.replace(" ", "\u00a0"))}</small>` : ""}</span></button>`);
     }
+    for (const r of resimler) yer.insertAdjacentHTML("beforeend", resimHtml(d, r, d.yerler["r:" + r.id]));
     const isler = VERI.hatirlatmalar.filter(x => x.dosya === d.id).sort((a, b) => a.zaman.localeCompare(b.zaman)), biten = isler.filter(x => x.bitti);
-    if (belgeler.length || d.notlar.length || isler.length) {
-      if (!d.yerler.hatirlatma) d.yerler.hatirlatma = bosYer(264, 180);
-      yer.insertAdjacentHTML("beforeend", `<section class="hatirlatma-kart oge" data-oge="b:hatirlatma" style="left:${d.yerler.hatirlatma[0]}px;top:${d.yerler.hatirlatma[1]}px"><h2>Hatırlatmalar</h2><ul class="hatirlatmalar" ${d.arsiv ? "inert" : ""}>${isler.filter(x => !x.bitti).map(x => hatirlatmaSatiri(x, false)).join("") || "<li>Bu dosyada hatırlatma yok.</li>"}</ul>${biten.length ? `<details><summary>Tamamlandı (${biten.length})</summary><ul class="hatirlatmalar">${biten.map(x => hatirlatmaSatiri(x, false)).join("")}</ul></details>` : ""}<button class="dugme bag kucuk" data-is="hatirlatma" ${d.arsiv ? "disabled" : ""}>${im("ekle", 16)}Hatırlatma ekle</button></section>`);
+    if (belgeler.length || d.notlar.length || resimler.length || isler.length) {
+      yer.insertAdjacentHTML("beforeend", `<section class="hatirlatma-kart oge" data-oge="b:hatirlatma" ${yerStili(d.yerler.hatirlatma)}><h2>Hatırlatmalar</h2><ul class="hatirlatmalar" ${d.arsiv ? "inert" : ""}>${isler.filter(x => !x.bitti).map(x => hatirlatmaSatiri(x, false)).join("") || "<li>Bu dosyada hatırlatma yok.</li>"}</ul>${biten.length ? `<details><summary>Tamamlandı (${biten.length})</summary><ul class="hatirlatmalar">${biten.map(x => hatirlatmaSatiri(x, false)).join("")}</ul></details>` : ""}<button class="dugme bag kucuk" data-is="hatirlatma" ${d.arsiv ? "disabled" : ""}>${im("ekle", 16)}Hatırlatma ekle</button></section>`);
     } else yer.innerHTML = `<div class="bos tahta-bos"><h2>Bu dosya boş</h2><p>Belge ekleyin ya da sohbette olanı anlatın.</p><button class="dugme ana" data-is="yeniBelge">${im("yukle")}Belge ekle</button></div>`;
-    ipCiz(); if (secili) sec(secili); if (h().bak) disaridaCiz();
+    yerlestir(); ipCiz(); if (secili) sec(secili); if (h().bak) disaridaCiz();
+  }
+  // what has no place yet gets an empty one, measured as it is drawn
+  function yerlestir() {
+    for (const e of $$("#ogeler > [data-yersiz]")) {
+      if (!e.offsetWidth) return;                            // the board is not on the screen
+      const [x, y] = bosYer(e.offsetWidth, e.offsetHeight);
+      e.style.left = x + "px"; e.style.top = y + "px"; delete e.dataset.yersiz;
+      yerKoy(d, e.dataset.oge, x, y);
+    }
+  }
+  // the first free side of b for a: right, under, left, above
+  function yaninaYer(a, b) {
+    const ea = $(`[data-oge="${a}"]`), eb = $(`[data-oge="${b}"]`); if (!ea?.offsetWidth || !eb) return null;
+    const w = ea.offsetWidth, h_ = ea.offsetHeight, x = eb.offsetLeft, y = eb.offsetTop, dolu = $$("#ogeler > .oge").filter(e => e !== ea);
+    const yerler = [[x + eb.offsetWidth + 24, y], [x, y + eb.offsetHeight + 24], [x - w - 24, y], [x, y - h_ - 24]];
+    const bos = ([px, py]) => !dolu.some(e => px < e.offsetLeft + e.offsetWidth && px + w > e.offsetLeft && py < e.offsetTop + e.offsetHeight && py + h_ > e.offsetTop);
+    return yerler.find(bos) || yerler[0];
   }
   function ipCiz() {
     const uc = id => { const e = $(`[data-oge="${id}"]`); return e && [e.offsetLeft + e.offsetWidth / 2, e.offsetTop]; };
@@ -167,7 +205,7 @@
   function tahtaOlaylari() {
     const t = $("#tahta"); let s = null;
     t.onpointerdown = e => {
-      if (e.button || e.target.closest(".tahta-arac,.tahta-mercek,.bag-serit,.not-arac,textarea,select,.tahta-bos,.hatirlatma-kart button,summary")) return;
+      if (e.button || e.target.closest(".tahta-arac,.tahta-mercek,.bag-serit,.not-arac,textarea,select,.tahta-bos,.hatirlatma-kart button,.tahta-resim button,summary")) return;
       const o = e.target.closest(".oge"); if (e.target.matches(".not-tut")) return notBuyut(e, o); s = { x: e.clientX, y: e.clientY, o, b: { ...bakis() }, yer: o && [o.offsetLeft, o.offsetTop] };
       if (!o) sec(null);
     };
@@ -180,7 +218,7 @@
     t.onpointerup = t.onpointercancel = () => {
       const x = s; s = null; t.classList.remove("tasiniyor"); if (!x?.oynadi) return;
       if (x.etiket) { x.o.style.left = x.yer[0] + "px"; x.o.style.top = x.yer[1] + "px"; ipCiz(); aracKoy(); etiketEkle(x.etiket); sohbeteTasi(x); }
-      else if (x.o) { yerYaz(x.o.dataset.oge, x.o.offsetLeft, x.o.offsetTop); kaydet(); }
+      else if (x.o) { yerKoy(d, x.o.dataset.oge, x.o.offsetLeft, x.o.offsetTop); kaydet(); }
       t.addEventListener("click", e => { e.stopPropagation(); e.preventDefault(); }, { capture: true, once: true }); setTimeout(() => t.dispatchEvent(new Event("click")));   // a drag is not a click
     };
     t.ondblclick = e => { const o = e.target.closest(".not"); if (o) notDuzenle(o.dataset.oge); };
@@ -191,7 +229,7 @@
   }
   // over the talk a small card follows the pointer; letting it go there tags, the paper itself stays on its place
   function sohbeteTasi(s, e) {
-    const id = s.o?.dataset.oge, r = $("#sohbet").getBoundingClientRect(), ustunde = e && r.width && id !== "b:hatirlatma" && !kutu.yaz?.disabled && e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom;
+    const id = s.o?.dataset.oge, r = $("#sohbet").getBoundingClientRect(), ustunde = e && r.width && id !== "b:hatirlatma" && !id.startsWith("r:") && !kutu.yaz?.disabled && e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom;
     s.etiket = ustunde ? (id.startsWith("b:") ? id : "n:" + id) : null; $("#sohbet").classList.toggle("etiket-hedefi", !!ustunde);
     if (!ustunde) { s.kart?.remove(); s.kart = null; return; }
     if (!s.kart) { s.kart = document.createElement("div"); s.kart.className = "tasinan-etiket"; s.kart.innerHTML = etiketKarti(s.etiket); document.body.append(s.kart); }
@@ -199,8 +237,9 @@
   }
   // the corner of a note: width and text grow together
   const boyYaz = (o, n, b) => { n.boy = Math.round(sinirla(b, .8, 3) * 100) / 100; o.style.setProperty("--boy", n.boy); ipCiz(); aracKoy(); };
+  const buyutulen = o => notBul(d, o.dataset.oge) || resimBul(d, o.dataset.oge);      // a note or a picture
   function notBuyut(e, o) {
-    const n = d.notlar.find(x => x.id === o.dataset.oge), tut = e.target, bas = n.boy || 1, x0 = e.clientX, y0 = e.clientY, k = bakis().k, en = o.offsetWidth, boy = o.offsetHeight; e.preventDefault(); e.stopPropagation(); tut.setPointerCapture(e.pointerId);
+    const n = buyutulen(o), tut = e.target, bas = n.boy || 1, x0 = e.clientX, y0 = e.clientY, k = bakis().k, en = o.offsetWidth, boy = o.offsetHeight; e.preventDefault(); e.stopPropagation(); tut.setPointerCapture(e.pointerId);
     tut.onpointermove = m => boyYaz(o, n, bas * Math.max((en + (m.clientX - x0) / k) / en, (boy + (m.clientY - y0) / k) / boy));
     tut.onpointerup = tut.onpointercancel = () => { tut.onpointermove = tut.onpointerup = tut.onpointercancel = null; kaydet(); };
   }
@@ -208,10 +247,12 @@
     if (e.key === "Escape" && bagla) return bagBitir();
     const o = document.activeElement?.closest?.(".oge"); if (!o || document.activeElement !== o || d.arsiv) return;
     const y = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] }[e.key], id = o.dataset.oge;
-    if (y) { e.preventDefault(); const [a, b] = [o.offsetLeft + y[0], o.offsetTop + y[1]]; o.style.left = a + "px"; o.style.top = b + "px"; yerYaz(id, a, b); ipCiz(); aracKoy(); kaydet(); }
+    if (y) { e.preventDefault(); const [a, b] = [o.offsetLeft + y[0], o.offsetTop + y[1]]; o.style.left = a + "px"; o.style.top = b + "px"; yerKoy(d, id, a, b); ipCiz(); aracKoy(); kaydet(); }
     if (e.key === "Enter" && o.matches(".not")) { e.preventDefault(); bagla ? bagKur(id) : secili === id ? notDuzenle(id) : sec(id); }
     if (e.key === "Delete" && o.matches(".not")) notKaldir(id);
-    if (["+", "-"].includes(e.key) && o.matches(".not")) { const n = d.notlar.find(x => x.id === id); boyYaz(o, n, (n.boy || 1) + (e.key === "+" ? .1 : -.1)); kaydet(); }
+    if (e.key === "Enter" && o.matches(".tahta-resim")) { e.preventDefault(); bagla ? bagKur(id) : resimBuyuk(resimBul(d, id)); }
+    if (e.key === "Delete" && o.matches(".tahta-resim")) resimSil(d, resimBul(d, id));
+    if (["+", "-"].includes(e.key) && o.matches(".not,.tahta-resim")) { const n = buyutulen(o); boyYaz(o, n, (n.boy || 1) + (e.key === "+" ? .1 : -.1)); kaydet(); }
   }
   function sec(id) {
     secili = id; $(".not-arac")?.remove(); $$(".oge.secili").forEach(e => e.classList.remove("secili"));
@@ -246,7 +287,7 @@
     d.notlar.splice(i, 1); d.ipler = ipler.filter(([a, b]) => a !== id && b !== id); secili = null; kaydet(); sec(null); tahtaCiz();
     haber("Tahtadan kaldırıldı.", () => { dosya.notlar.splice(i, 0, n); dosya.ipler = ipler; degisti(); });
   }
-  function bagBaslat() { bagla = secili; $("#bagSerit").hidden = false; $("#tahta").classList.add("baglaniyor"); }
+  function bagBaslat(id = secili) { bagla = id; $("#bagSerit").hidden = false; $("#tahta").classList.add("baglaniyor"); }
   function bagBitir() { bagla = null; $("#bagSerit").hidden = true; $("#tahta").classList.remove("baglaniyor"); }
   function bagKur(id) {
     const a = bagla, dosya = d; bagBitir(); if (a === id || id === "b:hatirlatma") return;
@@ -267,44 +308,39 @@
     const x = etiketBul(id); if (!x) return `<span class="etiket-kart yok">Kaldırılmış öğe</span>`;
     return `<button class="etiket-kart" data-etiket="${id}">${bicimIm(x.ikon, 18)}<span>${kac(x.ad)}</span></button>`;
   }
-  // puts the tag at the caret, or in place of the "@..." that is being written
-  function etiketEkle(id, bas = kutu.yaz.selectionStart, son = kutu.yaz.selectionEnd) {
-    const x = etiketBul(id), y = kutu.yaz; if (!x || y.disabled) return;
-    const once = y.value.slice(0, bas), bosluk = once && !/\s$/.test(once) ? " " : "", ek = `${bosluk}@${x.ad} `;
+  // writes at the caret, or in place of the "@..." that is being written
+  function kutuyaEkle(yazi, bas = kutu.yaz.selectionStart, son = kutu.yaz.selectionEnd) {
+    const y = kutu.yaz, once = y.value.slice(0, bas), bosluk = once && !/\s$/.test(once) ? " " : "", ek = `${bosluk}${yazi} `;
     kutu.deger = once + ek + y.value.slice(son).replace(/^ /, ""); kutu.odak(); y.setSelectionRange(once.length + ek.length, once.length + ek.length); kutu.yenile();
   }
+  function etiketEkle(id, bas, son) {
+    const x = etiketBul(id); if (x && !kutu.yaz.disabled) kutuyaEkle("@" + x.ad, bas, son);
+  }
+  // a document or a note goes in as a tag; a hidden value goes in as it is written and is remembered to be hidden
+  function menudenSec(x, aranan, bas, son) {
+    if (x.id) return etiketEkle(x.id, bas, son);
+    const y = x.yazilislar.find(y => kucuk(y.deger).includes(aranan)) || x.yazilislar[0];
+    h().secilen.push({ tur: y.tur, deger: y.deger });
+    kutuyaEkle(parantez(y.deger), bas, son);
+  }
+  const menuSatirlari = () => [...etiketlenecekler().map(x => ({ ...x, sekme: x.id.startsWith("b:") ? "belge" : "not", ara: [kucuk(x.ad)] })), ...degerSatirlari(d.id)];
   function etiketKur() {
-    const y = kutu.yaz, l = $("#etiketListe"); if (!y) return; let bas = -1, i = 0, bulunan = [];
-    const kapa = () => { bas = -1; l.hidden = true; y.removeAttribute("aria-activedescendant"); };
-    const sec_ = n => { i = (n + bulunan.length) % bulunan.length; $$("button", l).forEach((b, k) => { b.setAttribute("aria-selected", k === i); if (k === i) { b.scrollIntoView({ block: "nearest" }); y.setAttribute("aria-activedescendant", b.id); } }); };
-    const al = n => { const b = bas; kapa(); etiketEkle(bulunan[n].id, b, y.selectionStart); };
-    const bak = () => {
-      const m = y.value.slice(0, y.selectionStart).match(/(^|\s)@([^@\n]{0,30})$/); if (!m || y.selectionStart !== y.selectionEnd) return kapa();
-      const ara = m[2].toLocaleLowerCase("tr"); bulunan = etiketlenecekler().filter(x => x.ad.toLocaleLowerCase("tr").includes(ara)).slice(0, 8);
-      if (!bulunan.length || bulunan.some(x => m[2] === x.ad + " ")) return kapa();
-      bas = y.selectionStart - m[2].length - 1; l.hidden = false;
-      l.innerHTML = bulunan.map((x, k) => `<button type="button" role="option" id="et${k}" data-k="${k}">${bicimIm(x.ikon, 20)}<span>${kac(x.ad)}</span><small>${x.alt}</small></button>`).join(""); sec_(0);
-    };
-    y.addEventListener("input", bak); y.addEventListener("click", bak); y.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== y) kapa(); }, 150));
-    $("#kutu").addEventListener("keydown", e => {        // before the box itself sends on Enter
-      if (bas < 0) return; const yon = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-      if (yon) sec_(i + yon); else if (e.key === "Enter" || e.key === "Tab") al(i); else if (e.key === "Escape") kapa(); else return;
-      e.preventDefault(); e.stopPropagation();
-    }, true);
-    l.onpointerdown = e => { const b = e.target.closest("button"); if (b) { e.preventDefault(); al(Number(b.dataset.k)); } };
+    if (kutu.yaz) etiketMenusu({ yaz: kutu.yaz, liste: $("#etiketListe"), kutu: $("#kutu"), satirlar: menuSatirlari, sec: menudenSec });
   }
 
   // ---------- talk ----------
   const sohbet = () => d.sohbetler.find(s => s.id === d.acikSohbet) || d.sohbetler[0];
-  function sohbetAc(ilk) { const bos = d.sohbetler.find(s => !s.mesajlar.length); const s = !ilk && bos || { id: yeniId(), ad: "Yeni sohbet", zaman: simdiKodu(), dolu: 4, model: VERI.ayarlar.model, mesajlar: ilk ? [ilk] : [] }; if (s !== bos) d.sohbetler.unshift(s); d.acikSohbet = s.id; return s; }
+  function sohbetAc(ilk) { const bos = d.sohbetler.find(s => !s.mesajlar.length); const s = !ilk && bos || { id: yeniId(), ad: "Yeni sohbet", zaman: simdiKodu(), dolu: gercekSohbet(d) ? 0 : 4, model: VERI.ayarlar.model, mesajlar: ilk ? [ilk] : [] }; if (s !== bos) d.sohbetler.unshift(s); d.acikSohbet = s.id; return s; }
   const simdiKodu = () => { const s = new Date(); return `${gunKodu(BUGUN)}T${iki(s.getHours())}:${iki(s.getMinutes())}`; };
   const sohbetHtml = () => `<div class="ayrac" id="ayrac" role="separator" tabindex="0" aria-label="Sohbetin boyu"></div><section class="sohbet" id="sohbet" aria-label="Sohbet"><header class="sohbet-bas" id="sohbetBas" ${acikBelge ? "" : `tabindex="0" title="Taşımak için sürükleyin"`}>${acikBelge ? "" : `<span class="tutamak" aria-hidden="true">${im("surukle", 16)}</span>`}<h2 id="sohbetAd"></h2><span class="dolu" id="dolu"></span><button class="anahtar kucuk-anahtar" role="switch" data-is="gidenHali" aria-checked="${!!h().giden}" aria-label="Yapay zekâya giden hali" title="Yapay zekâya giden hali"><span class="uzun">Yapay zekâya giden hali</span><span class="kisa">Giden hali</span><i></i></button><button class="dugme kare kucuk ipucu alta" data-ipucu="Geçmiş konuşmalar" data-is="gecmis" id="gecmis" aria-label="Geçmiş konuşmalar" aria-haspopup="menu" aria-expanded="false">${im("gecmis")}</button><button class="dugme kare kucuk ipucu alta" data-ipucu="Yeni sohbet" data-is="yeniSohbet" aria-label="Yeni sohbet">${im("yeniSohbet")}</button></header>
     <div class="mesajlar" id="mesajlar"><div id="liste" aria-live="polite"></div><div id="bekleyen"></div></div>
-    <footer class="yazma"><div class="yazma-alt"><div id="kutu"></div><button class="model" id="model" data-is="model" aria-haspopup="menu" aria-expanded="false" title="Yapay zekâyı değiştir"></button></div><div class="menu etiket-liste" id="etiketListe" role="listbox" aria-label="Belge veya not etiketle" hidden></div></footer></section>
+    <footer class="yazma"><div id="soruKarti"></div><div class="yazma-alt"><div id="kutu"></div><button class="model" id="model" data-is="model" aria-haspopup="menu" aria-expanded="false" title="Yapay zekâyı değiştir"></button></div><div class="menu etiket-liste" id="etiketListe" aria-label="Belge, not veya gizli bilgi ekle" hidden></div></footer></section>
     ${acikBelge ? "" : `<button class="dugme ana sohbet-ac" id="sohbetAc" data-is="sohbetAc" hidden>${im("sohbet")}Sohbeti aç</button><div class="yaslan" id="yaslan" hidden></div><div class="yer-sec" id="yerSec"><svg class="kabarti" viewBox="0 0 120 26" aria-hidden="true"><path class="dolgu" d="M0 25C30 25 30 1 60 1S90 25 120 25V26H0z"/><path class="hat" d="M0 25C30 25 30 1 60 1S90 25 120 25"/></svg><div class="tepsi"></div><button class="yer-dugme" id="yerDugme" aria-label="Sohbet penceresinin yeri" aria-expanded="false"></button><div id="yelpaze"></div></div>`}`;
 
+  let etiketYenile = () => {};
   function kutuKur() {
-    const adlar = () => { const acik = acikDegerler(d.id); return Object.entries(etiketler(d.id)).filter(([deger]) => !acik.has(deger)).map(([deger, e]) => ({ d: deger, e })); };
+    let bilinen;        // counted once: a file may have thousands of values and this is asked at every key
+    const adlar = () => bilinen ||= (acik => Object.entries(etiketler(d.id)).filter(([deger]) => !acik.has(deger)).map(([deger, e]) => ({ d: deger, e })))(acikDegerler(d.id));
     if (mimVar()) kutu = Mim.kutu($("#kutu"), { ipucu: "Bu dosya hakkında yazın", gonder: m => gonder(m), adlar });
     else {   // plain box while mim.js is missing
       $("#kutu").innerHTML = `<form class="yalin-kutu"><textarea class="girdi" aria-label="Mesajınız" placeholder="Bu dosya hakkında yazın"></textarea><button class="dugme ana">Gönder</button></form>`;
@@ -314,44 +350,87 @@
     }
     kutu.el.insertAdjacentHTML("afterbegin", `<button type="button" class="atas" data-is="atas" id="atas" aria-label="Belge ekle" title="Belge ekle" aria-haspopup="menu" aria-expanded="false" ${d.arsiv ? "disabled" : ""}>${im("atas")}</button>`);
     etiketKur();
+    etiketYenile = () => { bilinen = null; kutu.yenile(); };
+    $("#kutu").addEventListener("keydown", e => { if (e.key === "Escape" && SUREC[d.id]?.sorular) { e.preventDefault(); soruVazgec(d); } });
     if (h().taslak) kutu.deger = h().taslak;
     if (d.arsiv) kutu.kapat(true);
   }
   // ready questions: not asked yet; when two documents know the same one, the button names the document and tags it
   function oneriler() {
-    if (gercekVar(d.id)) return [];             // a ready question is never made up beside a real document
+    if (gercekVar(d.id) || gercekSohbet(d)) return [];      // a ready question is never made up beside the real talk
     const l = dosyaBelgeleri(d.id).flatMap(b => b.hazir.map(x => ({ soru: x.soru, b }))).reverse(), sorulan = new Set();
     sohbet().mesajlar.forEach((m, i, hepsi) => { if (m.kim !== "ben") return; const kaynak = m.metin.match(/⟦b:([^⟧]+)⟧/)?.[1] || hepsi[i + 1]?.kaynak?.[0]?.[0]; sorulan.add(kaynak + "|" + duzYaz(m.metin).replace(/⟦[^⟧]+⟧/g, "").trim()); });
     return l.filter(x => !sorulan.has(x.b.id + "|" + x.soru)).slice(0, 3).map(x => { const cift = l.some(y => y !== x && y.soru === x.soru); return { soru: x.soru, belge: cift ? x.b.ad : "", gider: cift ? `@${x.b.ad} ${x.soru}` : x.soru }; });
   }
+  // the names of the file are counted once for a whole answer, not for every line of it
+  const satirCizici = gercek => { const e = etiketler(d.id), acik = acikDegerler(d.id); return p => etiketli(p, gercek, e, acik); };
   function mesajHtml(m, i) {
     const gercek = !h().giden;
     // a question never waits in silence: it is being answered, it is in the queue, or it says that no answer came
     const surec = SUREC[d.id], l = sohbet().mesajlar, sirada = !!surec?.kuyruk.some(x => x.m === m), cevapsiz = m.kim === "ben" && !m.gitmedi && !sirada && surec?.soru !== m && l[i + 1]?.kim !== "yz";
-    if (m.kim === "ben") return `<div class="tur-ben"><div class="balon ${m.gitmedi ? "hal-hata" : ""}" data-m="${i}">${etiketli(m.metin, gercek)}</div>${sirada ? `<p class="sirada">Sırada, önceki cevap hazırlanıyor <button class="dugme bag kucuk" data-is="siraDuzenle" data-i="${i}">Düzenle</button><button class="dugme bag kucuk" data-is="siraCikar" data-i="${i}">Çıkar</button></p>` : ""}${m.gitmedi ? `<div class="serit hata"><div>${m.gitmedi === "oturum" ? "<strong>Claude oturumunuz kapanmış.</strong>Mesajınız gönderilmedi, burada duruyor." : "<strong>İnternet bağlantısı yok, mesaj gönderilmedi.</strong>Yazdığınız duruyor. Bağlantı gelince yeniden gönderin."}</div>${m.gitmedi === "oturum" && !VERI.ayarlar.bagli ? `<button class="dugme ikincil kucuk" data-git="ayarlar">Claude'a bağlan</button>` : `<button class="dugme ikincil kucuk" data-is="yenidenGonder" data-i="${i}">Yeniden gönder</button>`}</div>` : ""}${cevapsiz ? `<div class="durdu">Cevap gelmedi. Sorunuz duruyor. <button class="dugme ikincil kucuk" data-is="yenidenGonder" data-i="${i}">Yeniden sor</button></div>` : ""}</div>`;
-    if (m.durdu) return `<div class="durdu">Durdurdunuz. Sorunuz duruyor. <button class="dugme ikincil kucuk" data-is="yenidenSor" data-i="${i}">Yeniden sor</button><button class="dugme bag kucuk" data-is="duzenleSor" data-i="${i}">Düzenle</button></div>`;
+    if (m.kim === "ben") {
+      const bekliyor = surec?.soru === m && m.hazirlaniyor ? `<p class="sirada" role="status">${surec.sorular ? "Gönderilmedi, aşağıdaki soruyu cevaplayın." : "Mesaj hazırlanıyor."}</p>` : "";
+      return `<div class="tur-ben"><div class="balon ${m.gitmedi ? "hal-hata" : ""}" data-m="${i}">${etiketli(m.metin, gercek)}</div>${bekliyor}${sirada ? `<p class="sirada">Sırada, önceki cevap hazırlanıyor <button class="dugme bag kucuk" data-is="siraDuzenle" data-i="${i}">Düzenle</button><button class="dugme bag kucuk" data-is="siraCikar" data-i="${i}">Çıkar</button></p>` : ""}${m.gitmedi ? hataHtml(m.gitmedi, m.hataBilgi, i, false) : ""}${cevapsiz ? `<div class="durdu">Cevap gelmedi. Sorunuz duruyor. <button class="dugme ikincil kucuk" data-is="yenidenGonder" data-i="${i}">Yeniden sor</button></div>` : ""}</div>`;
+    }
+    if (m.gercek) return gercekCevapHtml(d, m, i, satirCizici(gercek && !m.yeni));
     const kaynak = (m.kaynak || []).filter(([b]) => belgeBul(b)), oneri = VERI.oneriler.find(o => o.id === m.oneri), kanun = VERI.kutuphane.find(k => k.id === m.kanun);
     return `<div class="cevap" data-m="${i}">${m.hazir || d.ornek ? `<small class="ornek-etiket">Örnek cevap, hazır yazılmıştır</small>` : ""}${m.metin.map(p => `<p>${etiketli(p, gercek && !m.yeni)}</p>`).join("")}${m.ornek ? "" : `<div class="kaynaklar">${kaynak.map(([b, y]) => `<button class="dugme ikincil kucuk" data-kaynak="${b}">${bicimIm(belgeBul(b).bicim, 18)}${kac(belgeBul(b).ad)}, ${kac(y)}</button>`).join("")}${kanun ? `<button class="dugme ikincil kucuk" data-git="kutuphane">${im("kutuphane", 18)}${kac(kanun.ad)}</button>` : ""}${kaynak.length ? "<small>Kaynağı açıp kontrol edin.</small>" : "<small>Bu cevapta belge kaynağı yok.</small>"}</div>`}
       ${oneri ? oneriKarti(oneri) : ""}${m.ornek ? "" : `<div class="cevap-is"><button class="dugme kucuk" data-is="kopyala" data-i="${i}">${im("kopyala", 16)}Kopyala</button>${d.arsiv ? "" : `<button class="dugme kucuk" data-is="tahtaya" data-i="${i}">${im("not", 16)}Tahtaya ekle</button><button class="dugme kucuk" data-is="taslak" data-i="${i}">${im("taslak", 16)}Taslak yap</button>`}</div>`}</div>`;
   }
   const modeli = () => MODELLER[sohbet().model] ? sohbet().model : VERI.ayarlar.model;
   function sohbetCiz(altaIn = true) {
-    const s = sohbet(), l = $("#liste"); if (!l) return; const belgeVar = dosyaBelgeleri(d.id).length, gercekli = gercekVar(d.id);
+    const s = sohbet(), l = $("#liste"); if (!l) return; const belgeVar = dosyaBelgeleri(d.id).length, gercekli = gercekVar(d.id), canli = gercekSohbet(d);
+    const bosYazi = canli ? (belgeVar ? "Belge hazır. Ne öğrenmek istersiniz?" : "Olanı anlatın ya da bir belge ekleyin.") : belgeVar && gercekli ? "Gerçek sohbet sonraki sürümde." : belgeVar ? "Belge hazır. Ne öğrenmek istersiniz?" : "Gerçek sohbet sonraki sürümde. Uydurma bir belge ekleyip hazır sorularını deneyebilirsiniz.";
     const n = new Set(dosyaBelgeleri(d.id).flatMap(b => bilgiler(b).filter(x => x.gizli).map(x => x.deger))).size;
     $("#sohbetAd").textContent = s.ad; $("#sohbetAd").title = s.ad; $("#model").textContent = MODELLER[modeli()].split(",")[0];
     $("#dolu").innerHTML = `<i style="--d:${s.dolu}%"></i>%${s.dolu}`; $("#dolu").title = `Yapay zekânın belleği %${s.dolu} dolu`;
     const hazir = oneriler().map(x => `<button class="dugme ikincil" data-soru="${kac(x.gider)}">${kac(x.soru)}${x.belge ? `<small>${kac(x.belge)}</small>` : ""}</button>`).join("");
-    l.innerHTML = `<p class="gizli-sayi"><small>${belgeVar ? `${n} bilgi gizli` : "Bu dosyada henüz belge yok"}</small></p>` + (s.mesajlar.length ? s.mesajlar.map(mesajHtml).join("") + (hazir && !SUREC[d.id] && !d.arsiv ? `<div class="oneriler">${hazir}</div>` : "") : `<div class="cevap"><p>${belgeVar && gercekli ? "Gerçek sohbet sonraki sürümde." : belgeVar ? "Belge hazır. Ne öğrenmek istersiniz?" : "Gerçek sohbet sonraki sürümde. Uydurma bir belge ekleyip hazır sorularını deneyebilirsiniz."}</p>${d.arsiv ? "" : `<div class="oneriler">${belgeVar ? hazir : `<button class="dugme ikincil" data-is="yeniBelge">${im("yukle")}Belge ekle</button>`}</div>`}</div>`)
-      + (s.dolu >= 80 && !s.surdur && !d.arsiv ? `<div class="serit uyari"><div><strong>Bu sohbet dolmak üzere: %${s.dolu}.</strong>Özetleyip yeni sohbette sürdürebiliriz. Bu sohbet geçmişte kalır.</div><button class="dugme ikincil kucuk" data-is="ozetle">Özetle, yeni sohbete geç</button><button class="dugme kucuk" data-is="surdur">Burada sürdür</button></div>` : "");
+    l.innerHTML = `<p class="gizli-sayi"><small>${belgeVar ? `${n} bilgi gizli` : "Bu dosyada henüz belge yok"}</small></p>` + (s.mesajlar.length ? s.mesajlar.map(mesajHtml).join("") + (hazir && !SUREC[d.id] && !d.arsiv ? `<div class="oneriler">${hazir}</div>` : "") : `<div class="cevap"><p>${bosYazi}</p>${d.arsiv ? "" : `<div class="oneriler">${belgeVar ? hazir : `<button class="dugme ikincil" data-is="yeniBelge">${im("yukle")}Belge ekle</button>`}</div>`}</div>`)
+      + (s.dolu >= 80 && !s.surdur && !d.arsiv ? `<div class="serit uyari"><div><strong>Bu sohbet dolmak üzere: %${s.dolu}.</strong>Özetleyip yeni sohbette sürdürebiliriz. Bu sohbet geçmişte kalır.</div><button class="dugme ikincil kucuk" data-is="ozetle">Özetle, yeni sohbete geç</button><button class="dugme kucuk" data-is="surdur">Burada sürdür</button></div>` : "")
+      + (s.ozetHata ? `<div class="serit hata" role="alert"><div><strong>Özet çıkarılamadı.</strong>Bu sohbet olduğu gibi duruyor.</div><button class="dugme ikincil kucuk" data-is="ozetle">Yeniden dene</button><button class="dugme bag kucuk" data-is="yeniSohbet">Özetsiz yeni sohbet</button></div>` : "");
     if (altaIn) altaKay();
   }
   const altaKay = () => { const m = $("#mesajlar"); if (m) m.scrollTop = m.scrollHeight; };
   // the waiting row is kept apart, so Mim's seat is not drawn again under him
   function bekleyeniCiz() {
     const s = SUREC[d.id], y = $("#bekleyen"); if (!y) return;
-    if (!s || s.ara || s.sohbet !== sohbet().id) { y.innerHTML = ""; return; }
-    if (!$(".bekleme", y)) { y.innerHTML = `<div class="bekleme"><div class="koltuk-yeri" id="koltuk"></div><button class="dugme ikincil kucuk" data-is="durdur">${im("durdur", 16)}Durdur</button></div>`; if (!mimVar()) $("#koltuk").innerHTML = `<span class="mim-soz">${kac(s.soz)}</span>`; altaKay(); }
-    if (s.is) mim.yap("dusun", { hedef: $("#koltuk"), metin: s.soz });
+    soruCiz();
+    if (s?.sor && s.sohbet === sohbet().id) { y.innerHTML = `<div class="serit uyari"><div>Önceki cevap gelmedi. Sıradaki mesaj gönderilsin mi?</div><button class="dugme ikincil kucuk" data-is="siradakiGonder">Gönder</button><button class="dugme kucuk" data-is="siradakiBeklet">Beklet</button></div>`; altaKay(); return; }
+    if (!s || s.ara || s.sorular || s.sohbet !== sohbet().id) { y.innerHTML = ""; return; }
+    const yeni = !$(".bekleme", y);
+    if (yeni) { y.innerHTML = `<div class="bekleme"><div class="koltuk-yeri" id="koltuk"></div>${s.gercek ? `<small id="gecen"></small>` : ""}<button class="dugme ikincil kucuk" data-is="durdur">${im("durdur", 16)}Durdur</button></div>`; if (!mimVar()) $("#koltuk").innerHTML = `<span class="mim-soz">${kac(s.soz)}</span>`; altaKay(); }
+    if (s.gercek) { if (yeni) { gecenYaz(); isDegisti(); } }
+    else if (s.is) mim.yap("dusun", { hedef: $("#koltuk"), metin: s.soz });
+  }
+  // the question stands above the box; the keyboard goes to its first answer
+  function soruCiz() {
+    const s = SUREC[d.id], y = $("#soruKarti"); if (!y) return;
+    const q = s?.sohbet === sohbet().id && s.sorular?.[0];
+    const vardi = y.contains(document.activeElement);
+    const html = q ? soruHtml(q) : "";
+    if (y.dataset.icerik === html) return;          // the same question keeps the chosen button
+    y.dataset.icerik = html; y.innerHTML = html;
+    if (!q) { if (vardi) kutu.odak(); return; }
+    if (document.activeElement === document.body || (kutu.el.contains(document.activeElement) && !kutu.deger) || vardi) $("button", y).focus();
+    y.onkeydown = e => {
+      const l = $$("button", y), i = l.indexOf(document.activeElement), yon = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (yon) { e.preventDefault(); l[(i + yon + l.length) % l.length].focus(); }
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); soruVazgec(d); }
+    };
+  }
+  // seconds after the tenth; after the twentieth Mim says it takes long
+  function gecenYaz() {
+    const s = d && SUREC[d.id], y = $("#gecen"); if (!s?.gercek || !y) return;
+    const sn = Math.floor((Date.now() - s.basladi) / 1000);
+    y.textContent = sn < 10 ? "" : sn < 60 ? `${sn} sn` : `${Math.floor(sn / 60)} dk ${sn % 60} sn`;
+    if (sn >= 20 && !s.uzun && s.is === "dusun" && !s.ozet) { s.uzun = true; s.soz = "Bu biraz uzun sürdü, hâlâ bakıyorum."; if (mimVar()) mim.yap("uzunDusun", { hedef: $("#koltuk"), metin: s.soz }); else $("#koltuk .mim-soz").textContent = s.soz; }
+  }
+  // what Python says he is doing
+  function isDegisti() {
+    const s = SUREC[d.id]; if (!s?.gercek || !$("#koltuk")) return;
+    if ($("#koltuk .mim-soz")) $("#koltuk .mim-soz").textContent = s.soz;
+    const b = belgeBul(s.belge) || (s.is === "ara" && dosyaBelgeleri(d.id)[0]);
+    mimIsi(s.is !== "dusun" && b ? { is: s.is, belge: b } : null, s);
   }
 
   const sozler = m => new Set(duzYaz(etiketDuz(m)).toLocaleLowerCase("tr").split(/[^\p{L}]+/u).filter(x => x.length > 3).map(x => x.slice(0, 5)));
@@ -363,16 +442,25 @@
     for (const b of secilen.length ? secilen : dosyaBelgeleri(d.id)) for (const x of b.hazir) { const s = sozler(x.soru), ortak = [...s].filter(k => a.has(k)).length / s.size; if (ortak && ortak >= puan) { puan = ortak; en = { ...x, belge: b }; } }
     return puan >= .5 ? en : null;
   }
-  function gonder(metin) {
+  // ek: what a message that is sent again already knows (the picked values and the answers about look-alikes)
+  function gonder(metin, ek) {
     if (d.arsiv) return false;
-    const s = sohbet(), m = { kim: "ben", metin: tagla(etiketYaz(metin)) };
+    if (SUREC[d.id]?.ozet) { haber("Sohbet özetleniyor. Bitince gönderin."); return false; }
+    const s = sohbet(), canli = gercekSohbet(d);
+    let m;
+    if (canli) {
+      const secilen = (ek?.secilen || h().secilen).filter(x => metin.includes(parantez(x.deger)));
+      const ham = etiketYaz(metin.replace(/\{/g, "｛").replace(/\}/g, "｝"));
+      m = { kim: "ben", ham, metin: secilen.reduce(isaretle, ham), secilen, kararlar: ek?.kararlar };
+    } else m = { kim: "ben", metin: tagla(etiketYaz(metin)) };
     if (!s.mesajlar.length) s.ad = metin.slice(0, 80);
-    s.mesajlar.push(m); h().taslak = "";
+    s.mesajlar.push(m); h().taslak = ""; h().secilen = [];
     if (innerWidth > 860) kutu.odak();       // a click on a ready question must not take the keyboard away
     if (!HAL.internet) { m.gitmedi = "internet"; kaydet(); sohbetCiz(); return; }
     const surec = SUREC[d.id];
     if (surec) { surec.kuyruk.push({ s, m }); kaydet(); sohbetCiz(); return; }
-    kaydet(); yurut(d, s, m, []);
+    kaydet();
+    if (canli) yurutGercek(d, s, m, []); else yurut(d, s, m, []);
   }
   // one answer from sending to the end; the screen may be left and opened again meanwhile
   async function yurut(dosya, s, m, kuyruk, siradan = false) {
@@ -418,6 +506,7 @@
   function cevapYaz(dosya, x, m) {
     if (!x) {
       const belgeVar = dosyaBelgeleri(dosya.id).length;
+      if (sohbetVar()) return { mesaj: { kim: "yz", ornek: true, metin: ["Bu örnek dosyada yalnız hazır sorular cevaplanır. Kendi dosyanızda istediğinizi sorabilirsiniz."] } };
       if (gercekVar(dosya.id)) return { mesaj: { kim: "yz", ornek: true, metin: ["Gerçek sohbet sonraki sürümde."] } };
       if (belgeVar) return { mesaj: { kim: "yz", ornek: true, metin: ["Gerçek sohbet sonraki sürümde. Şimdilik yalnız örnek belgelerdeki hazır sorular cevaplanır; alttakilerden birini deneyebilirsiniz."] } };
       return { mesaj: { kim: "yz", ornek: true, metin: ["Gerçek sohbet sonraki sürümde. Şimdilik uydurma bir belge ekleyip onun hazır sorularını deneyebilirsiniz."] } };
@@ -430,7 +519,8 @@
   function notKoy(dosya, n) { const once = d; d = dosya; const yeni = notEkle(n); d = once; return yeni; }
   function notGoster(n) { tahtaCiz(); const e = $(`[data-oge="${n.id}"]`); if (!e) return null; ortala(e); return e; }
   function durdur() {
-    const is = SUREC[d.id]; if (!is || is.ara) return; is.durdu = true; delete SUREC[d.id]; const s = sohbet();
+    const is = SUREC[d.id]; if (!is || is.ara) return;
+    if (is.gercek) { durdurGercek(d); return kutu.odak(); } is.durdu = true; delete SUREC[d.id]; const s = sohbet();
     s.mesajlar.splice(s.mesajlar.indexOf(is.soru) + 1, 0, { kim: "yz", durdu: true, metin: [] }); $("#bekleyen").innerHTML = ""; mim.eve();
     kaydet(); sohbetCiz(); kutu.odak(); siradakiniYurut(d, is.kuyruk);
   }
@@ -504,50 +594,120 @@
     const baska = VERI.belgeler.filter(b => b.durum === "onayli" && !b.dosyalar.includes(d.id));
     menuAc(dugme, [{ yazi: "Yeni belge yükle", ikon: "yukle", is: () => belgeSec(d.id) }, { yazi: "Belgelerimden seç", ikon: "belge", is: () => pencere({ baslik: "Belgelerimden seç", govde: `<p>Seçtiğiniz belge ${kac(d.ad)} dosyasına da eklenir. Etiketleri burada ayrı numara alır.</p><div class="ara-sonuc">${baska.map(b => `<button type="button" class="belge" data-b="${b.id}">${bicimIm(b.bicim, 28)}<span><strong>${kac(b.ad)}</strong><small>${kac(b.dosyalar.map(x => dosyaBul(x)?.ad).join(", ") || "Hiçbir dosyada değil")}</small></span></button>`).join("") || "<p>Eklenebilecek başka belge yok.</p>"}</div>`, dugmeler: [{ yazi: "Vazgeç" }], acilinca: (f, p) => { f.onclick = e => { const b = e.target.closest("[data-b]"); if (!b) return; p.close(); belgeyiEkle(b.dataset.b, d.id, "Belge bu dosyaya da eklendi."); }; } }) }]);
   }
+  // the message goes out of the list and is sent again, with what it already knew
+  function tekrar(i, adet) {
+    const m = sohbet().mesajlar.splice(i, adet)[0];
+    gonder(duzYaz(etiketDuz(m.metin)), m);
+  }
+  function duzenlemeyeAl(m) {
+    kutu.deger = duzYaz(etiketDuz(m.metin)); h().secilen = [...m.secilen || []]; kutu.odak();
+  }
   const ISLER = {
     tahta: () => git("dosya", { id: d.id }),
     belgeSec: b => { const l = dosyaBelgeleri(d.id); if (!l.length) return belgeMenusu(b); menuAc(b, l.map(x => ({ yazi: x.ad, ikon: x.bicim, is: () => belgeAc(x.id) }))); },
     sure: () => surePenceresi({ id: yaklasanSureler(d.id)[0].id }), sureEkle: () => surePenceresi({ dosya: d.id }),
     arsivdenCikar: () => arsivdenCikar(d),
-    menu: b => menuAc(b, d.arsiv ? [{ yazi: "Arşivden çıkar", ikon: "geriAl", is: () => arsivdenCikar(d) }, { yazi: "Dosyayı sil", ikon: "sil", is: () => dosyaKaldirPenceresi(d) }] : [{ yazi: "Adını değiştir", ikon: "duzenle", is: adDegistir }, { yazi: "Süre ekle", ikon: "sure", is: () => surePenceresi({ dosya: d.id }) }, { yazi: "Hatırlatma ekle", ikon: "hatirlatma", is: ISLER.hatirlatma }, null, { yazi: "Dosyayı kaldır", ikon: "sil", is: () => dosyaKaldirPenceresi(d) }]),
+    menu: b => menuAc(b, d.arsiv ? [{ yazi: "Arşivden çıkar", ikon: "geriAl", is: () => arsivdenCikar(d) }, { yazi: "Dosyayı sil", ikon: "sil", is: () => dosyaKaldirPenceresi(d) }] : [{ yazi: "Adını değiştir", ikon: "duzenle", is: adDegistir }, { yazi: "Süre ekle", ikon: "sure", is: () => surePenceresi({ dosya: d.id }) }, { yazi: "Hatırlatma ekle", ikon: "hatirlatma", is: ISLER.hatirlatma }, ...(KOPRU?.ogrenilen_listesi ? [{ yazi: "Öğrendikleri", ikon: "sohbet", is: () => ogrendikleriPenceresi(d) }] : []), null, { yazi: "Dosyayı kaldır", ikon: "sil", is: () => dosyaKaldirPenceresi(d) }]),
     giden: () => belgeYuz(false), gercek: () => belgeYuz(true), gizlenenler: () => git("kontrol", { belge: acikBelge.id }),
     not: yeniNot, belgeEkle: belgeMenusu, atas: belgeMenusu, yeniBelge: () => belgeSec(d.id), disarida: () => { const e = gorunmeyenler()[0]; if (e) ortala(e); }, uzak: () => yakinlas(1 / 1.2), yakin: () => yakinlas(1.2), sigdir,
-    notDuzenle: () => notDuzenle(secili), notKaldir: () => notKaldir(secili), bagla: bagBaslat, bagVazgec: bagBitir,
+    notDuzenle: () => notDuzenle(secili), notKaldir: () => notKaldir(secili), bagla: () => bagBaslat(), bagVazgec: bagBitir,
     hatirlatma: () => hatirlatmaPenceresi({ dosya: d.id, dosyaSor: false }),
     sohbetAc: () => { VERI.sohbetPenceresi.kucuk = false; kaydet(); pencereUygula(true); altaKay(); mim.tasin(mimEvi()); kutu.odak(); },
     gidenHali: b => { h().giden = !h().giden; b.setAttribute("aria-checked", h().giden); cevir($("#liste"), !h().giden); },
     yeniSohbet: () => { sohbetAc(); kaydet(); sohbetCiz(); bekleyeniCiz(); kutu.odak(); },
     gecmis: b => { const l = d.sohbetler.filter(s => s.mesajlar.length); menuAc(b, l.length ? [...l.map(s => ({ yazi: s.ad, ikon: s === sohbet() ? "tamam" : "sohbet", is: () => { d.acikSohbet = s.id; kaydet(); sohbetCiz(); $("#bekleyen").innerHTML = ""; bekleyeniCiz(); } })), null, { yazi: "Bu sohbeti sil", ikon: "sil", is: sohbetSil }] : [{ yazi: "Bu dosyada başka konuşma yok.", is() {} }]); },
-    ozetle: () => { const e = sohbet(); sohbetAc({ kim: "yz", ornek: true, metin: ["Önceki sohbetin özetiyle sürdürüyoruz. Eksik kalan varsa yazın."] }).ad = "Devamı: " + e.ad; kaydet(); sohbetCiz(); },
+    ozetle: () => { const e = sohbet(); if (gercekSohbet(d)) return ozetle(d, e); sohbetAc({ kim: "yz", ornek: true, metin: ["Önceki sohbetin özetiyle sürdürüyoruz. Eksik kalan varsa yazın."] }).ad = "Devamı: " + e.ad; kaydet(); sohbetCiz(); },
     model: b => menuAc(b, Object.entries(MODELLER).map(([k, ad]) => ({ yazi: ad, ikon: modeli() === k ? "tamam" : "", is: () => { sohbet().model = k; kaydet(); sohbetCiz(false); } }))),
     surdur: () => { sohbet().surdur = true; kaydet(); sohbetCiz(); kutu.odak(); },
     durdur,
-    kopyala: async (b, i) => { try { await navigator.clipboard.writeText(sohbet().mesajlar[i].metin.map(duzYaz).join("\n\n")); haber("Kopyalandı. Metinde gerçek adlar var."); } catch { haber("Kopyalanamadı. Yazıyı seçip Ctrl C kullanın."); } },
-    tahtaya: (b, i) => { const n = notEkle({ tur: "olay", metin: sohbet().mesajlar[i].metin[0] }); if ($("#ogeler")) mim.yap("not", { hedef: notGoster(n) }); else haber("Tahtaya eklendi.", () => git("dosya", { id: d.id, not: n.id }), "Göster"); },
-    taslak: (b, i) => { const t = { id: yeniId(), ad: "Taslak: " + sohbet().ad.slice(0, 40), bicim: "taslak", sayfa: 1, gun: gunKodu(BUGUN), durum: "onayli", dosyalar: [d.id], acik: [], metin: ["# Taslak", ...sohbet().mesajlar[i].metin], hazir: [] }; VERI.belgeler.push(t); kaydet(); if ($("#ogeler")) tahtaCiz(); haber("Taslak dosyaya eklendi.", () => belgeAc(t.id), "Aç"); },
-    yenidenGonder: (b, i) => { if (!HAL.internet) return haber("İnternet bağlantısı yok. Yazdığınız duruyor."); const m = sohbet().mesajlar.splice(i, 1)[0]; gonder(duzYaz(etiketDuz(m.metin))); },
-    yenidenSor: (b, i) => { const l = sohbet().mesajlar, m = l[i - 1]; l.splice(i - 1, 2); gonder(duzYaz(etiketDuz(m.metin))); },
-    duzenleSor: (b, i) => { const l = sohbet().mesajlar, m = l[i - 1]; l.splice(i - 1, 2); kaydet(); sohbetCiz(); kutu.deger = duzYaz(etiketDuz(m.metin)); kutu.odak(); },
-    siraCikar: (b, i) => { siradanAl(i); kutu.odak(); }, siraDuzenle: (b, i) => { const m = siradanAl(i); kutu.deger = duzYaz(etiketDuz(m.metin)); kutu.odak(); }
+    kopyala: async (b, i) => { try { await navigator.clipboard.writeText(sadeCevap(sohbet().mesajlar[i]).map(duzYaz).join("\n\n")); haber("Kopyalandı. Metinde gerçek adlar var."); } catch { haber("Kopyalanamadı. Yazıyı seçip Ctrl C kullanın."); } },
+    tahtaya: (b, i) => { const n = notEkle({ tur: "olay", metin: sadeCevap(sohbet().mesajlar[i])[0] }); if ($("#ogeler")) mim.yap("not", { hedef: notGoster(n) }); else haber("Tahtaya eklendi.", () => git("dosya", { id: d.id, not: n.id }), "Göster"); },
+    taslak: (b, i) => { const t = { id: yeniId(), ad: "Taslak: " + sohbet().ad.slice(0, 40), bicim: "taslak", sayfa: 1, gun: gunKodu(BUGUN), durum: "onayli", dosyalar: [d.id], acik: [], metin: ["# Taslak", ...sadeCevap(sohbet().mesajlar[i]).flatMap(p => p.split("\n"))], hazir: [] }; VERI.belgeler.push(t); kaydet(); if ($("#ogeler")) tahtaCiz(); haber("Taslak dosyaya eklendi.", () => belgeAc(t.id), "Aç"); },
+    yenidenGonder: (b, i) => { if (!HAL.internet) return haber("İnternet bağlantısı yok. Yazdığınız duruyor."); tekrar(i, 1); },
+    yenidenSor: (b, i) => tekrar(i - 1, 2),
+    duzenleSor: (b, i) => { const m = sohbet().mesajlar.splice(i - 1, 2)[0]; kaydet(); sohbetCiz(); duzenlemeyeAl(m); },
+    duzenle: (b, i) => { const m = sohbet().mesajlar.splice(i, 1)[0]; kaydet(); sohbetCiz(); duzenlemeyeAl(m); },
+    siraCikar: (b, i) => { siradanAl(i); kutu.odak(); }, siraDuzenle: (b, i) => duzenlemeyeAl(siradanAl(i)),
+    siradakiGonder: () => siradakiGonderilsin(d, true), siradakiBeklet: () => siradakiGonderilsin(d, false),
+    soruSec: b => soruCevapla(d, b.dataset.karar),
+    baglan: () => claudeBaglan(), kurulumGoster: () => git("kurulum", { adim: "4" }),
+    site: (b, i) => siteAc(sohbet().mesajlar[i].siteler[Number(b.dataset.n)]),
+    resimEkle: () => resimSec(d.id),
+    resimIzni: b => resimIzniDegistir(d, resimBul(d, b.closest(".oge").dataset.oge)),
+    resimMenu: b => {
+      const id = b.closest(".oge").dataset.oge, resim = resimBul(d, id);
+      menuAc(b, [{ yazi: "Büyük gör", ikon: "ara", is: () => resimBuyuk(resim) }, ...(d.arsiv ? [] : [{ yazi: "Açıklamayı düzenle", ikon: "duzenle", is: () => resimAciklamaPenceresi(d, resim, tagla) }, { yazi: "Bağla", ikon: "bagla", is: () => bagBaslat(id) }, { yazi: "Resmi sil", ikon: "sil", is: () => resimSil(d, resim) }])]);
+    },
+    farkOnceki: () => farkaGit(-1), farkSonraki: () => farkaGit(1), farkHepsi: () => farklariOnayla(d, acikBelge.id),
+    degisiklikGeri: b => degisiklikGeriAl(d, acikBelge.id, b.dataset.degisiklik), wordIndir: () => wordPenceresi(acikBelge, d.id)
   };
-  function siradanAl(i) { const m = sohbet().mesajlar.splice(i, 1)[0], k = SUREC[d.id]?.kuyruk, n = k ? k.findIndex(x => x.m === m) : -1; if (n >= 0) k.splice(n, 1); kaydet(); sohbetCiz(false); return m; }
-  function sohbetSil() { const s = sohbet(), i = d.sohbetler.indexOf(s), dosya = d; if (SUREC[d.id]?.sohbet === s.id) durdur(); d.sohbetler.splice(i, 1); d.acikSohbet = d.sohbetler[0]?.id || null; if (!d.sohbetler.length) sohbetAc(); kaydet(); sohbetCiz(); haber("Sohbet silindi.", () => { dosya.sohbetler.splice(i, 0, s); dosya.acikSohbet = s.id; degisti(); }); }
+  // the buttons of the request cards, in the chat and in the open document (istekler.js)
+  for (const [ad, is] of Object.entries(ISTEK_ISLERI)) ISLER[ad] = b => { const yer = istekBul(d, b.dataset.istek); if (yer) is(d, yer, b); };
+  function siradanAl(i) { const m = sohbet().mesajlar.splice(i, 1)[0], k = SUREC[d.id]?.kuyruk, n = k ? k.findIndex(x => x.m === m) : -1; if (n >= 0) k.splice(n, 1); if (SUREC[d.id]?.sor && !k.length) { delete SUREC[d.id]; bekleyeniCiz(); } kaydet(); sohbetCiz(false); return m; }
+  function sohbetSil() {
+    const s = sohbet(), i = d.sohbetler.indexOf(s), dosya = d;
+    if (SUREC[d.id]?.sohbet === s.id) durdur();
+    d.sohbetler.splice(i, 1); d.acikSohbet = d.sohbetler[0]?.id || null; if (!d.sohbetler.length) sohbetAc();
+    if (sohbetVar() && s.mesajlar.some(m => m.gercek)) cagir("sohbet_sil", s.id);       // an undo sends the history again
+    kaydet(); sohbetCiz(); bekleyeniCiz(); haber("Sohbet silindi.", () => { dosya.sohbetler.splice(i, 0, s); dosya.acikSohbet = s.id; degisti(); });
+  }
   function adDegistir() { pencere({ baslik: "Dosyanın adı", govde: alan("Ad", `<input class="girdi" name="ad" value="${kac(d.ad)}" autocomplete="off">`) + alan("Dosya numarası (isteğe bağlı)", `<input class="girdi" name="no" value="${kac(d.no)}" autocomplete="off">`), dugmeler: [{ yazi: "Vazgeç" }, { yazi: "Kaydet", sinif: "ana", is: f => { const ad = f.ad.value.trim(); if (!ad) return alanHatasi(f.ad, "Dosyaya bir ad yazın."); d.ad = ad; d.kisa = ad.split(/[ ,]/)[0]; d.no = f.no.value.trim(); degisti(); haber("Kaydedildi."); } }] }); }
-  function belgeYuz(g) { h().gercek = g; const y = $("#belgeGoster").scrollTop; $("#belgeGoster").outerHTML = belgeHtml(); $("#belgeGoster").scrollTop = y; }
-  const belgeAc = id => git("dosya", { id: d.id, belge: id });
+  function belgeYuz(g) { h().gercek = g; const y = $("#belgeGoster").scrollTop; $("#belgeGoster").outerHTML = belgeHtml(); belgeSusle(); $("#belgeGoster").scrollTop = y; }
+  const belgeAc = (id, satir) => git("dosya", { id: d.id, belge: id, ...(satir ? { satir } : {}) });
   function olay(e) {
     const b = e.target.closest("[data-is]"), o = e.target.closest(".oge"), s = e.target.closest("[data-soru]"), k = e.target.closest("[data-kaynak]");
     if (b && !b.disabled) return ISLER[b.dataset.is]?.(b, Number(b.dataset.i));
     if (s) return gonder(s.dataset.soru);
-    if (k) return belgeAc(k.dataset.kaynak);
+    if (k) return belgeAc(k.dataset.kaynak, k.dataset.satir);
     const et = e.target.closest("[data-etiket]"); if (et) { const [t, id] = et.dataset.etiket.split(":"); return t === "b" ? belgeAc(id) : git("dosya", { id: d.id, not: id }); }
     if (!o || e.target.closest("textarea,select,summary,[data-bitir],[data-hatirlatma]")) return;
     const id = o.dataset.oge;
     if (bagla) return bagKur(id);
     if (o.matches(".tahta-belge")) return belgeAc(id.slice(2));
+    if (o.matches(".tahta-resim")) return resimBuyuk(resimBul(d, id));
     if (o.matches(".not:not(.yaziliyor)")) sec(id);
   }
   // the finished row waits for Mim, then moves under "Tamamlandı"
   async function bitti(x, dugme) { if (!$("#ogeler")) return; const id = d.id; if (x.bitti) await Promise.race([mim.yap("bitti", { hedef: dugme }), bekle(2500)]); if (gorunur(id) && $("#ogeler") && !$(".not.yaziliyor")) tahtaCiz(); }
-  EKRANLAR.dosya = { baslik: "Dosya", ciz, kapat, bitti };
+  // ---------- what sohbet.js asks of the open screen ----------
+  const altta = () => { const m = $("#mesajlar"); return m.scrollHeight - m.scrollTop - m.clientHeight < 60; };
+  const cevapYeri = (s, cevap) => sohbet() === s && $(`#liste .cevap[data-m="${s.mesajlar.indexOf(cevap)}"]`);
+  function kayitDegisti() { if ($("#ogeler") && !$(".not.yaziliyor")) tahtaCiz(); if ($("#belgeGoster")) belgeYuz(h().gercek); sohbetCiz(false); }
+  function bagGoster(a, b) {
+    const ea = $(`[data-oge="${a}"]`), eb = $(`[data-oge="${b}"]`);
+    if (ea && eb) mim.yap("bagla", { hedefler: [ea, eb], her: () => { if ($("#ipler")) ipCiz(); } });
+  }
+  // after the lawyer approved a card: the board is drawn and Mim goes to what changed
+  function istekGosterildi(x) {
+    kayitDegisti();
+    if (x.durum !== "yapildi") return;
+    const not = x.is === "not" && $(`[data-oge="${x.geri.id}"]`);
+    if (not) { ortala(not); mim.yap("not", { hedef: not }); }
+    if (x.is === "bagla") bagGoster(x.geri.a, x.geri.b);
+  }
+  const ekranIsleri = {
+    ekranda: id => gorunur(id) && !!kutu,
+    yenile: () => { const takip = altta(); sohbetCiz(takip); bekleyeniCiz(); },
+    yollandi: m => { sohbetCiz(); const balon = $(`#liste .balon[data-m="${sohbet().mesajlar.indexOf(m)}"]`); if (balon) mim.yap("tasi", { hedef: balon }); setTimeout(() => d && gorunur(d.id) && bekleyeniCiz(), 700); },
+    akis: (s, cevap) => {
+      const e = cevapYeri(s, cevap)?.querySelector(".cevap-govde"), takip = altta(); if (!e) return;
+      e.innerHTML = cevapGovdesi(cevap, satirCizici(false));
+      if (takip) altaKay();
+    },
+    isDegisti,
+    geldi: (s, cevap) => {
+      cevap.yeni = true;                 // the labels turn into names a moment after the whole answer is there
+      const takip = altta(); sohbetCiz(takip); bekleyeniCiz(); mim.eve();
+      if (cevap.istekler.some(x => x.durum === "yapildi") && $("#ogeler") && !$(".not.yaziliyor")) tahtaCiz();
+      if (cevap.istekler.some(x => x.is === "degistir") && $("#belgeGoster")) belgeYuz(h().gercek);
+      for (const x of cevap.istekler) if (x.is === "bagla" && x.durum === "yapildi") bagGoster(x.geri.a, x.geri.b);
+      setTimeout(() => { delete cevap.yeni; kaydet(); const e = gorunur(d.id) && cevapYeri(s, cevap); if (e && !h().giden) cevir(e, true); }, 900);
+    },
+    geriKoy: m => { kutu.deger = [duzYaz(etiketDuz(m.metin)), kutu.deger].filter(Boolean).join(" "); h().secilen = [...m.secilen || []]; sohbetCiz(); kutu.odak(); },
+    notKoy: not => { const [x, y] = $("#ogeler") ? bosYer() : [60, 60 + d.notlar.length * 40]; d.notlar.push(Object.assign(not, { x, y })); d.sonOge = not.id; },
+    kayitDegisti, istekGosterildi, yaninaYer,
+    ogeGoster: id => { const e = $(`[data-oge="${id}"]`); if (e) ortala(e); },
+    etiketDegisti: () => { etiketYenile(); kayitDegisti(); }
+  };
+  EKRANLAR.dosya = { baslik: "Dosya", ciz, kapat, bitti, ...ekranIsleri };
 }

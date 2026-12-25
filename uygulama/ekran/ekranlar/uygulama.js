@@ -203,7 +203,11 @@ function dosyaKaldirPenceresi(d) {
   const bagsiz = () => { VERI.dosyalar = VERI.dosyalar.filter(x => x !== d); for (const ad of ["sureler", "hatirlatmalar", "oneriler"]) VERI[ad] = VERI[ad].filter(x => x.dosya !== d.id); };
   // Python forgets the hidden copies and the labels of the file first; nothing is changed when it cannot
   const kopyalariSil = async () => {
-    if (!KOPRU || !(d.etiketler || gercekVar(d.id))) return true;
+    if (sohbetVar()) {                 // the running answer is stopped and Claude's sessions of this file are removed
+      if (SUREC[d.id]?.gercek) { delete SUREC[d.id]; await cagir("sohbet_durdur", d.id); }
+      for (const s of d.sohbetler) if (s.mesajlar.some(m => m.gercek)) await cagir("sohbet_sil", s.id);
+    }
+    if (!KOPRU || !(d.etiketler || gercekVar(d.id) || d.resimler?.length)) return true;
     if ((await cagir("dosya_sil", d.id))?.tamam) return true;
     haber("Dosya silinemedi. Yeniden deneyin."); return false;
   };
@@ -328,7 +332,7 @@ function belgeAl(dosyaId = "") {
 function ornekEkle(sonra = () => ekranCiz()) { ornekYukle(); sonra(); haber("Örnekler eklendi. Buradaki kişiler ve belgeler uydurmadır."); }
 // the sample files go; what Python keeps for them (a real document put into one) goes too
 async function ornekleriKaldir() {
-  if (KOPRU) for (const d of VERI.dosyalar) if (d.ornek && (d.etiketler || gercekVar(d.id))) await cagir("dosya_sil", d.id);
+  if (KOPRU) for (const d of VERI.dosyalar) if (d.ornek && (d.etiketler || gercekVar(d.id) || d.resimler?.length)) await cagir("dosya_sil", d.id);
   ornekKaldir(); if (simdiki === "dosya") git("giris"); else ekranCiz(); haber("Örnekler kaldırıldı.");
 }
 function ornekKaldirPenceresi() {

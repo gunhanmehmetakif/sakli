@@ -2,8 +2,11 @@
 
 Ana süreç:  Tarayici  -> sıra tutar, sürece bir seferde tek iş verir.
 Alt süreç:  calis()   -> modelleri bir kez yükler, gelen belgeyi tarar, sonucu borudan yollar.
+
+Kısa metinler (mesaj, not) ikinci bir borudan gider: belge taranırken iki parça arasında araya girer.
 """
 import multiprocessing
+import multiprocessing.connection
 import os
 import queue
 import sys
@@ -15,10 +18,19 @@ EN_COK_HARF = 1_000_000
 EN_COK_SAYFA = 400
 ILERLEME_ARALIGI = 0.2  # seconds: at most five messages a second
 SIFRELI_OFIS = b"\xd0\xcf\x11\xe0"  # a password protected docx or xlsx is not a zip file
+METIN_BEKLEME = 60  # seconds
 
 
 class Durduruldu(Exception):
     pass
+
+
+class TaramaHatasi(Exception):
+    """The text was not scanned. kod: hazir_degil | tarama"""
+
+    def __init__(self, kod):
+        super().__init__(kod)
+        self.kod = kod
 
 
 # ---- alt süreç ----
@@ -71,10 +83,40 @@ def satir_sayfalari(metin, yerler):
     return sayfalar
 
 
+def havuzlari_ekle(metin, bulunan, havuzlar):
+    from sansurleme.maskeleme import bilinenleri_ekle, bos_havuz, havuza_ekle
+
+    for kayitlar in havuzlar:
+        havuz = bos_havuz()
+        for kayit in kayitlar:
+            havuza_ekle(havuz, *kayit)
+        bulunan = bilinenleri_ekle(metin, bulunan, havuz)
+    return bulunan
+
+
+def metin_sonucu(metin, havuzlar, modeller):
+    """A short text (a message, a note) -> marked lines. Nothing is written to the disk."""
+    from sansurleme.belge import ozel_isaretleri_duzelt
+    from sansurleme.maskeleme import belge_tara
+    from uygulama.belgeler import isaretle
+
+    duzgun = ozel_isaretleri_duzelt(metin)  # the length stays, so the places are right for the text too
+    bulunan = havuzlari_ekle(duzgun, belge_tara(duzgun, modeller), havuzlar)
+    return isaretle(metin, bulunan)
+
+
+def metin_isi(metin_boru, modeller):
+    mesaj = metin_boru.recv()
+    try:
+        cevap = {"no": mesaj["no"], "metin": metin_sonucu(mesaj["metin"], mesaj["havuzlar"], modeller)}
+    except Exception:  # the message may carry private text: the answer has no text
+        cevap = {"no": mesaj["no"]}
+    metin_boru.send(cevap)
+
+
 def belge_sonucu(yol, havuzlar, modeller, ilerleme=None):
     """Tek belgeyi açar ve tarar. havuzlar: her biri (etiket, tur, kim, deger) listesi."""
     from sansurleme.belge import belge_ac, belge_kapat, belgeyi_tara
-    from sansurleme.maskeleme import bilinenleri_ekle, bos_havuz, havuza_ekle
     from uygulama.belgeler import isaretle
 
     engel = on_denetim(yol)
@@ -90,11 +132,7 @@ def belge_sonucu(yol, havuzlar, modeller, ilerleme=None):
         if len(metin) > EN_COK_HARF:
             return {"is": "hata", "hata": "buyuk", "sinir": "1.000.000 harf"}
         bulunan, uyarilar = belgeyi_tara(acik, modeller, ilerleme)
-        for kayitlar in havuzlar:
-            havuz = bos_havuz()
-            for kayit in kayitlar:
-                havuza_ekle(havuz, *kayit)
-            bulunan = bilinenleri_ekle(metin, bulunan, havuz)
+        bulunan = havuzlari_ekle(metin, bulunan, havuzlar)
         sayfalar = [None] * len(metin.split("\n"))
         sayfa, bos = None, []
         if acik["uzanti"] == ".pdf":
@@ -115,11 +153,13 @@ def durdurma_bak(boru, kimlik):
             raise Durduruldu
 
 
-def tek_is(boru, mesaj, modeller):
+def tek_is(boru, mesaj, modeller, metin_boru):
     son = [0.0]
 
     def ilerleme(yapilan, toplam):
         durdurma_bak(boru, mesaj["id"])
+        while metin_boru.poll():  # a message does not wait for the end of a big document
+            metin_isi(metin_boru, modeller)
         if time.monotonic() - son[0] >= ILERLEME_ARALIGI or yapilan == toplam:
             son[0] = time.monotonic()
             boru.send({"is": "ilerleme", "id": mesaj["id"], "yapilan": yapilan, "toplam": toplam})
@@ -142,7 +182,7 @@ def ana_surec_bitince_cik():
         os._exit(0)
 
 
-def calis(boru, yukle):
+def calis(boru, yukle, metin_boru):
     """Alt sürecin tamamı."""
     sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")  # nothing private on the console
     threading.Thread(target=ana_surec_bitince_cik, daemon=True).start()
@@ -156,11 +196,16 @@ def calis(boru, yukle):
         if durum != "hazir":
             return
         while True:
+            gelen = multiprocessing.connection.wait([boru, metin_boru])
+            if metin_boru in gelen:
+                metin_isi(metin_boru, modeller)
+            if boru not in gelen:
+                continue
             mesaj = boru.recv()
             if mesaj["is"] == "cik":
                 return
             if mesaj["is"] == "tara":
-                tek_is(boru, mesaj, modeller)
+                tek_is(boru, mesaj, modeller, metin_boru)
     except (EOFError, OSError):
         return  # the pipe is closed: the app is gone
 
@@ -180,6 +225,9 @@ class Tarayici:
         self._simdiki = None
         self._surec = None
         self._boru = None
+        self._metin_boru = None
+        self._metin_kilit = threading.Lock()  # one short text at a time
+        self._metin_no = 0
         self._is_parcacigi = None
         self._kapandi = False
 
@@ -201,6 +249,33 @@ class Tarayici:
             self._durdurulan.add(kimlik)
             if self._simdiki == kimlik:
                 self._yolla({"is": "durdur", "id": kimlik})
+
+    def metin_tara(self, metin, havuzlar=(), bekleme=METIN_BEKLEME):
+        """Marked lines of a short text, or TaramaHatasi. Never an unscanned text."""
+        with self._metin_kilit:
+            with self._kilit:
+                boru, surec = self._metin_boru, self._surec
+            if self.durum != "hazir" or not boru or self._kapandi:
+                raise TaramaHatasi("hazir_degil")
+            if not surec.is_alive():
+                self._kuyruk.put({"is": "ac"})  # so that the next try works
+                raise TaramaHatasi("tarama")
+            self._metin_no += 1
+            try:
+                boru.send({"no": self._metin_no, "metin": metin, "havuzlar": list(havuzlar)})
+                cevap = self._metin_cevabi(boru, time.monotonic() + bekleme)
+            except (EOFError, OSError, ValueError):
+                raise TaramaHatasi("tarama")
+        if "metin" not in cevap:
+            raise TaramaHatasi("tarama")
+        return cevap["metin"]
+
+    def _metin_cevabi(self, boru, son):
+        while boru.poll(max(0, son - time.monotonic())):
+            cevap = boru.recv()
+            if cevap["no"] == self._metin_no:  # a late answer of an earlier text is dropped
+                return cevap
+        return {}
 
     def kapat(self):
         with self._kilit:
@@ -233,11 +308,13 @@ class Tarayici:
         self._durum_yaz("yukleniyor")
         try:
             boru, alt_uc = multiprocessing.Pipe()
-            surec = multiprocessing.Process(target=calis, args=(alt_uc, self._yukle), daemon=True)
+            metin_boru, metin_alt_uc = multiprocessing.Pipe()
+            surec = multiprocessing.Process(target=calis, args=(alt_uc, self._yukle, metin_alt_uc), daemon=True)
             surec.start()
             alt_uc.close()  # so that a dead process is seen as the end of the pipe
+            metin_alt_uc.close()
             with self._kilit:
-                self._boru, self._surec = boru, surec
+                self._boru, self._surec, self._metin_boru = boru, surec, metin_boru
             mesaj = boru.recv()
             self._durum_yaz(mesaj["durum"])
         except (EOFError, OSError):
@@ -245,10 +322,12 @@ class Tarayici:
 
     def _sureci_kapat(self):
         with self._kilit:
-            surec, boru = self._surec, self._boru
-            self._surec = self._boru = None
+            surec, boru, metin_boru = self._surec, self._boru, self._metin_boru
+            self._surec = self._boru = self._metin_boru = None
         if boru:
             boru.close()
+        if metin_boru:
+            metin_boru.close()
         if surec:
             surec.join(2)
             if surec.is_alive():
@@ -261,6 +340,10 @@ class Tarayici:
             is_ = self._kuyruk.get()
             if is_ is None or self._kapandi:
                 return
+            if is_["is"] == "ac":
+                if not self._surec or not self._surec.is_alive():
+                    self._sureci_ac()
+                continue
             if is_["yeniden"] and (self.durum != "hazir" or not self._surec.is_alive()):
                 self._sureci_ac()
             self._tara(is_)

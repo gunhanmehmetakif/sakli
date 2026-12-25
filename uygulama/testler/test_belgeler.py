@@ -451,6 +451,29 @@ class HizliSurecTesti(Taban):
         self.assertLess(time.monotonic() - basla, 5)
         self.assertTrue(belgeler.belge_sil(uzun)["tamam"])
 
+    def test_kisa_metin_belge_taranirken_araya_girer(self):
+        tara = self.ac(yavas_model)
+        with self.assertRaisesRegex(tarayici.TaramaHatasi, "hazir_degil"):
+            tara.metin_tara(f"TC {TC}")
+        self.bekle(lambda m: m.get("durum") == "hazir")
+        havuz = [("[İSİM_1]", "KISI", "murat karacelik", AD)]
+        uzun = self.al(self.dosya("u.txt", ["Uydurma bir satır yazısı burada duruyor."] * 800))
+        tara.ekle(belgeler.tarama_isi(uzun))
+        self.bekle(lambda m: m["is"] == "ilerleme")
+        basla = time.monotonic()
+        satirlar = tara.metin_tara(f"{AD} {{x}}\nTC\u00a0{TC}", [havuz])
+        self.assertLess(time.monotonic() - basla, 3)
+        self.assertEqual(satirlar, ["{İsim|" + AD + "} ｛x｝", "TC\u00a0{Kimlik numarası|" + TC + "}"])
+        sonuc = self.bekle(lambda m: m["is"] in ("bitti", "hata"))
+        self.assertEqual((sonuc["is"], len(sonuc["metin"])), ("bitti", 800))  # the document goes on
+        self.assertEqual(tara.metin_tara(f"TC {TC}"), ["TC {Kimlik numarası|" + TC + "}"])  # also when idle
+        tara._surec.kill()
+        tara._surec.join()
+        with self.assertRaisesRegex(tarayici.TaramaHatasi, "tarama"):
+            tara.metin_tara("Deneme")
+        self.bekle(lambda m: m.get("durum") == "hazir")  # a new process was started
+        self.assertEqual(tara.metin_tara("Deneme"), ["Deneme"])
+
     def test_eksik_model(self):
         tara = self.ac(eksik_model)
         self.bekle(lambda m: m.get("durum") == "eksik")
@@ -482,7 +505,11 @@ class HizliKopruTesti(Taban):
         adlar = {ad for ad in dir(kopru) if not ad.startswith("_")}
         self.assertEqual(adlar, {"pencere", "buyuk_mu", "oku", "yaz", "klasor_ac", "belge_sec", "birakilanlar", "belge_al",
                                  "tarama_durdur", "belge_sil", "tarama_yeniden", "metinler", "metin_yaz", "etiketle",
-                                 "onayla", "dosya_sil", "belge_indir", "hazirlik"})
+                                 "onayla", "dosya_sil", "belge_indir", "hazirlik", "mesaj_hazirla", "sohbet_gonder",
+                                 "sohbet_durdur", "sohbet_sil", "sohbet_ozetle", "istek_sonucu", "claude_durumu",
+                                 "claude_baglan", "degisiklik_listesi", "degisiklik_geri_al", "duzenlenmis_indir",
+                                 "birlestirme_geri_al", "ogrenilen_listesi", "ogrenilen_yaz", "ogrenilen_sil",
+                                 "resim_sec", "resim_al", "resim_oku", "resim_sil", "resim_izni", "baglanti_ac"})
         self.assertEqual(kopru.hazirlik(), {"durum": "yukleniyor"})
         kopru._birakildi({"dataTransfer": {"files": [{"name": "a.txt", "pywebviewFullPath": "C:\\x\\a.txt"}]}})
         self.assertEqual(kopru.birakilanlar(["a.txt", "b%20.txt"]),

@@ -172,3 +172,9 @@ body:has(> .ekran-kurulum) > .ust { display: none; }
 .ornek-etiket { display: block; width: fit-content; margin: 2px 0; padding: 0 var(--b1); border: 1px solid var(--uyari-kenar); border-radius: 999px; background: var(--uyari-zemin); color: var(--uyari); font-size: 12px; font-weight: 600; line-height: 18px; }
 .belge-yazi .ornek-etiket { margin: 2px auto; }
 .ornek-notu .ornek-etiket { display: inline-block; }
+
+.claude-hal { display: flex; flex-wrap: wrap; align-items: center; gap: var(--b3); }
+.izinler li { display: flex; align-items: center; justify-content: space-between; gap: var(--b3); }
+.izinler li span { flex: 1; min-width: 0; }
+.izinler small { display: block; color: var(--soluk); }
+.izinler select { flex: none; width: 200px; }

@@ -16,6 +16,7 @@ const metinYok = b => !!b.gercek && (b.durum === "bekliyor" || b.durum === "onay
 
 // ---------- opening: the texts are kept apart from the record, a half scan starts again ----------
 async function gercekBelgeleriAc() {
+  silinecekResimleriSil();
   const gercek = VERI.belgeler.filter(b => b.gercek);
   for (const b of gercek) b.metin ||= [];
   if (!gercek.length) return;
@@ -72,6 +73,7 @@ function yeriOkunamadi(dosyaId) {
 async function yollariAl(yollar, dosyaId) {
   const yeni = [], sorunlar = [];
   for (const yol of yollar) {
+    if (dosyaId && RESIM_UZANTI.test(yol)) { await resimAl(yol, dosyaId); continue; }    // a picture goes to the board
     const r = await cagir("belge_al", yol, false, dosyaId);
     if (r?.tamam) yeni.push(belgeKaydi(r, dosyaId)); else sorunlar.push([r, yol]);
   }

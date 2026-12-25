@@ -8,13 +8,14 @@ import queue
 import sys
 import threading
 import time
+import webbrowser
 from pathlib import Path
 
 if __package__ in (None, ""):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from uygulama import belgeler, cubuk, kayit, pencere_yeri, tarayici
+    from uygulama import belgeler, claude_cli, cubuk, degisiklik, kayit, mesaj, pencere_yeri, resim, sohbet, tarayici
 else:
-    from . import belgeler, cubuk, kayit, pencere_yeri, tarayici
+    from . import belgeler, claude_cli, cubuk, degisiklik, kayit, mesaj, pencere_yeri, resim, sohbet, tarayici
 
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
@@ -27,6 +28,7 @@ KAPANIS_BEKLEME = 8  # seconds
 BIRAKMA_BEKLEME = 2  # seconds
 BIRAKMA_OMRU = 5  # a drop that nobody asked for is forgotten after this
 BELGE_SUZGECI = "Belgeler (*.pdf;*.docx;*.xlsx;*.csv;*.txt)"
+RESIM_SUZGECI = "Resimler (*.png;*.jpg;*.jpeg;*.webp)"
 
 mutex_tutamak = None  # kept alive for the whole run
 kurulum_tutamak = None  # the setup looks for this one (AppMutex in sakli.iss)
@@ -102,6 +104,7 @@ class Kopru:
         self._olaylar = queue.Queue()  # to the page, in order
         self._sayfa_hazir = threading.Event()
         self._tarayici = tarayici.Tarayici(self._tarama_mesaji)
+        self._sohbet = sohbet.Sohbet(self._sohbet_olayi, self._tarayici)
         self._birakilan = {}  # file name -> (time, full path) of dropped files
         self._birakma = threading.Condition()
         threading.Thread(target=self._olaylari_yolla, daemon=True).start()
@@ -128,12 +131,24 @@ class Kopru:
     def klasor_ac(self):
         return kayit.klasor_ac()
 
+    def baglanti_ac(self, adres):
+        """A web page opens in the browser of the computer, never in this window."""
+        if not isinstance(adres, str) or not adres.lower().startswith(("http://", "https://")):
+            return {"tamam": False}
+        return {"tamam": bool(webbrowser.open(adres))}
+
     # ---- belgeler ----
 
     def belge_sec(self):
         import webview
         yollar = self._pencere.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True,
                                                   file_types=(BELGE_SUZGECI,))
+        return {"yollar": list(yollar or [])}
+
+    def resim_sec(self):
+        import webview
+        yollar = self._pencere.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True,
+                                                  file_types=(RESIM_SUZGECI,))
         return {"yollar": list(yollar or [])}
 
     def birakilanlar(self, adlar):
@@ -192,6 +207,9 @@ class Kopru:
         return belgeler.onayla(id, dosyaIdler, metin, acik)
 
     def dosya_sil(self, dosyaId):
+        if not self._sohbet.dosya_sil(dosyaId)["tamam"]:
+            return {"tamam": False}
+        resim.dosya_sil(dosyaId)
         return belgeler.dosya_sil(dosyaId)
 
     def belge_indir(self, id, dosyaId, metin, acik):
@@ -199,6 +217,75 @@ class Kopru:
 
     def hazirlik(self):
         return {"durum": self._tarayici.durum}
+
+    # ---- değişiklik, birleştirme, resim ----
+
+    def degisiklik_listesi(self, belgeId):
+        return degisiklik.degisiklik_listesi(belgeId)
+
+    def degisiklik_geri_al(self, belgeId, degisiklikId):
+        return degisiklik.degisiklik_geri_al(belgeId, degisiklikId)
+
+    def duzenlenmis_indir(self, belgeId, dosyaId, gizli):
+        return degisiklik.duzenlenmis_indir(belgeId, dosyaId, gizli, self._kayit_yeri_sor)
+
+    def birlestirme_geri_al(self, dosyaId):
+        return self._sohbet.birlestirme_geri_al(dosyaId)
+
+    def resim_al(self, yol, dosyaId):
+        return resim.resim_al(yol, dosyaId)
+
+    def resim_oku(self, id):
+        return resim.resim_oku(id)
+
+    def resim_sil(self, id):
+        return resim.resim_sil(id)
+
+    def resim_izni(self, dosyaId, id, izin):
+        return resim.resim_izni(dosyaId, id, izin)
+
+    # ---- sohbet ----
+
+    def mesaj_hazirla(self, dosyaId, metin, kararlar, acik):
+        return mesaj.mesaj_hazirla(dosyaId, metin, kararlar, acik, self._tarayici.metin_tara)
+
+    def sohbet_gonder(self, istek):
+        return self._sohbet.gonder(istek)
+
+    def sohbet_ozetle(self, istek):
+        return self._sohbet.gonder(istek, ozet=True)
+
+    def sohbet_durdur(self, dosyaId):
+        return self._sohbet.durdur(dosyaId)
+
+    def sohbet_sil(self, sohbetId):
+        return self._sohbet.sil(sohbetId)
+
+    def istek_sonucu(self, dosyaId, sohbetId, istekId, karar, ek=None):
+        return self._sohbet.istek_sonucu(dosyaId, sohbetId, istekId, karar, ek)
+
+    def ogrenilen_listesi(self, dosyaId):
+        return self._sohbet.ogrenilen_listesi(dosyaId)
+
+    def ogrenilen_yaz(self, dosyaId, id, metin):
+        return self._sohbet.ogrenilen_duzelt(dosyaId, id, metin)
+
+    def ogrenilen_sil(self, dosyaId, id):
+        return self._sohbet.ogrenilen_sil(dosyaId, id)
+
+    def claude_durumu(self):
+        return claude_cli.claude_durumu()
+
+    def claude_baglan(self):
+        surec = claude_cli.claude_baglan()
+        if not surec:
+            return {"tamam": False, "hata": "kurulu_degil"}
+        threading.Thread(target=self._baglanti_bekle, args=(surec,), daemon=True).start()
+        return {"tamam": True}
+
+    def _baglanti_bekle(self, surec):
+        surec.wait()
+        self._sohbet_olayi({"olay": "baglanti", "bagli": claude_cli.claude_durumu()["bagli"]})
 
     # ---- the page side of the bridge ----
 
@@ -213,14 +300,17 @@ class Kopru:
     def _tarama_mesaji(self, mesaj):
         olay = belgeler.sonuc_isle(mesaj)
         if olay:
-            self._olaylar.put(olay)
+            self._olaylar.put(("belgeOlayi", olay))
+
+    def _sohbet_olayi(self, olay):
+        self._olaylar.put(("sohbetOlayi", olay))
 
     def _olaylari_yolla(self):
         while True:
-            olay = self._olaylar.get()
+            islev, olay = self._olaylar.get()
             self._sayfa_hazir.wait()
             try:
-                self._pencere.evaluate_js("belgeOlayi(" + json.dumps(olay) + ")")
+                self._pencere.evaluate_js(islev + "(" + json.dumps(olay) + ")")
             except Exception:
                 pass  # the window is closing; the text is already on disk
 
@@ -240,6 +330,7 @@ class Kopru:
         self._tarayici.baslat()
 
     def _kapat(self):
+        self._sohbet.kapat()
         self._tarayici.kapat()
 
     def _bitmesini_bekle(self):
@@ -292,6 +383,10 @@ def main():
     if port and not getattr(sys, "frozen", False):
         webview.settings["REMOTE_DEBUGGING_PORT"] = int(port)
 
+    try:
+        kayit.beyin_klasoru()  # an older version kept it elsewhere: it is moved before anything reads it
+    except OSError:
+        pass  # sending says that it cannot be done; nothing leaves the computer
     depo = os.path.join(kayit.veri_klasoru(), "webview")
     os.makedirs(depo, exist_ok=True)
     adres = (ekran_klasoru() / "ekranlar" / "index.html").as_uri()

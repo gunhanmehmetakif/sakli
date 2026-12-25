@@ -1,0 +1,502 @@
+// What Claude asks to do (bitti.istekler): the permissions, the cards, doing a job and taking it back.
+// Board and calendar jobs are done here; a change of a document, a web search, a picture and joining two people
+// are done by Python through istek_sonucu. A request: { id, is, ...fields, durum: "bekliyor" | "yapildi" | "olmadi" | "geri" | "reddedildi" }
+const IZINLER = {
+  web: ["İnternette arama", "Dosyayı bilmeyen ayrı bir arama. Sorguda ad varsa yine sorulur."],
+  not: ["Tahtaya not ekleme", "Yeni not yazar."],
+  tahta: ["Tahtayı düzenleme", "Notu değiştirir, siler, bağlar ve taşır."],
+  hatirlatma: ["Hatırlatma ve süre ekleme", "Takvime kayıt yazar."],
+  belge: ["Belgede değişiklik", "Gizlenmiş metinde değişiklik önerir. Asıl dosya değişmez."]
+};
+const izinler = () => Object.fromEntries(Object.keys(IZINLER).map(ad => [ad, VERI.ayarlar.izinler?.[ad] === "oto" ? "oto" : "sor"]));
+const izinVer = (ad, deger) => { VERI.ayarlar.izinler = { ...izinler(), [ad]: deger }; };
+// the jobs the screen does itself; with "oto" it does them without asking (Python does that for its own jobs)
+const ISTEK_IZNI = { not: "not", not_degistir: "tahta", not_sil: "tahta", bagla: "tahta", bagi_kaldir: "tahta", yanina: "tahta", resim_aciklama: "tahta", hatirlat: "hatirlatma", sure: "hatirlatma" };
+
+// what a card holds while the page is open: the typed text, the last error, a call on its way
+const ISTEK_HAL = {};
+const halAl = id => ISTEK_HAL[id] ||= {};
+
+const notTuru = tur => Object.keys(NOT_TURLERI).find(k => k === tur || NOT_TURLERI[k] === tur) || "olay";
+function zamanOku(zaman) {
+  const x = String(zaman || "").match(/^(\d{4}-\d\d-\d\d)(?:[T ](\d\d:\d\d))?/);
+  return x ? `${x[1]}T${x[2] || "09:00"}` : "";
+}
+const tarihOku = tarih => /^\d{4}-\d\d-\d\d$/.test(tarih || "") ? tarih : "";
+// a text the lawyer corrected gets the marks of the text it was made from
+const isaretleriTasi = (yazilan, asil) => [...String(asil || "").matchAll(DEGER)].reduce((s, [, tur, deger]) => isaretle(s, { tur, deger }), yazilan.replace(/\{/g, "｛").replace(/\}/g, "｝"));
+
+// ---------- the things of the board ----------
+const notBul = (dosya, kimlik) => dosya.notlar.find(n => n.id === String(kimlik).replace(/^n:/, ""));
+// the id as the strings and the positions of the board know it: note "x1", document "b:x1", picture "r:x1"; null when gone
+function ogeKimligi(dosya, kimlik) {
+  const yalin = String(kimlik).replace(/^[nbr]:/, "");
+  if (notBul(dosya, yalin)) return yalin;
+  if (dosyaBelgeleri(dosya.id).some(b => b.id === yalin)) return "b:" + yalin;
+  if (resimBul(dosya, yalin)) return "r:" + yalin;
+  return null;
+}
+function ogeAdi(dosya, kimlik) {
+  const id = ogeKimligi(dosya, kimlik);
+  if (!id) return "kaldırılmış öğe";
+  if (id.startsWith("b:")) return belgeBul(id.slice(2)).ad;
+  if (id.startsWith("r:")) return resimBul(dosya, id).ad;
+  const metin = duzYaz(notBul(dosya, id).metin).split("\n")[0];
+  return metin.length > 34 ? metin.slice(0, 34) + "…" : metin;
+}
+const bagBul = (dosya, a, b) => dosya.ipler.find(ip => ip.includes(a) && ip.includes(b));
+function yerAl(dosya, id) {
+  const not = dosya.notlar.find(n => n.id === id);
+  return not ? [not.x, not.y] : dosya.yerler[id.replace(/^b:/, "")];
+}
+function yerKoy(dosya, id, x, y) {
+  const not = dosya.notlar.find(n => n.id === id);
+  if (not) Object.assign(not, { x, y });
+  else dosya.yerler[id.replace(/^b:/, "")] = [x, y];
+}
+
+// ---------- doing a job of the screen: { geri: what is needed to take it back } or { neden: why not } ----------
+const OGE_YOK = "Öğe artık tahtada yok.";
+function ikiOge(dosya, x) {
+  const a = ogeKimligi(dosya, x.a), b = ogeKimligi(dosya, x.b);
+  return a && b && a !== b ? [a, b] : null;
+}
+const EKRAN_ISLERI = {
+  not(dosya, x) {
+    if (!x.metin) return { neden: "Not boş." };
+    const not = { id: yeniId(), tur: notTuru(x.tur), metin: x.metin, ai: true };
+    const ekran = dosyaEkrani(dosya.id);
+    if (ekran) ekran.notKoy(not);
+    else {
+      Object.assign(not, { x: 60, y: 60 + dosya.notlar.length * 40 });
+      dosya.notlar.push(not);
+    }
+    return { geri: { id: not.id } };
+  },
+  not_degistir(dosya, x) {
+    const not = notBul(dosya, x.not);
+    if (!not) return { neden: OGE_YOK };
+    const geri = { id: not.id, metin: not.metin, ai: !!not.ai };
+    x.eski = not.metin;
+    Object.assign(not, { metin: x.metin, ai: true });
+    return { geri };
+  },
+  not_sil(dosya, x) {
+    const not = notBul(dosya, x.not);
+    if (!not) return { neden: OGE_YOK };
+    const geri = { not, sira: dosya.notlar.indexOf(not), ipler: dosya.ipler.filter(ip => ip.includes(not.id)) };
+    x.eski = not.metin;
+    dosya.notlar.splice(geri.sira, 1);
+    dosya.ipler = dosya.ipler.filter(ip => !ip.includes(not.id));
+    return { geri };
+  },
+  bagla(dosya, x) {
+    const iki = ikiOge(dosya, x);
+    if (!iki) return { neden: OGE_YOK };
+    if (bagBul(dosya, ...iki)) return { neden: "Bu iki öğe zaten bağlı." };
+    dosya.ipler.push(iki);
+    return { geri: { a: iki[0], b: iki[1] } };
+  },
+  bagi_kaldir(dosya, x) {
+    const iki = ikiOge(dosya, x), ip = iki && bagBul(dosya, ...iki);
+    if (!ip) return { neden: iki ? "Bu iki öğe bağlı değil." : OGE_YOK };
+    dosya.ipler = dosya.ipler.filter(i => i !== ip);
+    return { geri: { ip } };
+  },
+  yanina(dosya, x) {
+    const iki = ikiOge(dosya, x);
+    if (!iki) return { neden: OGE_YOK };
+    const [a, b] = iki, eski = yerAl(dosya, a), [bx, by] = yerAl(dosya, b) || [60, 60];
+    const [yx, yy] = dosyaEkrani(dosya.id)?.yaninaYer(a, b) || [bx + 220, by];
+    yerKoy(dosya, a, yx, yy);
+    return { geri: { id: a, yer: eski } };
+  },
+  resim_aciklama(dosya, x) {
+    const resim = resimBul(dosya, x.resim);
+    if (!resim) return { neden: OGE_YOK };
+    const geri = { id: resim.id, aciklama: resim.aciklama };
+    x.eski = resim.aciklama;
+    resim.aciklama = x.metin;
+    return { geri };
+  },
+  hatirlat(dosya, x) {
+    const zaman = zamanOku(x.zaman);
+    if (!zaman || !x.metin) return { neden: "Zaman okunamadı." };
+    const h = { id: yeniId(), dosya: dosya.id, metin: duzYaz(x.metin), zaman, neden: "", bitti: false };
+    VERI.hatirlatmalar.push(h);
+    return { geri: { id: h.id } };
+  },
+  sure(dosya, x) {
+    const tarih = tarihOku(x.tarih);
+    if (!tarih || !x.ad) return { neden: "Tarih okunamadı." };
+    const sure = { id: yeniId(), dosya: dosya.id, is: duzYaz(x.ad), tarih, saat: x.saat || "", tur: "sure", kaynak: belgeBul(x.belge)?.ad || "", bitti: false };
+    VERI.sureler.push(sure);
+    return { geri: { id: sure.id } };
+  }
+};
+// takes one job of the screen back; what is gone meanwhile stays gone
+function ekranIsiniGeriAl(dosya, x) {
+  const geri = x.geri || { id: x.kayit };        // old records hold only the id of what was added
+  if (x.is === "not") {
+    dosya.notlar = dosya.notlar.filter(n => n.id !== geri.id);
+    dosya.ipler = dosya.ipler.filter(ip => !ip.includes(geri.id));
+  }
+  if (x.is === "not_degistir") Object.assign(notBul(dosya, geri.id) || {}, { metin: geri.metin, ai: geri.ai });
+  if (x.is === "not_sil" && !notBul(dosya, geri.not.id)) {
+    dosya.notlar.splice(geri.sira, 0, geri.not);
+    dosya.ipler.push(...geri.ipler);
+  }
+  if (x.is === "bagla") dosya.ipler = dosya.ipler.filter(ip => !(ip.includes(geri.a) && ip.includes(geri.b)));
+  if (x.is === "bagi_kaldir" && !bagBul(dosya, ...geri.ip)) dosya.ipler.push(geri.ip);
+  if (x.is === "yanina" && geri.yer && ogeKimligi(dosya, geri.id)) yerKoy(dosya, geri.id, ...geri.yer);
+  if (x.is === "resim_aciklama") Object.assign(resimBul(dosya, geri.id) || {}, { aciklama: geri.aciklama });
+  if (x.is === "hatirlat") VERI.hatirlatmalar = VERI.hatirlatmalar.filter(h => h.id !== geri.id);
+  if (x.is === "sure") VERI.sureler = VERI.sureler.filter(s => s.id !== geri.id);
+}
+const ISTEK_HABERI = { not: "Not tahtaya eklendi.", not_degistir: "Not değiştirildi.", not_sil: "Not silindi.", bagla: "Bağlandı.", bagi_kaldir: "Bağ kaldırıldı.", yanina: "Yan yana kondu.", resim_aciklama: "Resmin açıklaması yazıldı.", hatirlat: "Hatırlatma eklendi.", sure: "Süre eklendi." };
+
+const istekBildir = (dosya, s, x, karar, ek = null) => cagir("istek_sonucu", dosya.id, s.id, x.id, karar, ek);
+function istekOnayla(dosya, s, x) {
+  const sonuc = EKRAN_ISLERI[x.is](dosya, x);
+  x.durum = sonuc.neden ? "olmadi" : "yapildi";
+  if (sonuc.neden) {
+    x.neden = sonuc.neden;
+    kaydet();
+    return istekBildir(dosya, s, x, "ret");
+  }
+  x.geri = sonuc.geri;
+  kaydet();
+  istekBildir(dosya, s, x, "onay");
+  haber(ISTEK_HABERI[x.is], () => istekGeriAl(dosya, s, x));
+}
+async function istekGeriAl(dosya, s, x) {
+  if (x.durum !== "yapildi") return;
+  if (x.is === "degistir") return degisiklikKartiGeriAl(dosya, x);
+  if (x.is === "birlestir") return birlestirmeGeriAl(dosya, s, x);
+  if (x.is === "ogren" || x.is === "unut") {          // Python did it, so Python takes it back
+    if (!(await istekBildir(dosya, s, x, "ret"))?.tamam) return haber("Geri alınamadı. Yeniden deneyin.");
+  } else {
+    ekranIsiniGeriAl(dosya, x);
+    istekBildir(dosya, s, x, "ret");
+  }
+  x.durum = "geri";
+  kaydet();
+  dosyaEkrani(dosya.id)?.kayitDegisti();
+}
+
+// ---------- the answer that goes on by itself: after a web search or a picture ----------
+function devamHazirla(dosya, s, mesajId, is, kuyruk = []) {
+  const cevap = { kim: "yz", gercek: true, devam: true, id: mesajId, hal: "akiyor", metin: [], kaynaklar: [], istekler: [] };
+  const sirada = s.mesajlar.indexOf(kuyruk.find(n => n.s === s)?.m);      // it stands before the waiting questions
+  s.mesajlar.splice(sirada < 0 ? s.mesajlar.length : sirada, 0, cevap);
+  const soz = is === "web" ? "İnternette arıyorum." : "Bir düşüneyim.";
+  return SUREC[dosya.id] = { gercek: true, sohbet: s.id, soru: null, cevap, kuyruk, mesajId, basladi: Date.now(), soz, is };
+}
+// Python searches on its own after an allowed query; the id of that answer comes with its first event
+function aramaSurer(dosya, s, is) {
+  devamHazirla(dosya, s, yeniId(), "web", is?.kuyruk).bekleDevam = true;
+  kaydet();
+  sohbetiCiz(dosya);
+}
+function devamEslestir(dosya, s, o) {
+  const is = SUREC[dosya.id];
+  if (s.mesajlar.some(m => m.id === o.mesajId)) return;
+  if (is?.bekleDevam && is.sohbet === s.id) {
+    is.mesajId = is.cevap.id = o.mesajId;
+    is.bekleDevam = false;
+  } else if (!is && o.olay === "is") devamHazirla(dosya, s, o.mesajId, o.is);
+  else return;
+  sohbetiCiz(dosya);
+}
+// approves a job whose answer goes on; gives the answer of the bridge, null when another answer is running
+async function devamIste(dosya, s, x, ek, is) {
+  if (SUREC[dosya.id]) {
+    haber("Önce cevabın bitmesini bekleyin.");
+    return null;
+  }
+  const mesajId = yeniId(), yeni = devamHazirla(dosya, s, mesajId, is);
+  x.durum = "yapildi";
+  sohbetiCiz(dosya);
+  const r = await istekBildir(dosya, s, x, "onay", { ...ek, mesajId });
+  if (r?.tamam) {
+    kaydet();
+    return r;
+  }
+  x.durum = "bekliyor";
+  if (SUREC[dosya.id] === yeni) {
+    s.mesajlar.splice(s.mesajlar.indexOf(yeni.cevap), 1);
+    delete SUREC[dosya.id];
+  }
+  kaydet();
+  return r || { tamam: false };
+}
+
+// ---------- web search ----------
+const ARAMA_HATALARI = {
+  secim: "Sorguda ad var. Nasıl aranacağını seçin.", bos: "Aranacak bir söz kalmadı. Sorguyu yazın.", cok_arama: "Bir mesajdan sonra en çok 5 arama yapılır.",
+  mesgul: "Bu dosyada başka bir cevap hazırlanıyor. Bitince yeniden deneyin.", kurulu_degil: "Bu bilgisayarda Claude bulunamadı.",
+  acik_kaldi: "Gizlenmesi gereken bir bilgi açık kalmış, aranmadı.", hazir_degil: "Tarama henüz hazır değil. Biraz sonra yeniden deneyin."
+};
+// tur: "" for a query without a name, "adsiz" or "gercek" for one with a name
+async function aramaBaslat(dosya, { s, x }, tur) {
+  const hal = halAl(x.id), ek = tur ? { sorgu: tur } : {};
+  if (hal.metin !== undefined && !hal.metin.trim()) return haber("Aranacak sözü yazın.");
+  if (hal.metin !== undefined && hal.metin !== duzYaz(x.sorgu)) ek.metin = isaretleriTasi(hal.metin, x.sorgu);
+  delete hal.hata;
+  const r = await devamIste(dosya, s, x, ek, "web");
+  if (!r) return;
+  if (r.tamam) {
+    x.sorgu = ek.metin || x.sorgu;
+    x.adsizArandi = tur === "adsiz";
+    delete ISTEK_HAL[x.id];
+  } else {
+    if (r.hata === "secim") Object.assign(x, { etiketli: true, sorgu: ek.metin || x.sorgu, adsiz: ek.metin ? null : x.adsiz });
+    hal.hata = ARAMA_HATALARI[r.hata] || "Arama başlatılamadı. Yeniden deneyin.";
+  }
+  kaydet();
+  sohbetiCiz(dosya);
+}
+async function siteAc(adres) {
+  if (!(await cagir("baglanti_ac", adres))?.tamam) haber("Bağlantı açılamadı.");
+}
+// the pages the search opened; "site 1" in the text is the first one
+function siteListesi(m, i) {
+  if (!m.siteler?.length) return "";
+  const satirlar = m.siteler.map((adres, n) => `<li value="${n + 1}"><button class="site" data-is="site" data-i="${i}" data-n="${n}" title="Tarayıcıda aç">${kac(adres)}</button></li>`).join("");
+  return `<div class="siteler"><strong>Girilen siteler</strong><ol>${satirlar}</ol></div>`;
+}
+
+// ---------- letting Claude see a picture ----------
+const RESIM_HATALARI = { bulunamadi: "Resim bulunamadı.", bozuk: "Resim açılamadı.", mesgul: "Bu dosyada başka bir cevap hazırlanıyor. Bitince yeniden deneyin.", kurulu_degil: "Bu bilgisayarda Claude bulunamadı." };
+async function resmiGoster(dosya, { s, x }) {
+  const resim = resimBul(dosya, x.resim), hal = halAl(x.id);
+  if (!resim) {
+    Object.assign(x, { durum: "olmadi", neden: "Resim artık tahtada yok." });
+    istekBildir(dosya, s, x, "ret");
+    kaydet();
+    return sohbetiCiz(dosya);
+  }
+  delete hal.hata;
+  const r = await devamIste(dosya, s, x, {}, "dusun");
+  if (!r) return;
+  if (r.tamam) resim.izin = true;
+  else hal.hata = RESIM_HATALARI[r.hata] || "Resim gösterilemedi. Yeniden deneyin.";
+  kaydet();
+  dosyaEkrani(dosya.id)?.kayitDegisti();
+}
+
+// ---------- joining two people ----------
+const BIRLESTIRME_HATALARI = { uymuyor: "Bu iki kişi artık birleştirilemiyor.", acik_kaldi: "Bir bilgi açık kalacaktı, birleştirilmedi.", mesgul: "Bu dosyada başka bir cevap hazırlanıyor. Bitince yeniden deneyin." };
+const kisiEtiketi = (etiket, kisi) => etiket === kisi || etiket.startsWith(kisi + "_");
+async function birlestir(dosya, { s, x }, kalan) {
+  const hal = halAl(x.id), onceki = { ...dosya.etiketler };
+  if (hal.bekliyor) return;
+  hal.bekliyor = true;
+  const r = await istekBildir(dosya, s, x, "onay", { kalan });
+  hal.bekliyor = false;
+  if (!r?.tamam) {
+    hal.hata = BIRLESTIRME_HATALARI[r?.hata] || "Birleştirilemedi. Yeniden deneyin.";
+    return sohbetiCiz(dosya);
+  }
+  // the old labels of the joined person go; the ones that stay come with the answer or with the next message
+  const giden = kalan === x.etiketA ? x.etiketB : x.etiketA;
+  dosya.etiketler = Object.fromEntries(Object.entries(dosya.etiketler || {}).filter(([, etiket]) => !kisiEtiketi(etiket, giden)));
+  etiketleriYaz(r.etiketler);
+  Object.assign(x, { durum: "yapildi", onceki, kalan, sira: Date.now() });
+  delete ISTEK_HAL[x.id];
+  kaydet();
+  dosyaEkrani(dosya.id)?.etiketDegisti();
+  haber("İki kişi birleştirildi.", () => birlestirmeGeriAl(dosya, s, x));
+}
+async function birlestirmeGeriAl(dosya, s, x) {
+  if (x.durum !== "yapildi") return;
+  const sonraki = dosya.sohbetler.some(c => c.mesajlar.some(m => m.istekler?.some(y => y.is === "birlestir" && y.durum === "yapildi" && y.sira > x.sira)));
+  if (sonraki) return haber("Önce sonraki birleştirmeyi geri alın.");
+  const r = await cagir("birlestirme_geri_al", dosya.id);
+  if (!r?.tamam) return haber(r?.hata === "mesgul" ? BIRLESTIRME_HATALARI.mesgul : "Geri alınamadı.");
+  dosya.etiketler = { ...x.onceki };
+  etiketleriYaz(r.etiketler);
+  x.durum = "geri";
+  delete x.onceki;
+  istekBildir(dosya, s, x, "ret");
+  kaydet();
+  dosyaEkrani(dosya.id)?.etiketDegisti();
+}
+
+// ---------- the cards ----------
+const istekSatiri = (yazi, dugmeler = "") => `<p class="istek-satiri">${yazi} ${dugmeler}</p>`;
+const istekDugme = (x, is, yazi, sinif = "", ek = "") => `<button class="dugme ${sinif} kucuk" data-is="${is}" data-istek="${kac(x.id)}" ${ek}>${yazi}</button>`;
+const hepYap = () => `<label class="isaret"><input type="checkbox" class="hep-yap">Bunu hep yap</label>`;
+const kartHatasi = x => ISTEK_HAL[x.id]?.hata ? `<p class="istek-hata" role="alert">${kac(ISTEK_HAL[x.id].hata)}</p>` : "";
+const istekKarti = (baslik, ic) => `<section class="oneri-kart istek-kart" aria-label="${baslik}"><strong>${baslik}</strong>${ic}</section>`;
+
+// { baslik, ic, onay: the word on the button, okunur: false when the request cannot be done as it is }
+const KART_ICERIGI = {
+  not: (dosya, x, yaz) => ({ baslik: "Tahtaya not eklemek istiyor", onay: "Ekle", okunur: !!x.metin, ic: `<p><strong>${NOT_TURLERI[notTuru(x.tur)]} notu:</strong> ${yaz(x.metin || "")}</p>` }),
+  not_degistir: (dosya, x, yaz) => ({ baslik: "Notu değiştirmek istiyor", onay: "Değiştir", ic: eskiYeni(x.eski ?? notBul(dosya, x.not)?.metin, x.metin, yaz) }),
+  not_sil: (dosya, x, yaz) => ({ baslik: "Notu silmek istiyor", onay: "Sil", ic: `<p>${yaz(x.eski ?? notBul(dosya, x.not)?.metin ?? "Bu not artık tahtada yok.")}</p>` }),
+  bagla: (dosya, x) => ({ baslik: "İki öğeyi bağlamak istiyor", onay: "Bağla", ic: ikiAd(dosya, x, "ile") }),
+  bagi_kaldir: (dosya, x) => ({ baslik: "Bağı kaldırmak istiyor", onay: "Bağı kaldır", ic: ikiAd(dosya, x, "ile") }),
+  yanina: (dosya, x) => ({ baslik: "Bir öğeyi taşımak istiyor", onay: "Taşı", ic: ikiAd(dosya, x, "yanına konacak:") }),
+  resim_aciklama: (dosya, x, yaz) => ({ baslik: "Resme açıklama yazmak istiyor", onay: "Yaz", ic: `<p><strong>${kac(resimBul(dosya, x.resim)?.ad || "Kaldırılmış resim")}</strong></p>${eskiYeni(x.eski ?? resimBul(dosya, x.resim)?.aciklama, x.metin, yaz)}` }),
+  hatirlat: (dosya, x, yaz) => {
+    const zaman = zamanOku(x.zaman);
+    return { baslik: "Hatırlatma eklemek istiyor", onay: "Ekle", okunur: !!(zaman && x.metin), ic: `<p>${yaz(x.metin || "")}</p><p><strong>${zaman ? zamanYaz(zaman) : "Zaman okunamadı"}</strong></p>` };
+  },
+  sure: (dosya, x, yaz) => {
+    const tarih = tarihOku(x.tarih), b = belgeBul(x.belge);
+    const uyari = tarih && kalanGun(tarih) < 0 ? "Bu tarih geçmiş görünüyor." : "Tarihi ve tatilleri siz kontrol edin. Yapay zekâ yanılabilir.";
+    return { baslik: "Süre eklemek istiyor, onayınızı bekliyor", onay: "Ekle", okunur: !!(tarih && x.ad), ic: `<p>${yaz(x.ad || "")}</p><p><strong>${tarih ? tamTarih(tarih) : "Tarih okunamadı"}</strong>${x.saat ? " " + kac(x.saat) : ""}</p>${b ? `<p>Kaynak: ${kac(b.ad)}</p>` : ""}<p>${uyari}</p>` };
+  }
+};
+const eskiYeni = (eski, yeni, yaz) => `<p class="eski-yeni">${eski ? `<span>Eski: ${yaz(eski)}</span>` : ""}<span>Yeni: <strong>${yaz(yeni || "")}</strong></span></p>`;
+const ikiAd = (dosya, x, ara) => `<p><strong>${kac(ogeAdi(dosya, x.a))}</strong> ${ara} <strong>${kac(ogeAdi(dosya, x.b))}</strong></p>`;
+
+function ekranKarti(dosya, x, yaz) {
+  const kart = KART_ICERIGI[x.is](dosya, x, yaz), okunur = kart.okunur !== false;
+  const ozet = yaz(x.metin || x.ad || x.eski || "");
+  if (x.durum === "yapildi") return istekSatiri(`${ISTEK_HABERI[x.is]} ${ozet}`, istekDugme(x, "istekGeri", "Geri al", "bag"));
+  if (x.durum === "reddedildi") return istekSatiri("Vazgeçtiniz, hiçbir şey değişmedi.");
+  if (x.durum === "geri") return istekSatiri("Geri alındı.");
+  if (x.durum === "olmadi") return istekSatiri(`Yapılamadı, hiçbir şey değişmedi. ${kac(x.neden || "")}`);
+  if (dosya.arsiv) return istekSatiri(`${kart.baslik}. Dosya arşivde, yapılamaz.`);
+  return istekKarti(kart.baslik, `${kart.ic}${okunur ? hepYap() : ""}<div class="sira-dugme">${istekDugme(x, "istekRet", "Vazgeç")}${okunur ? istekDugme(x, "istekOnay", kart.onay, "ana") : ""}</div>`);
+}
+function degisiklikKarti(dosya, x, yaz) {
+  const b = belgeBul(x.belge), yer = b ? `${kac(b.ad)}, satır ${x.satir || "?"}` : "Kaldırılmış belge";
+  const goster = b ? istekDugme(x, "istekBelge", "Belgede gör", "ikincil") : "";
+  if (x.durum === "yapildi") return istekSatiri(`Değişiklik yapıldı: ${yer}.`, goster + istekDugme(x, "istekGeri", "Geri al", "bag"));
+  if (x.durum === "reddedildi") return istekSatiri("Değişiklikten vazgeçtiniz.");
+  if (x.durum === "geri") return istekSatiri("Değişiklik geri alındı.", goster);
+  if (x.durum === "olmadi" || !b) return istekSatiri("Değişiklik yapılamadı: belgede o satır bulunamadı.");
+  if (dosya.arsiv) return istekSatiri(`${yer} için değişiklik önerdi. Dosya arşivde, yapılamaz.`, goster);
+  const satirlar = gorunenSatirlar(x, b);
+  return istekKarti("Belgede değişiklik öneriyor", `<p>${yer}</p>${farkHtml(x, satirlar.eski, satirlar.yeni, yaz)}${degisiklikNotu(x)}${kartHatasi(x)}${hepYap()}<div class="sira-dugme">${goster}${degisiklikDugmeleri(x)}</div>`);
+}
+function aramaKarti(dosya, x, yaz) {
+  if (x.durum === "yapildi") return istekSatiri(`İnternette arandı${x.adsizArandi ? ", adlar çıkarıldı" : ""}: ${yaz(x.sorgu || "")}`);
+  if (x.durum === "reddedildi") return istekSatiri("Aramadan vazgeçtiniz.");
+  if (x.durum === "olmadi") return istekSatiri(`Arama yapılamadı. ${ARAMA_HATALARI.cok_arama}`);
+  if (dosya.arsiv) return istekSatiri("İnternette arama istedi. Dosya arşivde, yapılamaz.");
+  const metin = ISTEK_HAL[x.id]?.metin ?? duzYaz(x.sorgu || "");
+  const kutu = `<label class="alan"><span>Aranacak söz</span><input class="girdi" data-taslak="${kac(x.id)}" data-alan="metin" value="${kac(metin)}" autocomplete="off"></label>`;
+  const vazgec = istekDugme(x, "istekRet", "Vazgeç");
+  if (!x.etiketli) return istekKarti("İnternette aramak istiyor", `${kutu}${kartHatasi(x)}${hepYap()}<div class="sira-dugme">${vazgec}${istekDugme(x, "istekAra", "Ara", "ana")}</div>`);
+  // null: the query was rewritten, what stays without the name is not known yet
+  const adsiz = x.adsiz ? `<p>Adı çıkarınca: ${yaz(x.adsiz)}</p>` : x.adsiz === "" ? "<p>Ad çıkınca aranacak söz kalmıyor. Yanına bir konu yazın ya da gerçek adla arayın.</p>" : "";
+  return istekKarti("İnternette aramak istiyor", `${kutu}${adsiz}${kartHatasi(x)}<div class="sira-dugme">${istekDugme(x, "istekAra", "Adı çıkararak ara", "ana", `data-sorgu="adsiz"`)}<span class="uyarili">${istekDugme(x, "istekAra", "Gerçek adla ara", "ikincil", `data-sorgu="gercek"`)}<small>Ad internete gider</small></span>${vazgec}</div>`);
+}
+function birlestirmeKarti(dosya, x) {
+  const ad = etiket => kac(duzYaz((etiket === x.etiketA ? x.a : x.b) || ""));
+  if (x.durum === "yapildi") return istekSatiri(`Birleştirildi: doğru yazılış ${ad(x.kalan)}.`, istekDugme(x, "istekGeri", "Geri al", "bag"));
+  if (x.durum === "reddedildi") return istekSatiri("Farklı kişiler olarak kaldı.");
+  if (x.durum === "geri") return istekSatiri("Birleştirme geri alındı.");
+  if (x.durum === "olmadi") return istekSatiri("Birleştirilemedi.");
+  if (dosya.arsiv) return istekSatiri("İki kişiyi birleştirmek istedi. Dosya arşivde, yapılamaz.");
+  const sec = etiket => istekDugme(x, "istekBirlestir", ad(etiket), "ikincil", `data-kalan="${kac(etiket)}"`);
+  return istekKarti("Aynı kişi mi? Doğru yazılış hangisi?", `<p>${ad(x.etiketA)} ve ${ad(x.etiketB)}</p>${kartHatasi(x)}<div class="sira-dugme">${sec(x.etiketA)}${sec(x.etiketB)}${istekDugme(x, "istekRet", "Farklı kişiler")}</div>`);
+}
+function resimKarti(dosya, x) {
+  const resim = resimBul(dosya, x.resim);
+  if (x.durum === "yapildi") return istekSatiri(`Resme bakmasına izin verdiniz: ${kac(resim?.ad || "")}`);
+  if (x.durum === "reddedildi") return istekSatiri("Resme bakmasına izin vermediniz.");
+  if (x.durum === "olmadi" || !resim) return istekSatiri(`Resim gösterilemedi. ${kac(x.neden || "Resim artık tahtada yok.")}`);
+  if (dosya.arsiv) return istekSatiri("Bir resme bakmak istedi. Dosya arşivde, yapılamaz.");
+  return istekKarti("Bir resme bakmak istiyor", `<figure class="kart-resim">${resimImg(resim)}<figcaption>${kac(resim.ad)}</figcaption></figure><p>${RESIM_UYARISI}</p>${kartHatasi(x)}<div class="sira-dugme">${istekDugme(x, "istekRet", "Hayır")}${istekDugme(x, "istekOnay", "Bu resme bakabilir", "ana")}</div>`);
+}
+// what Claude learned or forgot: done without asking, taken back with one touch
+function ogrenmeSatiri(x, yaz) {
+  const unut = x.is === "unut";
+  if (x.durum === "olmadi") return istekSatiri(unut ? "Unutulacak bilgi bulunamadı." : "Öğrenilemedi.");
+  if (x.durum === "geri") return istekSatiri(unut ? "Geri alındı, unutulmadı." : "Geri alındı, öğrenilmedi.");
+  return istekSatiri(`${unut ? "Unuttu" : "Öğrendi"}: ${x.metin ? yaz(x.metin) : "eski bir bilgi"}`, istekDugme(x, "istekGeri", "Geri al", "bag"));
+}
+const PYTHON_KARTLARI = { degistir: degisiklikKarti, ara: aramaKarti, birlestir: birlestirmeKarti, resim_iste: resimKarti };
+function istekHtml(dosya, x, yaz) {
+  if (x.is === "ogren" || x.is === "unut") return ogrenmeSatiri(x, yaz);
+  if (PYTHON_KARTLARI[x.is]) return PYTHON_KARTLARI[x.is](dosya, x, yaz);
+  if (KART_ICERIGI[x.is]) return ekranKarti(dosya, x, yaz);
+  return istekSatiri("Bir istek okunamadı.");
+}
+
+// ---------- the buttons of the cards, in the chat and in the open document ----------
+function istekBul(dosya, id) {
+  for (const s of dosya.sohbetler) for (const cevap of s.mesajlar) {
+    const x = cevap.istekler?.find(y => String(y.id) === id);
+    if (x) return { s, cevap, x };
+  }
+}
+const ISTEK_ISLERI = {
+  istekOnay(dosya, yer, dugme) {
+    const { s, x } = yer;
+    if (dugme.closest(".istek-kart")?.querySelector(".hep-yap")?.checked) izinVer(ISTEK_IZNI[x.is] || "belge", "oto");
+    if (x.is === "degistir") return degisiklikOnayla(dosya, yer);
+    if (x.is === "resim_iste") return resmiGoster(dosya, yer);
+    istekOnayla(dosya, s, x);
+    kaydet();
+    dosyaEkrani(dosya.id)?.istekGosterildi(x);
+  },
+  istekRet(dosya, { s, x }) {
+    x.durum = "reddedildi";
+    delete ISTEK_HAL[x.id];
+    istekBildir(dosya, s, x, "ret");
+    kaydet();
+    dosyaEkrani(dosya.id)?.kayitDegisti();
+  },
+  istekGeri: (dosya, { s, x }) => istekGeriAl(dosya, s, x),
+  istekAra(dosya, yer, dugme) {
+    if (!dugme.dataset.sorgu && dugme.closest(".istek-kart").querySelector(".hep-yap")?.checked) izinVer("web", "oto");
+    aramaBaslat(dosya, yer, dugme.dataset.sorgu || "");
+  },
+  istekBirlestir: (dosya, yer, dugme) => birlestir(dosya, yer, dugme.dataset.kalan),
+  istekDuzelt(dosya, { x }) {
+    const hal = halAl(x.id);
+    if (hal.duzelt === undefined) hal.duzelt = duzYaz(x.yeniSatir);
+    else delete hal.duzelt;
+    dosyaEkrani(dosya.id)?.kayitDegisti();
+    $(`[data-taslak="${x.id}"]`)?.focus();
+  },
+  istekBelge: (dosya, { x }) => git("dosya", { id: dosya.id, belge: x.belge, satir: x.satir })
+};
+// ---------- what Claude learned about this file ----------
+const OGRENILEN = {};           // for each file: { id: text }, read before a message so that a forgotten one can be named
+async function ogrenilenleriAl(dosya) {
+  const r = await cagir("ogrenilen_listesi", dosya.id);
+  if (r?.liste) OGRENILEN[dosya.id] = Object.fromEntries(r.liste.map(b => [b.id, b.metin]));
+  return r?.liste;
+}
+async function ogrendikleriPenceresi(dosya) {
+  const liste = await ogrenilenleriAl(dosya);
+  if (!liste) return haber("Liste açılamadı.");
+  let duzenlenen = null, silinecek = null;
+  const p = pencere({ baslik: "Öğrendikleri", govde: `<p class="pencere-not">Yapay zekâ bu dosya için bunları aklında tutuyor.</p><div id="ogrenilenler"></div>`, genis: true, dugmeler: [{ yazi: "Kapat" }] });
+  const yer = $("#ogrenilenler", p);
+  const dugme = (is, id, yazi, sinif = "") => `<button type="button" class="dugme ${sinif} kucuk" data-o="${is}" data-id="${kac(id)}">${yazi}</button>`;
+  const satir = b => b.id === duzenlenen
+    ? `<li><textarea class="girdi" aria-label="Bilgi" rows="3">${kac(duzYaz(b.metin))}</textarea><span class="sira-dugme">${dugme("vazgec", b.id, "Vazgeç")}${dugme("kaydet", b.id, "Kaydet", "ana")}</span></li>`
+    : `<li><span>${gercekYaz(b.metin)}</span><span class="sira-dugme">${dugme("duzelt", b.id, "Düzelt", "ikincil")}${dugme("sil", b.id, b.id === silinecek ? "Silinsin mi?" : "Sil", b.id === silinecek ? "sil" : "")}</span></li>`;
+  const ciz = () => { yer.innerHTML = liste.length ? `<ul class="ayar-liste ogrenilenler">${liste.map(satir).join("")}</ul>` : "<p>Henüz bir şey öğrenmedi.</p>"; };
+  yer.onclick = async e => {
+    const { o, id } = e.target.closest("[data-o]")?.dataset || {};
+    if (!o) return;
+    const b = liste.find(y => y.id === id);
+    if (o === "duzelt") duzenlenen = id;
+    if (o === "vazgec") duzenlenen = null;
+    if (o === "kaydet") {
+      const yazilan = $("textarea", yer).value.trim();
+      if (!yazilan) return haber("Bilgiyi yazın ya da silin.");
+      const metin = isaretleriTasi(yazilan, b.metin);
+      if (!(await cagir("ogrenilen_yaz", dosya.id, id, metin))?.tamam) return haber("Kaydedilemedi. Yeniden deneyin.");
+      b.metin = metin;
+      duzenlenen = null;
+    }
+    if (o === "sil" && silinecek !== id) silinecek = id;
+    else if (o === "sil") {
+      if (!(await cagir("ogrenilen_sil", dosya.id, id))?.tamam) return haber("Silinemedi. Yeniden deneyin.");
+      liste.splice(liste.indexOf(b), 1);
+    }
+    ciz();
+    $(o === "duzelt" ? "textarea" : `[data-id="${silinecek}"][data-o=sil]`, yer)?.focus();
+  };
+  ciz();
+}

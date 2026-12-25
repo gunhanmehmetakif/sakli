@@ -58,6 +58,7 @@ async function gercekIndir(b) {
   const r = await cagir("belge_indir", b.id, b.dosyalar[0] || "", b.metin, b.acik);
   indiriliyor = false;
   if (r?.vazgecildi) return;
+  if (r?.hata === "degismis") return wordPenceresi(b, b.dosyalar[0] || "");     // a changed text goes out as a new Word file
   if (!r?.tamam) return haber("Gizlenmiş kopya yazılamadı. Yeniden deneyin.");
   const acik = bilgiler(b).filter(x => !x.gizli).length;
   haber(`İndirildi: ${r.ad}. ${acik ? acik + " bilgi açık duruyor. " : ""}Paylaşmadan önce açıp bakın.`);

@@ -10,7 +10,7 @@
 // VERI.hatirlatmalar { id, dosya or null, metin, zaman: "2026-12-24T17:12", neden, bitti }
 // VERI.oneriler      { id, dosya, is, tarih, teblig, tebligKaynak, sureYazi, madde }   a last day found by the AI, waits for the lawyer
 // VERI.kutuphane     { id, ad, alan, tarih or null, metin }
-// VERI.ayarlar       { ad, kuruldu, alanlar, istekler, kelimeler, model, mim, bildirim, bagli }
+// VERI.ayarlar       { ad, kuruldu, alanlar, istekler, kelimeler, model, mim, bildirim, bagli, izinler: { web, not, tahta, hatirlatma, belge: "sor" | "oto" } }
 // A record that came from the sample (ornek.js) has ornek: true; only those are removed by ornekKaldir().
 //
 // In a text {İsim|Murat Karaçelik} is a hidden value. Labels like İSİM_1 are counted for each file: etiketler(dosyaId).
@@ -26,7 +26,8 @@ const ETIKETLER = { "İsim": "İSİM", "Kurum": "KURUM", "Yer": "YER", "Adres": 
 // ---------- an empty start ----------
 const bosVeri = () => ({
   dosyalar: [], belgeler: [], sureler: [], hatirlatmalar: [], oneriler: [], kutuphane: [],
-  ayarlar: { ad: "", kuruldu: false, alanlar: [], istekler: [], kelimeler: [], model: "opus", mim: "hareketli", bildirim: true, bagli: false },
+  ayarlar: { ad: "", kuruldu: false, alanlar: [], istekler: [], kelimeler: [], model: "opus", mim: "hareketli", bildirim: true, bagli: false,
+    izinler: { web: "sor", not: "sor", tahta: "sor", hatirlatma: "sor", belge: "sor" } },
   sohbetPenceresi: null
 });
 let VERI = bosVeri();
