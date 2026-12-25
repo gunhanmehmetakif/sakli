@@ -1,0 +1,315 @@
+"""Saklı penceresi: pywebview ile ekranı açar, kaydı Python köprüsüyle verir."""
+import ctypes
+import hashlib
+import json
+import multiprocessing
+import os
+import queue
+import sys
+import threading
+import time
+from pathlib import Path
+
+if __package__ in (None, ""):
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    from uygulama import belgeler, cubuk, kayit, pencere_yeri, tarayici
+else:
+    from . import belgeler, cubuk, kayit, pencere_yeri, tarayici
+
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
+
+BASLIK = "Saklı"
+GENISLIK, YUKSEKLIK = 1530, 760
+EN_AZ_GENISLIK, EN_AZ_YUKSEKLIK = 1000, 640
+ALREADY_EXISTS = 183
+SW_RESTORE = 9
+KAPANIS_BEKLEME = 8  # seconds
+BIRAKMA_BEKLEME = 2  # seconds
+BIRAKMA_OMRU = 5  # a drop that nobody asked for is forgotten after this
+BELGE_SUZGECI = "Belgeler (*.pdf;*.docx;*.xlsx;*.csv;*.txt)"
+
+mutex_tutamak = None  # kept alive for the whole run
+kurulum_tutamak = None  # the setup looks for this one (AppMutex in sakli.iss)
+
+
+def ekran_klasoru():
+    if getattr(sys, "frozen", False):
+        return Path(sys._MEIPASS) / "ekran"
+    return Path(__file__).resolve().parent / "ekran"
+
+
+def veri_kimligi():
+    return hashlib.sha1(kayit.veri_klasoru().lower().encode("utf-8")).hexdigest()[:10]
+
+
+def pencere_basligi():
+    # a custom data folder (tests) gets its own title, so it counts as another app
+    if os.environ.get("SAKLI_VERI"):
+        return BASLIK + " [" + veri_kimligi() + "]"
+    return BASLIK
+
+
+def ilk_kopya_mi():
+    """True ise bu süreç ilk açılan; değilse mutex başkasının."""
+    global mutex_tutamak, kurulum_tutamak
+    kernel32 = ctypes.windll.kernel32
+    kernel32.CreateMutexW.restype = ctypes.c_void_p
+    kurulum_tutamak = kernel32.CreateMutexW(None, False, "SakliAcik")
+    mutex_tutamak = kernel32.CreateMutexW(None, False, "Sakli-" + veri_kimligi())
+    return kernel32.GetLastError() != ALREADY_EXISTS
+
+
+def acigi_one_getir():
+    user32 = ctypes.windll.user32
+    user32.FindWindowW.restype = ctypes.c_void_p
+    for _ in range(30):
+        pencere = user32.FindWindowW(None, pencere_basligi())
+        if pencere:
+            if user32.IsIconic(ctypes.c_void_p(pencere)):
+                user32.ShowWindow(ctypes.c_void_p(pencere), SW_RESTORE)
+            user32.SetForegroundWindow(ctypes.c_void_p(pencere))
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def pencere_boyutu():
+    """Mantıksal piksel; çalışma alanına sığmıyorsa küçülür."""
+    genislik, yukseklik = GENISLIK, YUKSEKLIK
+    en_az = (EN_AZ_GENISLIK, EN_AZ_YUKSEKLIK)
+    try:
+        user32 = ctypes.windll.user32
+        user32.SetProcessDPIAware()
+        alan = ctypes.create_string_buffer(16)
+        user32.SystemParametersInfoW(48, 0, alan, 0)  # SPI_GETWORKAREA
+        sol, ust, sag, alt = ctypes.cast(alan, ctypes.POINTER(ctypes.c_int))[0:4]
+        olcek = user32.GetDpiForSystem() / 96
+        genislik = min(genislik, int((sag - sol) / olcek))
+        yukseklik = min(yukseklik, int((alt - ust) / olcek))
+    except (OSError, AttributeError, ValueError):
+        pass
+    en_az = (min(en_az[0], genislik), min(en_az[1], yukseklik))
+    return genislik, yukseklik, en_az
+
+
+class Kopru:
+    """Ekranın window.pywebview.api üzerinden çağırdığı işler."""
+
+    def __init__(self):
+        self._durum = threading.Condition()  # underscore: hidden from the page
+        self._suren = 0
+        self._pencere = None
+        self._olaylar = queue.Queue()  # to the page, in order
+        self._sayfa_hazir = threading.Event()
+        self._tarayici = tarayici.Tarayici(self._tarama_mesaji)
+        self._birakilan = {}  # file name -> (time, full path) of dropped files
+        self._birakma = threading.Condition()
+        threading.Thread(target=self._olaylari_yolla, daemon=True).start()
+
+    def pencere(self, ad):
+        cubuk.komut(self._pencere, ad)
+
+    def buyuk_mu(self):
+        return cubuk.buyuk_mu(self._pencere)
+
+    def oku(self):
+        return kayit.oku()
+
+    def yaz(self, veri):
+        with self._durum:
+            self._suren += 1
+        try:
+            return kayit.yaz(veri)
+        finally:
+            with self._durum:
+                self._suren -= 1
+                self._durum.notify_all()
+
+    def klasor_ac(self):
+        return kayit.klasor_ac()
+
+    # ---- belgeler ----
+
+    def belge_sec(self):
+        import webview
+        yollar = self._pencere.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True,
+                                                  file_types=(BELGE_SUZGECI,))
+        return {"yollar": list(yollar or [])}
+
+    def birakilanlar(self, adlar):
+        """Sürüklenen dosyaların tam yolu; bırakma olayı biraz geç gelebilir."""
+        with self._birakma:
+            self._eski_birakmalari_at()
+            self._birakma.wait_for(lambda: all(ad in self._birakilan for ad in adlar), timeout=BIRAKMA_BEKLEME)
+            yollar, bulunamayan = [], []
+            for ad in adlar:
+                if self._birakilan.get(ad):
+                    yollar.append(self._birakilan[ad].pop(0)[1])
+                else:
+                    bulunamayan.append(ad)
+            self._birakilan.clear()
+        return {"yollar": yollar, "bulunamayan": bulunamayan}
+
+    def _eski_birakmalari_at(self):
+        sinir = time.monotonic() - BIRAKMA_OMRU
+        for ad in list(self._birakilan):
+            yeniler = [bir for bir in self._birakilan[ad] if bir[0] > sinir]
+            if yeniler:
+                self._birakilan[ad] = yeniler
+            else:
+                del self._birakilan[ad]
+
+    def belge_al(self, yol, zorla=False, dosyaId=""):
+        sonuc = belgeler.belge_al(yol, zorla, dosyaId)
+        if sonuc["tamam"]:
+            self._tarayici.ekle(belgeler.tarama_isi(sonuc["id"]))
+        return sonuc
+
+    def tarama_durdur(self, id):
+        self._tarayici.durdur(id)
+        return {"tamam": True}
+
+    def tarama_yeniden(self, id):
+        is_ = belgeler.tarama_isi(id)
+        if is_:
+            self._tarayici.ekle(is_, yeniden=True)
+        return {"tamam": bool(is_)}
+
+    def belge_sil(self, id):
+        self._tarayici.durdur(id)
+        return belgeler.belge_sil(id)
+
+    def metinler(self):
+        return belgeler.metinler()
+
+    def metin_yaz(self, id, metin):
+        return belgeler.metin_yaz(id, metin)
+
+    def etiketle(self, id, dosyaId, metin, acik):
+        return belgeler.etiketle(id, dosyaId, metin, acik)
+
+    def onayla(self, id, dosyaIdler, metin, acik):
+        return belgeler.onayla(id, dosyaIdler, metin, acik)
+
+    def dosya_sil(self, dosyaId):
+        return belgeler.dosya_sil(dosyaId)
+
+    def belge_indir(self, id, dosyaId, metin, acik):
+        return belgeler.belge_indir(id, dosyaId, metin, acik, self._kayit_yeri_sor)
+
+    def hazirlik(self):
+        return {"durum": self._tarayici.durum}
+
+    # ---- the page side of the bridge ----
+
+    def _kayit_yeri_sor(self, ad, uzanti):
+        import webview
+        suzgec = uzanti[1:].upper() + " (*" + uzanti + ")"
+        yol = self._pencere.create_file_dialog(webview.FileDialog.SAVE, save_filename=ad, file_types=(suzgec,))
+        if isinstance(yol, (list, tuple)):
+            yol = yol[0] if yol else None
+        return yol
+
+    def _tarama_mesaji(self, mesaj):
+        olay = belgeler.sonuc_isle(mesaj)
+        if olay:
+            self._olaylar.put(olay)
+
+    def _olaylari_yolla(self):
+        while True:
+            olay = self._olaylar.get()
+            self._sayfa_hazir.wait()
+            try:
+                self._pencere.evaluate_js("belgeOlayi(" + json.dumps(olay) + ")")
+            except Exception:
+                pass  # the window is closing; the text is already on disk
+
+    def _birakildi(self, olay):
+        with self._birakma:
+            for dosya in olay["dataTransfer"]["files"]:
+                yol = dosya.get("pywebviewFullPath")
+                if yol:
+                    self._birakilan.setdefault(dosya["name"], []).append((time.monotonic(), yol))
+            self._birakma.notify_all()
+
+    def _sayfa_yuklendi(self):
+        from webview.dom import DOMEventHandler
+        dinleyici = DOMEventHandler(self._birakildi, prevent_default=False, stop_propagation=False)
+        self._pencere.dom.document.events.drop += dinleyici
+        self._sayfa_hazir.set()
+        self._tarayici.baslat()
+
+    def _kapat(self):
+        self._tarayici.kapat()
+
+    def _bitmesini_bekle(self):
+        with self._durum:
+            self._durum.wait_for(lambda: self._suren == 0, timeout=30)
+
+
+class Kapanis:
+    """Pencere, son değişiklik diske yazılmadan kapanmaz."""
+
+    def __init__(self, pencere):
+        self.pencere = pencere
+        self.bekliyor = False
+        self.kapanabilir = False
+
+    def kapanirken(self):
+        if self.kapanabilir:
+            return True
+        if not self.bekliyor:
+            self.bekliyor = True
+            # the window thread must stay free: the page needs it to finish writing
+            threading.Thread(target=self.bekle_ve_kapat, daemon=True).start()
+        return False
+
+    def yazma_bitsin(self, bitti):
+        while self.pencere.evaluate_js("yaziliyor || yazilacak"):
+            time.sleep(0.05)
+        bitti.set()
+
+    def bekle_ve_kapat(self):
+        bitti = threading.Event()
+        threading.Thread(target=self.yazma_bitsin, args=(bitti,), daemon=True).start()
+        if not bitti.wait(KAPANIS_BEKLEME):
+            soru = "Son değişiklik kaydedilemedi. Şimdi kapatırsanız kaybolur. Yine de kapatılsın mı?"
+            if not self.pencere.create_confirmation_dialog(BASLIK, soru):
+                self.bekliyor = False
+                return
+        self.kapanabilir = True
+        pencere_yeri.kaydet(self.pencere)
+        self.pencere.destroy()
+
+
+def main():
+    if not ilk_kopya_mi():
+        acigi_one_getir()
+        return 0
+    import webview
+
+    port = os.environ.get("SAKLI_DENEME_PORTU")
+    if port and not getattr(sys, "frozen", False):
+        webview.settings["REMOTE_DEBUGGING_PORT"] = int(port)
+
+    depo = os.path.join(kayit.veri_klasoru(), "webview")
+    os.makedirs(depo, exist_ok=True)
+    adres = (ekran_klasoru() / "ekranlar" / "index.html").as_uri()
+    genislik, yukseklik, en_az = pencere_boyutu()
+    kopru = Kopru()
+    pencere = webview.create_window(pencere_basligi(), adres, js_api=kopru,
+                                    width=genislik, height=yukseklik, min_size=en_az)
+    kopru._pencere = pencere
+    pencere.events.before_show += lambda: cubuk.hazirla(pencere)
+    pencere.events.before_show += lambda: pencere_yeri.koy(pencere)
+    pencere.events.loaded += kopru._sayfa_yuklendi
+    pencere.events.closing += Kapanis(pencere).kapanirken
+    webview.start(private_mode=False, storage_path=depo)
+    kopru._bitmesini_bekle()
+    kopru._kapat()
+    return 0
+
+
+if __name__ == "__main__":
+    multiprocessing.freeze_support()  # the scan process of the installed program starts here
+    sys.exit(main())
