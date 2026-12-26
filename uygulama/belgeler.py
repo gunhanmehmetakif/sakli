@@ -36,6 +36,11 @@ TUR_ADLARI = {"KISI": "İsim", "KURUM": "Kurum", "YER": "Yer", "ADRES": "Adres",
               "TELEFON": "Telefon", "EPOSTA": "E-posta", "IBAN": "Hesap numarası", "PLAKA": "Plaka",
               "DOGUM": "Doğum tarihi", "DOSYANO": "Dava numarası", "NUMARA": "Diğer", "DIGER": "Diğer"}
 TUR_KODLARI = {ad: tur for tur, ad in TUR_ADLARI.items()}
+OkunamadiHatasi = kayit.OkunamadiHatasi
+
+
+class BozukHatasi(OkunamadiHatasi):
+    """The file opens but its content is broken: waiting does not help."""
 
 
 # ---- işaretli metin: {Tür|değer} ----
@@ -239,11 +244,23 @@ def dosya_klasoru(dosya_id):
 
 
 def json_oku(yol):
-    try:
-        with open(yol, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return None
+    """None only if there is no file. A locked or broken one raises OkunamadiHatasi."""
+    for deneme in range(3):
+        try:
+            with open(yol, "r", encoding="utf-8") as f:
+                nesne = json.load(f)
+            break
+        except FileNotFoundError:
+            return None
+        except OSError:
+            if deneme == 2:
+                raise OkunamadiHatasi("dosya okunamadı") from None
+            time.sleep(0.05)
+        except ValueError:
+            raise BozukHatasi("dosya bozuk") from None
+    if nesne is None:
+        raise BozukHatasi("dosya bozuk")
+    return nesne
 
 
 def json_yaz(yol, nesne):
@@ -271,7 +288,8 @@ def belge_kimlikleri():
 
 
 def havuz_kayitlari(dosya_id):
-    return json_oku(havuz_yolu(dosya_id)) or []
+    kayitlar = json_oku(havuz_yolu(dosya_id))
+    return [] if kayitlar is None else kayitlar
 
 
 def havuz_oku(dosya_id):
@@ -279,10 +297,7 @@ def havuz_oku(dosya_id):
     havuz = bos_havuz()
     if not dosya_id:
         return havuz, []
-    kayitlar = []
-    if os.path.exists(havuz_yolu(dosya_id)):
-        with open(havuz_yolu(dosya_id), "r", encoding="utf-8") as f:
-            kayitlar = json.load(f)  # a broken pool is an error: an empty one would change the labels
+    kayitlar = havuz_kayitlari(dosya_id)  # an unreadable pool is an error: an empty one would change the labels
     for kayit_ in kayitlar:
         havuza_koy(havuz, *kayit_)
     return havuz, kayitlar
@@ -333,7 +348,10 @@ def belge_al(yol, zorla=False, dosya_id=""):
 def kopyala(yol, ad, uzanti, boyut, ozet, zorla, dosya_id):
     sira = 0
     for kimlik in belge_kimlikleri():
-        bilgi = bilgi_oku(kimlik)
+        try:
+            bilgi = bilgi_oku(kimlik)
+        except OkunamadiHatasi:  # this one cannot be compared
+            continue
         if not bilgi:
             continue
         if bilgi["ozet"] == ozet and not zorla:
@@ -360,14 +378,22 @@ def kopyala(yol, ad, uzanti, boyut, ozet, zorla, dosya_id):
 
 def tarama_isi(kimlik):
     """Tarayıcıya verilecek iş ya da None."""
-    bilgi = bilgi_oku(kimlik)
+    try:
+        bilgi = bilgi_oku(kimlik)
+    except OkunamadiHatasi:
+        return None
     if not bilgi:
         return None
     dosya_idler = list(bilgi["dosyalar"])
     ilk = bilgi.get("tarama_dosyasi")  # chosen when the document came in, not approved yet
     if ilk and ilk not in dosya_idler:
         dosya_idler.append(ilk)
-    havuzlar = [havuz_kayitlari(dosya_id) for dosya_id in dosya_idler]
+    havuzlar = []
+    for dosya_id in dosya_idler:
+        try:
+            havuzlar.append(havuz_kayitlari(dosya_id))
+        except OkunamadiHatasi:  # the scan only reads; the approval will not pass without this pool
+            continue
     return {"id": kimlik, "yol": asil_yolu(kimlik, bilgi), "havuzlar": havuzlar}
 
 
@@ -381,7 +407,9 @@ def sonuc_isle(mesaj):
             olay[anahtar] = mesaj[anahtar]
     if mesaj["is"] == "bitti":
         if not metin_yaz(mesaj["id"], mesaj["metin"])["tamam"]:
-            return None  # deleted meanwhile
+            if not os.path.isdir(belge_klasoru(mesaj["id"])):
+                return None  # deleted meanwhile
+            return {"olay": "hata", "id": mesaj["id"], "hata": "tarama"}  # the document stays
         degisiklikleri_unut(mesaj["id"])  # the text is the original one again
     elif mesaj["is"] == "hata" and mesaj["hata"] != "tarama":
         belge_sil(mesaj["id"])
@@ -392,9 +420,12 @@ def sonuc_isle(mesaj):
 
 def degisiklikleri_unut(kimlik):
     with KILIT:
-        bilgi = bilgi_oku(kimlik)
-        if bilgi and bilgi.pop("degisiklikler", None):
-            bilgi_yaz(kimlik, bilgi)
+        try:
+            bilgi = bilgi_oku(kimlik)
+            if bilgi and bilgi.pop("degisiklikler", None):
+                bilgi_yaz(kimlik, bilgi)
+        except OSError:  # an old list stays; the scan thread must not stop
+            pass
 
 
 # ---- metin ve silme ----
@@ -405,7 +436,10 @@ def metinler():
         for kimlik in belge_kimlikleri():
             if not gecerli(kimlik):
                 continue
-            metin = json_oku(os.path.join(belge_klasoru(kimlik), "metin.json"))
+            try:
+                metin = json_oku(os.path.join(belge_klasoru(kimlik), "metin.json"))
+            except OkunamadiHatasi:
+                continue
             if metin is not None:
                 sonuc[kimlik] = metin
     return sonuc
@@ -417,9 +451,9 @@ def satir_listesi_mi(metin):
 
 def metin_yaz(kimlik, metin):
     with KILIT:
-        if not bilgi_oku(kimlik) or not satir_listesi_mi(metin):
-            return {"tamam": False}
         try:
+            if not bilgi_oku(kimlik) or not satir_listesi_mi(metin):
+                return {"tamam": False}
             json_yaz(os.path.join(belge_klasoru(kimlik), "metin.json"), metin)
         except (OSError, ValueError):
             return {"tamam": False}
@@ -465,20 +499,33 @@ def belge_sil(kimlik):
         return {"tamam": False}
 
 
+def dosya_bilgileri():
+    """[(id, info)] of every document. A locked one raises; a broken one tells nothing and is left out."""
+    sonuc = []
+    for kimlik in belge_kimlikleri():
+        try:
+            bilgi = bilgi_oku(kimlik)
+        except BozukHatasi:
+            continue
+        if bilgi:
+            sonuc.append((kimlik, bilgi))
+    return sonuc
+
+
 def dosya_sil(dosya_id):
     """Dosyanın gizli kopyalarını ve etiket havuzunu siler; asıllara dokunmaz."""
     if not gecerli(dosya_id):
         return {"tamam": False}
     try:
         with KILIT:
+            bilgiler = dosya_bilgileri()  # before anything is removed
             if not klasoru_sil(dosya_klasoru(dosya_id)):
                 return {"tamam": False}
             for yol in (havuz_yolu(dosya_id), yedek_yolu(dosya_id)):
                 if os.path.exists(yol):
                     os.remove(yol)
-            for kimlik in belge_kimlikleri():
-                bilgi = bilgi_oku(kimlik)
-                if bilgi and dosya_id in bilgi["dosyalar"]:
+            for kimlik, bilgi in bilgiler:
+                if dosya_id in bilgi["dosyalar"]:
                     bilgi["dosyalar"].remove(dosya_id)
                     bilgi_yaz(kimlik, bilgi)
         return {"tamam": True}

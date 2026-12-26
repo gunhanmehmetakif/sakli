@@ -1,12 +1,39 @@
+import contextlib
+import ctypes
 import os
 import shutil
 import stat
 import tempfile
 import threading
 import unittest
+from ctypes import wintypes
+from pathlib import Path
 from unittest import mock
 
 from uygulama import kayit
+
+
+# ---- a real Windows lock, also used by test_degisiklik ----
+
+@contextlib.contextmanager
+def kilitli(yol):
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateFileW.restype = wintypes.HANDLE
+    kernel32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                                     wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    tutamak = kernel32.CreateFileW(str(yol), 0x80000000, 0, None, 3, 0, None)  # read, share nothing, existing
+    if tutamak == wintypes.HANDLE(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        yield
+    finally:
+        kernel32.CloseHandle(tutamak)
+
+
+def anlik(klasor):
+    """{path: bytes} of every file under the folder."""
+    return {str(yol.relative_to(klasor)): yol.read_bytes() for yol in Path(klasor).rglob("*") if yol.is_file()}
 
 
 def ornek_veri(sayi=1):
@@ -245,6 +272,28 @@ class Es_Zamanli(Temel):
             kayit.yaz(ornek_veri(n))
         okuyucu.join()
         self.assertEqual(set(durumlar), {"tamam"})
+
+
+class Kilit(Temel):
+    def test_kilitli_kayit_yedege_dusmez(self):
+        kayit.yaz(ornek_veri(1))
+        kayit.yaz(ornek_veri(2))
+        once = anlik(self.klasor)
+        with kilitli(os.path.join(self.klasor, "kayit", "dosyalar.json")):
+            self.assertEqual(kayit.oku(), {"durum": "okunamadi", "veri": None})
+            self.assertEqual(kayit.yaz(ornek_veri(3)), {"tamam": False})
+        self.assertEqual(anlik(self.klasor), once)
+        self.assertEqual(kayit.oku(), {"durum": "tamam", "veri": ornek_veri(2)})
+
+    def test_kilitli_yarim_kayit_silinmez(self):
+        kayit.yaz(ornek_veri(1))
+        kayit.yaz(ornek_veri(2))
+        os.replace(kayit.yol("kayit"), kayit.yol("kayit_yeni"))
+        once = anlik(self.klasor)
+        with kilitli(os.path.join(self.klasor, "kayit_yeni", "tamam.json")):
+            self.assertEqual(kayit.oku()["durum"], "okunamadi")
+            self.assertEqual(kayit.yaz(ornek_veri(3)), {"tamam": False})
+        self.assertEqual(anlik(self.klasor), once)
 
 
 class Izin(Temel):

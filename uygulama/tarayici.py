@@ -240,6 +240,8 @@ class Tarayici:
 
     def ekle(self, is_, yeniden=False):
         """is_: {id, yol, havuzlar}. yeniden: süreç hazır değilse baştan açılır."""
+        if is_ is None:
+            return  # the record of the document cannot be read now
         with self._kilit:
             self._durdurulan.discard(is_["id"])
         self._kuyruk.put({**is_, "is": "tara", "yeniden": yeniden})

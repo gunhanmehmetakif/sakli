@@ -11,6 +11,7 @@ import docx
 
 from uygulama import belgeler, degisiklik, kayit, mesaj, sohbet
 from uygulama.testler import sahte_claude as sahte
+from uygulama.testler.test_kayit import anlik, kilitli
 from uygulama.testler.test_sohbet import AD, DIGER_AD, TC, Taban
 
 SATIRLAR = ["KİRA SÖZLEŞMESİ", f"Kiracı {{İsim|{AD}}}.", "Aylık kira 16.000 TL.", f"Kefil {{İsim|{DIGER_AD}}}."]
@@ -163,8 +164,164 @@ class BirlestirmeTesti(BelgeTaban):
             asil(klasor, ad, metin)
 
         with mock.patch.object(kayit, "dosya_yaz", bozuk):
-            self.assertEqual(self.karar(kart, ek={"kalan": "İSİM_1"}), {"tamam": False})
+            self.assertEqual(self.karar(kart, ek={"kalan": "İSİM_1"}), {"tamam": False, "hata": "yazilamadi"})
         self.assertEqual((belgeler.havuz_kayitlari("d1"), self.gizli(), self.gizli("b2")), onceki)
+
+
+class Kesildi(BaseException):
+    """The program is killed: no `except` of the program runs."""
+
+
+class OkunamayanDosyaTesti(BelgeTaban):
+    def setUp(self):
+        super().setUp()
+        self.belge_al("b2", [f"{{İsim|{DIGER_AD}}} imzaladı."], ["d1"])
+        self.sor('⟦{"is": "ogren", "metin": "bilgi"}⟧')
+        self.havuz = Path(belgeler.havuz_yolu("d1"))
+        self.yedek = Path(belgeler.yedek_yolu("d1"))
+        self.ogrenilen = Path(sohbet.ogrenilen_yolu("d1"))
+        self.sohbet_kaydi = Path(sohbet.sohbet_yolu("s1"))
+
+    def birlestir(self):
+        return self.sohbet._birlestir("d1", "s1", {"a": "[İSİM_1]", "b": "[İSİM_2]"}, "onay", {"kalan": "İSİM_1"})
+
+    def her_iki_halde(self, yol, dene, klasor=None):
+        """dene() fails and changes nothing, with the file locked and with it broken."""
+        klasor = klasor or self.veri
+        once = anlik(klasor)
+        with kilitli(yol):
+            dene()
+        self.assertEqual(anlik(klasor), once)
+        saglam = yol.read_bytes()
+        yol.write_bytes(b'[["yar')
+        once = anlik(klasor)
+        dene()
+        self.assertEqual(anlik(klasor), once)
+        yol.write_bytes(saglam)
+
+    def test_havuz(self):
+        def dene():
+            onay = belgeler.onayla("b1", ["d1"], self.metin(), [])
+            self.assertEqual(onay, {"tamam": False, "hata": "yazilamadi"})
+            self.assertEqual(self.birlestir(), {"tamam": False, "hata": "yazilamadi"})
+            self.assertRaises(belgeler.OkunamadiHatasi, mesaj.gizle_metin, "d1", "{İsim|Yeni Kişi}", [])
+
+        self.her_iki_halde(self.havuz, dene)
+        self.assertTrue(self.birlestir()["tamam"])
+
+    def test_birlestirme_yedegi(self):
+        self.assertTrue(self.birlestir()["tamam"])
+
+        def dene():
+            self.assertEqual(self.sohbet.birlestirme_geri_al("d1"), {"tamam": False, "hata": "yazilamadi"})
+            self.assertEqual(self.birlestir(), {"tamam": False, "hata": "yazilamadi"})
+
+        self.her_iki_halde(self.yedek, dene)
+
+    def test_sohbet_kaydi(self):
+        def dene():
+            self.assertEqual(self.birlestir(), {"tamam": False, "hata": "yazilamadi"})
+            self.assertEqual(self.sohbet.istek_sonucu("d1", "s1", "i1", "onay"),
+                             {"tamam": False, "hata": "yazilamadi"})
+            self.assertFalse(self.sohbet.gonder(self.istek())["tamam"])
+
+        # a send rewrites Claude's folder first: only the private records are compared
+        self.her_iki_halde(self.sohbet_kaydi, dene, self.veri / "asillar")
+
+    def test_ogrenilen(self):
+        kimlik = self.sohbet.ogrenilen_listesi("d1")["liste"][0]["id"]
+
+        def dene():
+            self.assertEqual(self.sohbet._ogren("d1", {}, "yeni bilgi"), "olmadi")
+            self.assertEqual(self.sohbet._unut("d1", {}, kimlik), "olmadi")
+            self.assertEqual(self.sohbet.ogrenilen_sil("d1", kimlik), {"tamam": False})
+            self.assertFalse(self.sohbet.ogrenilen_duzelt("d1", kimlik, "başka")["tamam"])
+            self.assertEqual(self.sohbet.ogrenilen_listesi("d1"), {"liste": []})
+
+        self.her_iki_halde(self.ogrenilen, dene)
+        self.assertEqual(len(self.sohbet.ogrenilen_listesi("d1")["liste"]), 1)
+
+    def test_geri_alirken_kilitli_havuz_sonraki_kisiyi_silmez(self):
+        self.assertTrue(self.birlestir()["tamam"])
+        mesaj.gizle_metin("d1", "{İsim|Selin Arkan}", [])
+        once = anlik(self.veri)
+        with kilitli(self.havuz):
+            self.assertFalse(self.sohbet.birlestirme_geri_al("d1")["tamam"])
+        self.assertEqual(anlik(self.veri), once)
+        self.assertTrue(self.sohbet.birlestirme_geri_al("d1")["tamam"])
+        self.assertIn("Selin Arkan", [k[3] for k in belgeler.havuz_kayitlari("d1")])
+
+    def test_iki_kez_kilitli_ucuncude_acik(self):
+        sayac = []
+
+        def iki_kez(yol, *a, **k):
+            if str(yol) == str(self.havuz) and len(sayac) < 2:
+                sayac.append(1)
+                raise PermissionError("kilitli")
+            return open(yol, *a, **k)
+
+        with mock.patch.object(belgeler, "open", iki_kez, create=True):
+            self.assertTrue(belgeler.havuz_kayitlari("d1"))
+        self.assertEqual(len(sayac), 2)
+
+    def test_dosya_yoksa_bos_baslar(self):
+        self.assertEqual(belgeler.havuz_kayitlari("yok"), [])
+        self.assertEqual(sohbet.ogrenilenler("yok"), [])
+        self.assertEqual(sohbet.kayit_oku("yok", "d1")["gecmis"], [])
+
+    def hal(self):
+        return belgeler.havuz_kayitlari("d1"), self.gizli(), self.gizli("b2")
+
+    def kesilen(self, sira, hata):
+        """The merge stops at its write number `sira`. True if it had so many writes."""
+        asil, sayac = kayit.dosya_yaz, []
+
+        def kes(klasor, ad, metin):
+            sayac.append(ad)
+            if len(sayac) == sira:
+                raise hata
+            asil(klasor, ad, metin)
+
+        with mock.patch.object(kayit, "dosya_yaz", kes):
+            try:
+                degisiklik.birlestir("d1", {"a": "İSİM_1", "b": "İSİM_2"}, {"kalan": "İSİM_1"})
+            except Kesildi:
+                pass
+        return len(sayac) >= sira
+
+    def test_her_yazmada_kesilme_acilista_geri_alinir(self):
+        once = self.hal()
+        sira = 1
+        while self.kesilen(sira, Kesildi()):
+            degisiklik.yarim_birlestirmeleri_geri_al()
+            self.assertEqual(self.hal(), once, sira)
+            self.assertEqual(degisiklik.yedek_oku("d1"), [], sira)
+            sira += 1
+        self.assertEqual(sira, 6)  # backup, pool, two documents, the "done" mark
+        self.assertTrue(degisiklik.yedek_oku("d1")[-1]["bitti"])
+        degisiklik.yarim_birlestirmeleri_geri_al()
+        self.assertNotEqual(self.hal(), once)  # a finished merge stays
+
+    def test_her_yazmada_hata_eski_hali_birakir(self):
+        once = self.hal()
+        for sira in range(1, 6):
+            self.assertTrue(self.kesilen(sira, OSError("disk")))
+            self.assertEqual(self.hal(), once, sira)
+            self.assertEqual(degisiklik.yedek_oku("d1"), [], sira)
+
+    def test_bozuk_sohbet_silinir_kilitli_silinmez(self):
+        once = anlik(self.veri)
+        with kilitli(self.sohbet_kaydi):
+            self.assertEqual(self.sohbet.sil("s1"), {"tamam": False})
+            self.assertEqual(self.sohbet.dosya_sil("d1"), {"tamam": False})
+        self.assertEqual(anlik(self.veri), once)
+        with kilitli(Path(belgeler.belge_klasoru("b1")) / "bilgi.json"):
+            self.assertEqual(self.sohbet.dosya_sil("d1"), {"tamam": False})
+            self.assertEqual(belgeler.dosya_sil("d1"), {"tamam": False})
+        self.assertEqual(anlik(self.veri), once)
+        self.sohbet_kaydi.write_bytes(b"{yar")
+        self.assertEqual(self.sohbet.sil("s1"), {"tamam": True})
+        self.assertFalse(self.sohbet_kaydi.exists())
 
 
 class OgrenilenTesti(BelgeTaban):

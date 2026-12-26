@@ -95,7 +95,8 @@ def ogrenilen_yolu(dosya_id):
 def kayit_oku(sohbet_id, dosya_id):
     bos = {"dosyaId": dosya_id, "oturum": None, "oturumlar": [], "gecmis": [], "belgeler": {}, "havuz": {},
            "bekleyen": [], "istekler": {}}
-    return belgeler.json_oku(sohbet_yolu(sohbet_id)) or bos
+    kayit_ = belgeler.json_oku(sohbet_yolu(sohbet_id))
+    return bos if kayit_ is None else kayit_
 
 
 def kayit_yaz(sohbet_id, kayit_):
@@ -104,7 +105,8 @@ def kayit_yaz(sohbet_id, kayit_):
 
 
 def ogrenilenler(dosya_id):
-    return belgeler.json_oku(ogrenilen_yolu(dosya_id)) or []
+    liste = belgeler.json_oku(ogrenilen_yolu(dosya_id))
+    return [] if liste is None else liste
 
 
 def ogrenilen_yaz(dosya_id, liste):
@@ -139,7 +141,10 @@ def belge_yollari(dosya_id):
 def ekran_belgeleri():
     """{belge id: ekranın kaydındaki belge}; sayfa sayıları yalnız orada."""
     with kayit.KILIT:
-        veri = kayit.klasorden_oku(kayit.yol("kayit")) or {}
+        try:
+            veri = kayit.klasorden_oku(kayit.yol("kayit")) or {}
+        except OSError:  # only the page numbers are missing then
+            veri = {}
     sonuc = {}
     for belge in veri.get("belgeler") or []:
         if isinstance(belge, dict):
@@ -658,7 +663,10 @@ class Sohbet:
                 kayit_yaz(calisma["sohbetId"], kayit_)
         if calisma.get("siteler"):
             ek["siteler"] = calisma["siteler"]
-        sonraki = None if calisma["ozet"] else self._oto(calisma, ekrana)
+        try:
+            sonraki = None if calisma["ozet"] else self._oto(calisma, ekrana)
+        except OSError:  # the answer is saved: it is shown, the cards wait
+            sonraki = None
         self._birak(calisma)  # before the event: the next message may come right after it
         self._olay(calisma, "bitti", metin=metin, kaynaklar=sayfali_kaynaklar(kaynaklar), istekler=ekrana,
                    dolu=dolu, bilinmeyen=sorted(set(bilinmeyen)), **ek)
@@ -724,26 +732,39 @@ class Sohbet:
         with self._kilit:  # no answer may run with the old labels
             if dosya_id in self._suren:
                 return {"tamam": False, "hata": "mesgul"}
+            try:
+                kayitlar = self._sohbet_kayitlari(dosya_id)  # all are read before anything is written
+            except OSError:
+                return {"tamam": False, "hata": "yazilamadi"}
             sonuc = degisiklik.birlestir(dosya_id, istek, ek)
             if sonuc["tamam"]:
-                self._etiketleri_degistir(dosya_id, sonuc.pop("degisen_etiketler"))
+                self._etiketleri_degistir(kayitlar, sonuc.pop("degisen_etiketler"))
         return sonuc
 
-    def _etiketleri_degistir(self, dosya_id, degisen):
-        """The chat records of the file keep hidden text: old labels become the new ones there too."""
+    def _sohbet_kayitlari(self, dosya_id):
+        """[(path, record)]: the chats of this file. One unreadable chat raises: it may belong to the file."""
+        sonuc = []
         for ad in os.listdir(belgeler.asillar()):
             if not (ad.startswith("sohbet_") and ad.endswith(".json")):
                 continue
             yol = os.path.join(belgeler.asillar(), ad)
             kayit_ = belgeler.json_oku(yol)
-            if not kayit_ or kayit_.get("dosyaId") != dosya_id:
-                continue
+            if kayit_ and kayit_.get("dosyaId") == dosya_id:
+                sonuc.append((yol, kayit_))
+        return sonuc
+
+    def _etiketleri_degistir(self, kayitlar, degisen):
+        """The chat records of the file keep hidden text: old labels become the new ones there too."""
+        for yol, kayit_ in kayitlar:
             for alan in ("gecmis", "bekleyen", "istekler"):
                 metin = json.dumps(kayit_[alan], ensure_ascii=False)
                 for eski, yeni in degisen.items():
                     metin = metin.replace(eski, yeni)
                 kayit_[alan] = json.loads(metin)
-            belgeler.json_yaz(yol, kayit_)
+            try:
+                belgeler.json_yaz(yol, kayit_)
+            except OSError:  # the merge is done; this chat keeps the old label
+                pass
 
     # ---- web araması ----
 
@@ -778,10 +799,14 @@ class Sohbet:
             if self._kapandi or dosya_id in self._suren:
                 return {"tamam": False, "hata": "mesgul"}
             self._suren[dosya_id] = calisma
-            for kimlik, onun_eki in aranan:
-                self._karar_yaz(dosya_id, sohbet_id, kimlik, karar, onun_eki)
-            for kimlik in vazgecilen:
-                self._karar_yaz(dosya_id, sohbet_id, kimlik, "ret", None)
+            try:
+                for kimlik, onun_eki in aranan:
+                    self._karar_yaz(dosya_id, sohbet_id, kimlik, karar, onun_eki)
+                for kimlik in vazgecilen:
+                    self._karar_yaz(dosya_id, sohbet_id, kimlik, "ret", None)
+            except Exception:
+                self._birak(calisma)
+                raise
         self._baslat(calisma)
         return {"tamam": True}
 
@@ -922,18 +947,24 @@ class Sohbet:
 
     def _ogren(self, dosya_id, sakli, metin):
         bilgi = {"id": uuid.uuid4().hex[:8], "metin": metin}
-        ogrenilen_yaz(dosya_id, ogrenilenler(dosya_id) + [bilgi])
+        try:
+            ogrenilen_yaz(dosya_id, ogrenilenler(dosya_id) + [bilgi])
+        except OSError:
+            return "olmadi"
         sakli["eklenen"] = bilgi["id"]
         return "yapildi"
 
     def _unut(self, dosya_id, sakli, kimlik):
-        liste = ogrenilenler(dosya_id)
-        for bilgi in liste:
-            if bilgi["id"] == str(kimlik).removeprefix("o:"):
-                liste.remove(bilgi)
-                ogrenilen_yaz(dosya_id, liste)
-                sakli["silinen"] = bilgi
-                return "yapildi"
+        try:
+            liste = ogrenilenler(dosya_id)
+            for bilgi in liste:
+                if bilgi["id"] == str(kimlik).removeprefix("o:"):
+                    liste.remove(bilgi)
+                    ogrenilen_yaz(dosya_id, liste)
+                    sakli["silinen"] = bilgi
+                    return "yapildi"
+        except OSError:
+            return "olmadi"
         return "olmadi"
 
     def istek_sonucu(self, dosya_id, sohbet_id, istek_id, karar, ek=None):
@@ -959,7 +990,11 @@ class Sohbet:
                 return sonuc  # the request keeps waiting
             surdur = sonuc.pop("surdur", None)
             if not surdur:
-                self._karar_yaz(dosya_id, sohbet_id, istek_id, karar, ek)
+                try:
+                    self._karar_yaz(dosya_id, sohbet_id, istek_id, karar, ek)
+                except OSError:
+                    if not yapan or karar == "ret":
+                        raise  # nothing was done yet
                 return sonuc
             mesaj_id = ek.get("mesajId") if isinstance(ek, dict) else None
             calisma = self._devam_calismasi(dosya_id, sohbet_id, istek_id, mesaj_id, surdur)
@@ -969,9 +1004,15 @@ class Sohbet:
                 if self._kapandi or dosya_id in self._suren:
                     return {"tamam": False, "hata": "mesgul"}
                 self._suren[dosya_id] = calisma
-            self._karar_yaz(dosya_id, sohbet_id, istek_id, karar, ek)
+            try:
+                self._karar_yaz(dosya_id, sohbet_id, istek_id, karar, ek)
+            except Exception:
+                self._birak(calisma)  # or the file would stay busy
+                raise
             self._baslat(calisma)
             return sonuc
+        except OSError:
+            return {"tamam": False, "hata": "yazilamadi"}
         except Exception:  # no traceback with private text
             return {"tamam": False}
 
@@ -980,7 +1021,7 @@ class Sohbet:
     def ogrenilen_listesi(self, dosya_id):
         try:
             return {"liste": ogrenilenler(dosya_id)}
-        except ValueError:
+        except (OSError, ValueError):
             return {"liste": []}
 
     def ogrenilen_duzelt(self, dosya_id, kimlik, metin):
@@ -997,6 +1038,8 @@ class Sohbet:
                         ogrenilen_yaz(dosya_id, liste)
                         return {"tamam": True}
             return {"tamam": False}
+        except OSError:
+            return {"tamam": False, "hata": "yazilamadi"}
         except Exception as hata:  # no traceback with private text
             return {"tamam": False, "hata": getattr(hata, "kod", "tarama")}
 
@@ -1054,7 +1097,11 @@ class Sohbet:
                     if calisma["sohbetId"] == sohbet_id:
                         self.durdur(calisma["dosyaId"])
                 yol = sohbet_yolu(sohbet_id)
-                for oturum in (belgeler.json_oku(yol) or {}).get("oturumlar", []):
+                try:
+                    kayit_ = belgeler.json_oku(yol) or {}
+                except belgeler.BozukHatasi:  # its sessions are lost with it; a locked one stops the removal
+                    kayit_ = {}
+                for oturum in kayit_.get("oturumlar", []):
                     claude_cli.oturum_sil(oturum)
                 if os.path.exists(yol):
                     os.remove(yol)
@@ -1062,16 +1109,31 @@ class Sohbet:
         except (OSError, ValueError, TypeError):
             return {"tamam": False}
 
+    def _silinecek_sohbetler(self, dosya_id):
+        """Ids of the file's chats. A broken record cannot say whose it is: it is left."""
+        if not os.path.isdir(belgeler.asillar()):
+            return []
+        sonuc = []
+        for ad in os.listdir(belgeler.asillar()):
+            if ad.startswith("sohbet_") and ad.endswith(".json"):
+                try:
+                    bilgi = belgeler.json_oku(os.path.join(belgeler.asillar(), ad)) or {}
+                except belgeler.BozukHatasi:
+                    continue
+                if bilgi.get("dosyaId") == dosya_id:
+                    sonuc.append(ad[len("sohbet_"):-len(".json")])
+        return sonuc
+
     def dosya_sil(self, dosya_id):
         try:
             self.durdur(dosya_id)
+            # everything the removal of the file needs is read first: a locked record stops all of it
+            sohbetler = self._silinecek_sohbetler(dosya_id)
+            resim.dosya_resimleri(dosya_id)
+            belgeler.dosya_bilgileri()
             tamam = True
-            if os.path.isdir(belgeler.asillar()):
-                for ad in os.listdir(belgeler.asillar()):
-                    if ad.startswith("sohbet_") and ad.endswith(".json"):
-                        bilgi = belgeler.json_oku(os.path.join(belgeler.asillar(), ad)) or {}
-                        if bilgi.get("dosyaId") == dosya_id:
-                            tamam = self.sil(ad[len("sohbet_"):-len(".json")])["tamam"] and tamam
+            for sohbet_id in sohbetler:
+                tamam = self.sil(sohbet_id)["tamam"] and tamam
             if os.path.exists(ogrenilen_yolu(dosya_id)):
                 os.remove(ogrenilen_yolu(dosya_id))
             return {"tamam": tamam}

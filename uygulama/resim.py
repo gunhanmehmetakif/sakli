@@ -145,9 +145,23 @@ def resim_sil(resim_id):
 
 def dosya_sil(dosya_id):
     """Pictures belong to one file and go with it."""
+    for resim_id in dosya_resimleri(dosya_id):
+        resim_sil(resim_id)
+
+
+def dosya_resimleri(dosya_id):
+    """Ids of the file's pictures. A locked record raises; a broken one tells nothing and is left out."""
     if not os.path.isdir(resimler()):
-        return
+        return []
+    sonuc = []
     for ad in os.listdir(resimler()):
         resim_id, uzanti = os.path.splitext(ad)
-        if uzanti == ".json" and (bilgi_oku(resim_id) or {}).get("dosyaId") == dosya_id:
-            resim_sil(resim_id)
+        if uzanti != ".json":
+            continue
+        try:
+            bilgi = bilgi_oku(resim_id)
+        except belgeler.BozukHatasi:
+            continue
+        if bilgi and bilgi.get("dosyaId") == dosya_id:
+            sonuc.append(resim_id)
+    return sonuc

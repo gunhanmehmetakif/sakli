@@ -38,6 +38,10 @@ SISTEM_SID = "S-1-5-18"
 hazir_beyin = {}  # data folder -> Claude's folder, prepared once in a run
 
 
+class OkunamadiHatasi(OSError):
+    """A file is there but cannot be read. It is never taken for an empty one."""
+
+
 def veri_klasoru():
     ozel = os.environ.get("SAKLI_VERI")
     if ozel:
@@ -267,7 +271,7 @@ def degistir(kaynak, hedef):
         except PermissionError:
             if deneme == 2:
                 raise
-            time.sleep(0.05)
+            time.sleep(0.1 * (deneme + 1))  # a reader or a virus scan lets go in a moment
 
 
 def json_metni(nesne):
@@ -298,21 +302,35 @@ def klasore_yaz(klasor, veri):
 
 
 def klasorden_oku(klasor):
-    """Tam ve sağlam kayıtsa veriyi, değilse None verir."""
-    try:
-        with open(os.path.join(klasor, "tamam.json"), "r", encoding="utf-8") as f:
-            sayilar = json.load(f)
-        with open(os.path.join(klasor, "dosyalar.json"), "r", encoding="utf-8") as f:
-            veri = json.load(f)
-        with open(os.path.join(klasor, "ayarlar.json"), "r", encoding="utf-8") as f:
-            ayarlar = json.load(f)
-        sureler = csv_oku(os.path.join(klasor, "sureler.csv"), SURE_ALANLARI)
-        hatirlatmalar = csv_oku(os.path.join(klasor, "hatirlatmalar.csv"), HATIRLATMA_ALANLARI)
-        if not isinstance(veri, dict) or not isinstance(sayilar, dict):
+    """Tam ve sağlam kayıtsa veriyi, eksik ya da bozuksa None verir.
+
+    A file that is there but cannot be opened raises OkunamadiHatasi: the record may be sound.
+    """
+    for deneme in range(3):
+        try:
+            return klasoru_coz(klasor)
+        except FileNotFoundError:
             return None
-        if len(sureler) != sayilar.get("sureler") or len(hatirlatmalar) != sayilar.get("hatirlatmalar"):
+        except OSError:
+            if deneme == 2:
+                raise OkunamadiHatasi("kayıt okunamadı") from None
+            time.sleep(0.05)
+        except (ValueError, TypeError, KeyError, AttributeError):
             return None
-    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+
+
+def klasoru_coz(klasor):
+    with open(os.path.join(klasor, "tamam.json"), "r", encoding="utf-8") as f:
+        sayilar = json.load(f)
+    with open(os.path.join(klasor, "dosyalar.json"), "r", encoding="utf-8") as f:
+        veri = json.load(f)
+    with open(os.path.join(klasor, "ayarlar.json"), "r", encoding="utf-8") as f:
+        ayarlar = json.load(f)
+    sureler = csv_oku(os.path.join(klasor, "sureler.csv"), SURE_ALANLARI)
+    hatirlatmalar = csv_oku(os.path.join(klasor, "hatirlatmalar.csv"), HATIRLATMA_ALANLARI)
+    if not isinstance(veri, dict) or not isinstance(sayilar, dict):
+        return None
+    if len(sureler) != sayilar.get("sureler") or len(hatirlatmalar) != sayilar.get("hatirlatmalar"):
         return None
     veri["sureler"] = sureler
     veri["hatirlatmalar"] = hatirlatmalar
@@ -347,48 +365,57 @@ def kenara_tasi(klasor):
 def oku():
     """{durum, veri}. durum: yeni | tamam | yedekten | okunamadi"""
     with KILIT:
-        yeni, kayit, yedek = yol("kayit_yeni"), yol("kayit"), yol("kayit_yedek")
-        var = [k for k in (yeni, kayit, yedek) if os.path.isdir(k) and not yalniz_yer_mi(k)]
-        if not var:
-            return {"durum": "yeni", "veri": None}
-        # a complete kayit_yeni is the newest record (cut between the two folder moves)
-        for klasor in (yeni, kayit):
-            veri = klasorden_oku(klasor)
-            if veri is not None:
-                return {"durum": "tamam", "veri": veri}
-        kayit_bozuk = os.path.isdir(kayit) and not yalniz_yer_mi(kayit)
-        if os.path.isdir(yedek):
-            veri = klasorden_oku(yedek)
-            if veri is not None:
-                if kayit_bozuk:
-                    try:
-                        kenara_tasi(kayit)
-                    except OSError:
-                        pass
-                return {"durum": "yedekten", "veri": veri}
-        for klasor in (kayit, yedek):
-            if os.path.isdir(klasor) and not yalniz_yer_mi(klasor):
+        try:
+            return kaydi_bul()
+        except OkunamadiHatasi:  # held by another program: nothing is moved, no older record is opened
+            return {"durum": "okunamadi", "veri": None}
+
+
+def kaydi_bul():
+    yeni, kayit, yedek = yol("kayit_yeni"), yol("kayit"), yol("kayit_yedek")
+    var = [k for k in (yeni, kayit, yedek) if os.path.isdir(k) and not yalniz_yer_mi(k)]
+    if not var:
+        return {"durum": "yeni", "veri": None}
+    # a complete kayit_yeni is the newest record (cut between the two folder moves)
+    for klasor in (yeni, kayit):
+        veri = klasorden_oku(klasor)
+        if veri is not None:
+            return {"durum": "tamam", "veri": veri}
+    kayit_bozuk = os.path.isdir(kayit) and not yalniz_yer_mi(kayit)
+    if os.path.isdir(yedek):
+        veri = klasorden_oku(yedek)
+        if veri is not None:
+            if kayit_bozuk:
                 try:
-                    kenara_kopyala(klasor)
+                    kenara_tasi(kayit)
                 except OSError:
                     pass
-        return {"durum": "okunamadi", "veri": None}
+            return {"durum": "yedekten", "veri": veri}
+    for klasor in (kayit, yedek):
+        if os.path.isdir(klasor) and not yalniz_yer_mi(klasor):
+            try:
+                kenara_kopyala(klasor)
+            except OSError:
+                pass
+    return {"durum": "okunamadi", "veri": None}
 
 
 def yaz(veri):
     """{tamam: bool}. Hata olursa {tamam: False}; kayıt içeriği hiçbir yere yazılmaz."""
     with KILIT:
         yeni, kayit, yedek = yol("kayit_yeni"), yol("kayit"), yol("kayit_yedek")
+        bizim = False  # an older kayit_yeni is never removed after an error
         try:
             os.makedirs(veri_klasoru(), exist_ok=True)
             if os.path.isdir(yeni):
                 yarim_kalani_bitir(yeni, kayit, yedek)
+            bizim = True
             klasore_yaz(yeni, veri)
             eskiyi_kenara_al(kayit, yedek)
             degistir(yeni, kayit)
             return {"tamam": True}
         except Exception:
-            if os.path.isdir(kayit):
+            if bizim and os.path.isdir(kayit):
                 shutil.rmtree(yeni, ignore_errors=True)
             return {"tamam": False}
 

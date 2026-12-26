@@ -133,7 +133,7 @@ function yedektenPenceresi() {
     dugmeler: [{ yazi: "Klasörü aç", is: () => { klasorAc(); return false; } }, { yazi: "Kontrol edeceğim", sinif: "ana" }] });
 }
 function okunamadiPenceresi() {
-  const p = pencere({ baslik: "Kayıtlarınız okunamadı", govde: "<p>Kayıt dosyaları açılamadı. Saklı bu dosyalara dokunmadı.</p><p>Klasörü açıp dosyaları kontrol edebilir, uygulamayı kapatıp yeniden deneyebilirsiniz. Boş başlarsanız yeni kayıt, bozuk kaydın yerine yazılabilir.</p>",
+  const p = pencere({ baslik: "Kayıtlarınız okunamadı", govde: "<p>Kayıt dosyaları açılamadı. Saklı bu dosyalara dokunmadı. Başka bir program dosyayı kullanıyor olabilir, birazdan yeniden deneyin.</p><p>Klasörü açıp dosyaları kontrol edebilir, uygulamayı kapatıp yeniden deneyebilirsiniz. Boş başlarsanız yeni kayıt, bozuk kaydın yerine yazılabilir.</p>",
     dugmeler: [{ yazi: "Klasörü aç", is: () => { klasorAc(); return false; } }, { yazi: "Boş başla", sinif: "sil", is: () => {
       pencere({ baslik: "Boş başlansın mı?", govde: "<p>Eski kayıtlarınıza bir daha ulaşamayabilirsiniz. Önce klasörü açıp bir kopyasını almanız önerilir.</p>",
         dugmeler: [{ yazi: "Vazgeç" }, { yazi: "Boş başla", sinif: "sil dolu", is: () => { yazmaAcik = true; kaydet(); p.close(); ekranCiz(); } }] });

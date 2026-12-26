@@ -387,6 +387,7 @@ def main():
         kayit.beyin_klasoru()  # an older version kept it elsewhere: it is moved before anything reads it
     except OSError:
         pass  # sending says that it cannot be done; nothing leaves the computer
+    degisiklik.yarim_birlestirmeleri_geri_al()  # a merge that was cut off last time
     depo = os.path.join(kayit.veri_klasoru(), "webview")
     os.makedirs(depo, exist_ok=True)
     adres = (ekran_klasoru() / "ekranlar" / "index.html").as_uri()

@@ -64,7 +64,7 @@ def onizle(dosya_id, istek):
     if satirlar is None or not bilgi:
         return None
     sira = satir_bul(satirlar, istek["satir"], eski)
-    metin = belgeler.json_oku(os.path.join(belgeler.belge_klasoru(belge_id), "metin.json"))
+    metin = metin_oku(belge_id)
     if sira is None or metin is None or sira >= len(metin):
         return None
     bas = satirlar[sira].index(eski)
@@ -101,6 +101,13 @@ def belgeye_yaz(belge_id, bilgi, satirlar):
 
 def uygula(dosya_id, istek, karar, ek, tara):
     """The approved change. The place is searched again: another change may have come first."""
+    try:
+        return degisikligi_yaz(dosya_id, istek, karar, ek, tara)
+    except OSError:  # an unreadable file: nothing is written
+        return {"tamam": False, "hata": "yazilamadi"}
+
+
+def degisikligi_yaz(dosya_id, istek, karar, ek, tara):
     belge_id = istek["belge"]
     with KILIT:
         yer = onizle(dosya_id, istek)
@@ -122,8 +129,11 @@ def uygula(dosya_id, istek, karar, ek, tara):
             return {"tamam": False, "hata": getattr(hata, "kod", "tarama")}
         sonuc = belgeye_yaz(belge_id, bilgi, satirlar)
         if sonuc["tamam"]:
-            kaydet(belge_id, {"id": "g" + uuid.uuid4().hex[:8], "satir": sira + 1, "eski": eski_satir,
-                              "yeni": satirlar[sira], "zaman": time.strftime("%Y-%m-%dT%H:%M")})
+            try:
+                kaydet(belge_id, {"id": "g" + uuid.uuid4().hex[:8], "satir": sira + 1, "eski": eski_satir,
+                                  "yeni": satirlar[sira], "zaman": time.strftime("%Y-%m-%dT%H:%M")})
+            except OSError:  # the change is done; only its line in the list is missing
+                pass
         return sonuc
 
 
@@ -135,7 +145,10 @@ def kaydet(belge_id, degisiklik):
 
 
 def degisiklik_listesi(belge_id):
-    bilgi = belgeler.bilgi_oku(belge_id) or {}
+    try:
+        bilgi = belgeler.bilgi_oku(belge_id) or {}
+    except OSError:
+        bilgi = {}
     return {"degisiklikler": bilgi.get("degisiklikler", [])}
 
 
@@ -153,13 +166,20 @@ def degisiklik_geri_al(belge_id, degisiklik_id):
             satirlar[sira] = uyan[0]["eski"]
             sonuc = belgeye_yaz(belge_id, bilgi, satirlar)
             if sonuc["tamam"]:
-                with belgeler.KILIT:
-                    bilgi = belgeler.bilgi_oku(belge_id)
-                    bilgi["degisiklikler"] = [d for d in bilgi["degisiklikler"] if d["id"] != degisiklik_id]
-                    belgeler.bilgi_yaz(belge_id, bilgi)
+                try:
+                    listeden_cikar(belge_id, degisiklik_id)
+                except OSError:  # undone already; the line stays in the list
+                    pass
             return sonuc
     except Exception:  # no traceback with private text
         return {"tamam": False, "hata": "yazilamadi"}
+
+
+def listeden_cikar(belge_id, degisiklik_id):
+    with belgeler.KILIT:
+        bilgi = belgeler.bilgi_oku(belge_id)
+        bilgi["degisiklikler"] = [d for d in bilgi["degisiklikler"] if d["id"] != degisiklik_id]
+        belgeler.bilgi_yaz(belge_id, bilgi)
 
 
 def duzenlenmis_indir(belge_id, dosya_id, gizli, yer_sor):
@@ -242,20 +262,21 @@ def yeniden_gizle(dosya_id, kayitlar):
 
 def havuz_ve_belgeler_yaz(dosya_id, hazir, kayitlar):
     """All or nothing: after an error the old pool and the old copies are put back."""
-    eski_kayitlar = belgeler.havuz_kayitlari(dosya_id)
+    eski_kayitlar = belgeler.json_oku(belgeler.havuz_yolu(dosya_id))
     klasor = os.path.join(belgeler.dosya_klasoru(dosya_id), "belgeler")
     eski_metinler = {}
     for belge_id, _ in hazir:
         satirlar = gizli_satirlar(dosya_id, belge_id)
         if satirlar is not None:
             eski_metinler[belge_id] = "\n".join(satirlar)
+    belgeler.json_yaz(belgeler.havuz_yolu(dosya_id), kayitlar)  # first the pool; if this fails nothing changed
     try:
-        belgeler.json_yaz(belgeler.havuz_yolu(dosya_id), kayitlar)  # first the pool
         os.makedirs(klasor, exist_ok=True)
         for belge_id, sonuc in hazir:
             kayit.dosya_yaz(klasor, belge_id + ".txt", sonuc["metin"])
     except OSError:
-        belgeler.json_yaz(belgeler.havuz_yolu(dosya_id), eski_kayitlar)
+        if eski_kayitlar is not None:  # never an empty pool in its place
+            belgeler.json_yaz(belgeler.havuz_yolu(dosya_id), eski_kayitlar)
         for belge_id, metin in eski_metinler.items():
             kayit.dosya_yaz(klasor, belge_id + ".txt", metin)
         raise
@@ -268,45 +289,103 @@ def etiket_adi(metin):
 
 def birlestir(dosya_id, istek, ek):
     """{tamam, kalan, etiketler, degisen_etiketler (for the chat records)}. ek.kalan: the label the lawyer chose."""
+    try:
+        with KILIT, belgeler.KILIT:
+            return birlesmeyi_yaz(dosya_id, istek, ek)
+    except OSError:  # an unreadable file or a failed write
+        return {"tamam": False, "hata": "yazilamadi"}
+
+
+def birlesmeyi_yaz(dosya_id, istek, ek):
     iki = [etiket_adi(istek["a"]), etiket_adi(istek["b"])]
     kalan = etiket_adi(ek.get("kalan", "")) if isinstance(ek, dict) else ""
-    with KILIT, belgeler.KILIT:
-        havuz, kayitlar = belgeler.havuz_oku(dosya_id)
-        kisiler = mesaj.kisiler(havuz)
-        kisi_mi = all(numara in kisiler and kisiler[numara]["tur"] == "KISI" and kisiler[numara]["ana"] for numara in iki)
-        if iki[0] == iki[1] or kalan not in iki or not kisi_mi:
-            return {"tamam": False, "hata": "uymuyor"}
-        giden = iki[1] if kalan == iki[0] else iki[0]
-        yeni, degisen = birlesmis_kayitlar(kayitlar, havuz, kalan, giden)
+    yarimi_geri_al(dosya_id)  # an earlier merge that could not finish comes first
+    havuz, kayitlar = belgeler.havuz_oku(dosya_id)
+    kisiler = mesaj.kisiler(havuz)
+    kisi_mi = all(numara in kisiler and kisiler[numara]["tur"] == "KISI" and kisiler[numara]["ana"] for numara in iki)
+    if iki[0] == iki[1] or kalan not in iki or not kisi_mi:
+        return {"tamam": False, "hata": "uymuyor"}
+    giden = iki[1] if kalan == iki[0] else iki[0]
+    yeni, degisen = birlesmis_kayitlar(kayitlar, havuz, kalan, giden)
+    try:
+        hazir, son = yeniden_gizle(dosya_id, yeni)
+    except ValueError:
+        return {"tamam": False, "hata": "acik_kaldi"}
+    yedekler = yedek_oku(dosya_id)
+    yedek = {"once": kayitlar, "sonra": son, "bitti": False}
+    belgeler.json_yaz(belgeler.yedek_yolu(dosya_id), yedekler + [yedek])
+    try:
+        havuz_ve_belgeler_yaz(dosya_id, hazir, son)
+        belgeler.json_yaz(belgeler.yedek_yolu(dosya_id), yedekler + [{**yedek, "bitti": True}])
+    except OSError:
         try:
-            hazir, son = yeniden_gizle(dosya_id, yeni)
-        except ValueError:
-            return {"tamam": False, "hata": "acik_kaldi"}
-        yedekler = belgeler.json_oku(belgeler.yedek_yolu(dosya_id)) or []
-        belgeler.json_yaz(belgeler.yedek_yolu(dosya_id), yedekler + [{"once": kayitlar, "sonra": son}])
+            yarimi_geri_al(dosya_id)
+        except OSError:  # the mark stays: the next start tries again
+            pass
+        raise
+    etiketler = {}
+    for _, sonuc in hazir:
+        etiketler.update(sonuc["etiketler"])
+    return {"tamam": True, "kalan": kalan, "etiketler": {dosya_id: etiketler}, "degisen_etiketler": degisen}
+
+
+def yedek_oku(dosya_id):
+    yedekler = belgeler.json_oku(belgeler.yedek_yolu(dosya_id))
+    return [] if yedekler is None else yedekler
+
+
+def eski_havuz(yedek, simdiki):
+    """The pool from before this merge; people learned after it are kept."""
+    once, sonra = yedek["once"], yedek["sonra"]
+    birlesen = {kok(k[0]) for k in once + sonra}
+    return once + [k for k in simdiki if kok(k[0]) not in birlesen]
+
+
+def eskiye_don(dosya_id, kayitlar):
+    hazir, son = yeniden_gizle(dosya_id, kayitlar)
+    havuz_ve_belgeler_yaz(dosya_id, hazir, son)
+    return hazir
+
+
+def yarimi_geri_al(dosya_id):
+    """A merge that was cut off (bitti: False) is taken back. Old records without the field are complete."""
+    yedekler = yedek_oku(dosya_id)
+    if not yedekler or yedekler[-1].get("bitti", True):
+        return
+    once = yedekler[-1]["once"]
+    simdiki = belgeler.havuz_kayitlari(dosya_id)
+    # a merge leaves an empty value behind: without a new one the pool was never switched
+    degisti = any(k[3] == "" and k not in once for k in simdiki)
+    eskiye_don(dosya_id, eski_havuz(yedekler[-1], simdiki) if degisti else simdiki)
+    belgeler.json_yaz(belgeler.yedek_yolu(dosya_id), yedekler[:-1])
+
+
+def yarim_birlestirmeleri_geri_al():
+    """At the start of the program. After an error everything waits for the next start."""
+    try:
+        adlar = os.listdir(belgeler.asillar())
+    except OSError:
+        return
+    for ad in adlar:
+        uyan = re.fullmatch(r"havuz_([A-Za-z0-9_-]+)_yedek\.json", ad)
+        if not uyan:
+            continue
         try:
-            havuz_ve_belgeler_yaz(dosya_id, hazir, son)
-        except OSError:
-            belgeler.json_yaz(belgeler.yedek_yolu(dosya_id), yedekler)
-            raise
-        etiketler = {}
-        for _, sonuc in hazir:
-            etiketler.update(sonuc["etiketler"])
-        return {"tamam": True, "kalan": kalan, "etiketler": {dosya_id: etiketler}, "degisen_etiketler": degisen}
+            with KILIT, belgeler.KILIT:
+                yarimi_geri_al(uyan[1])
+        except Exception:  # no traceback with private text
+            pass
 
 
 def birlestirme_geri_al(dosya_id):
     """Puts the pool from before the last merge back. People learned after it are kept."""
     try:
         with KILIT, belgeler.KILIT:
-            yedekler = belgeler.json_oku(belgeler.yedek_yolu(dosya_id))
+            yarimi_geri_al(dosya_id)
+            yedekler = yedek_oku(dosya_id)
             if not yedekler:
                 return {"tamam": False, "hata": "yok"}
-            once, sonra = yedekler[-1]["once"], yedekler[-1]["sonra"]
-            birlesen = {kok(k[0]) for k in once + sonra}
-            yeniler = [k for k in belgeler.havuz_kayitlari(dosya_id) if kok(k[0]) not in birlesen]
-            hazir, son = yeniden_gizle(dosya_id, once + yeniler)
-            havuz_ve_belgeler_yaz(dosya_id, hazir, son)
+            hazir = eskiye_don(dosya_id, eski_havuz(yedekler[-1], belgeler.havuz_kayitlari(dosya_id)))
             belgeler.json_yaz(belgeler.yedek_yolu(dosya_id), yedekler[:-1])
             etiketler = {}
             for _, sonuc in hazir:
