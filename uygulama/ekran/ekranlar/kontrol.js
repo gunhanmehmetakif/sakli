@@ -57,7 +57,7 @@
     belge = taraniyor || b.durum === "bekliyor" ? b : structuredClone(b);
     if (b.durum === "bekliyor" && !metinYok(b) && kelimeleriGizle(belge)) { if (b.gercek) metinKaydet(b.id); kaydet(); }
     gercekHal = false; acikTurler = new Set(["İsim"]); cizilen = gelen = null; kalanAcik = ""; istek++;
-    kok.innerHTML = `<div class="kontrol"><section class="masa" id="kontrolMasa"><div class="belge-bas">${bicimIm(belge.bicim)}<div><h1>${kac(belge.ad)}</h1><small id="kSatir"></small></div><div class="ikili" id="gorunum" role="group" aria-label="Belgenin görünümü"><button data-gercek="0" aria-pressed="true">Yapay zekâya giden</button><button data-gercek="1" aria-pressed="false">Gerçek hali</button></div></div><article class="kagit" id="kKagit"></article></section><aside class="yan" id="kYan"></aside></div><div class="sec-kutu" id="kSec" hidden><button data-gizle="İsim">İsim olarak gizle</button><button data-gizle="Diğer">Başka bilgi olarak gizle</button></div>`;
+    kok.innerHTML = `<div class="kontrol"><section class="masa" id="kontrolMasa"><div class="belge-bas">${bicimIm(belge.bicim)}<div><h1>${kac(belge.ad)}</h1><small id="kSatir"></small></div><div class="ikili" id="gorunum" role="group" aria-label="Belgenin görünümü"><button data-gercek="0" aria-pressed="true">Yapay zekâya giden</button><button data-gercek="1" aria-pressed="false">Gerçek hali</button></div>${aramaDugmesi('id="kAra"')}</div><article class="kagit" id="kKagit"></article></section><aside class="yan" id="kYan"></aside></div><div class="sec-kutu" id="kSec" hidden><button data-gizle="İsim">İsim olarak gizle</button><button data-gizle="Diğer">Başka bilgi olarak gizle</button></div>`;
     tikla = e => olay(e); kok.addEventListener("click", tikla);
     sec = e => { if (!$("#kSec")?.contains(e.target)) setTimeout(secimBak); }; document.addEventListener("mouseup", sec); document.addEventListener("keyup", sec);
     if (taraniyor) return taramaEkrani();
@@ -69,7 +69,7 @@
 
   // ---------- a real scan: only its progress is shown ----------
   function taramaEkrani() {
-    $("#gorunum").hidden = true; $("#kKagit").hidden = true;
+    $("#gorunum").hidden = $("#kAra").hidden = true; $("#kKagit").hidden = true;
     if (belge.durum === "hata") {
       $("#kSatir").textContent = "Tarama yapılamadı";
       $("#kYan").innerHTML = `<div class="yan-ic"><div class="ozet">${mimDurus(84)}<div><h2 tabindex="-1">Tarama başlamadı, belge eklenmedi.</h2><p>Taranmamış belge yapay zekâya gönderilmez.</p></div></div></div><div class="yan-alt"><div class="yan-dugme"><button class="dugme ikincil" data-is="vazgec">Belgeyi ekleme</button><button class="dugme ana" data-is="yeniden">Yeniden dene</button></div></div>`;
@@ -102,6 +102,7 @@
     const benim = mim;
     await Promise.race([mim.yap("tara", { hedefler: yerler, her: kapa }), bekle(2600)]);
     yerler.forEach(bitir);
+    aramaKur();
     if (mim === benim && masa.isConnected) mim.eve();
   }
 
@@ -109,7 +110,7 @@
   async function tara() {
     const is = tarama = {}, kagit = $("#kKagit"), toplam = belge.sayfa;
     history.replaceState(null, "", "#kontrol?belge=" + belge.id);       // a reload must not scan again
-    $("#gorunum").hidden = true; $("#kSatir").textContent = "Bu bilgisayarda taranıyor";
+    $("#gorunum").hidden = $("#kAra").hidden = true; $("#kSatir").textContent = "Bu bilgisayarda taranıyor";
     kagit.innerHTML = belge.metin.map(m => { const h = kac(m.replace(/^# /, "")).replace(DEGER, (_, t, d) => `<span class="bulunan" data-tur="${t}">${d}</span>`); return m.startsWith("# ") ? `<h3>${h}</h3>` : `<p>${h}</p>`; }).join("");
     $("#kYan").innerHTML = `<div class="yan-ic"><div class="ozet">${mimDurus(84)}<div><h2 tabindex="-1">${kac(belge.ad)} taranıyor.</h2><p>Bu bilgisayarda, internete çıkmadan.</p></div></div><div class="ilerleme" role="progressbar" aria-label="Tarama" aria-valuemin="0" aria-valuemax="${toplam}"><i style="width:0"></i></div><p id="tSayi" role="status"></p></div><div class="yan-alt"><button class="dugme ikincil" data-is="durdur">Taramayı durdur</button></div>`;
     const yerler = $$(".bulunan", kagit), sayi = s => { if (!$("#tSayi")) return; $("#tSayi").textContent = `${s} / ${toplam} sayfa`; $(".ilerleme").setAttribute("aria-valuenow", s); $(".ilerleme i").style.width = 100 * s / toplam + "%"; };
@@ -122,7 +123,7 @@
     await hareket; yerler.forEach(kapa);
     if (is !== tarama || !kagit.isConnected) return;
     tarama = null; mim.eve(); await bekle(150); if (!kagit.isConnected) return;
-    $("#gorunum").hidden = false; cizilen = null; yenile(); $("#kBaslik").focus({ preventScroll: true });
+    $("#gorunum").hidden = $("#kAra").hidden = false; cizilen = null; yenile(); $("#kBaslik").focus({ preventScroll: true });
   }
 
   // ---------- look and change ----------
@@ -139,6 +140,7 @@
     else $("#kSatir").textContent = sayfaSayisi(belge);
     const liste = bilgiler(belge), etiket = etiketHaritasi(liste), gizli = liste.filter(b => b.gizli), acik = liste.filter(b => !b.gizli), okunamadi = metinYok(belge);
     kagitCiz(etiket);
+    aramaKur();
     for (const b of $$("#gorunum button")) b.setAttribute("aria-pressed", (b.dataset.gercek === "1") === gercekHal);
     const yan = $("#kYan .yan-ic"), y = yan?.scrollTop || 0, turler = [...new Set(liste.map(b => b.tur))];
     const baslik = okunamadi ? "Bu belgenin metni okunamadı" : liste.length ? gizli.length + " bilgi gizli" : "Gizlenecek bilgi bulunamadı.";
@@ -294,5 +296,5 @@
     if (dosyaId) git("dosya", { id: dosyaId, belge: eski.id }); else git("belgeler");
     haber((yeniGizli ? "Kaydedildi. Önceki sohbetlerde bu bilgi açık gitmiş olabilir." : eski.acik.length ? "Kaydedildi. Gösterilen bilgi bundan sonra açık gider." : "Kaydedildi.") + ek);
   }
-  EKRANLAR.kontrol = { baslik: "Kontrol", ciz, taramaCiz, tarandi, kapat() { tarama = null; istek++; clearInterval(sayac); mim?.kapat(); mim = null; if (tikla) $("#ekran").removeEventListener("click", tikla); document.removeEventListener("mouseup", sec); document.removeEventListener("keyup", sec); } };
+  EKRANLAR.kontrol = { baslik: "Kontrol", ciz, taramaCiz, tarandi, kapat() { tarama = null; istek++; clearInterval(sayac); mim?.kapat(); mim = null; if (tikla) $("#ekran").removeEventListener("click", tikla); document.removeEventListener("mouseup", sec); document.removeEventListener("keyup", sec); aramaTemizle(); } };
 }

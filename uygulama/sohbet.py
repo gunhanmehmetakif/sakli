@@ -51,7 +51,7 @@ Hiçbir dosyayı kendin değiştiremezsin. Bir iş istediğinde cevabında ayrı
 birini yaz; uygulama yapar ya da avukata sorar. Sonucu sana sonraki mesajda bildirilir. Sonucu gelmeyen istek onay
 bekliyordur: avukata "onayınızı bekliyor" de, yapıldı deme.
 ⟦{"is": "not", "tur": "olay", "metin": "...", "bag": ["<kimlik>"]}⟧  tahtaya not ekle; tur: kisi, olay, delil, sure ya da soru
-  bag (en çok 3): notun dayandığı belge ya da ilgili not; aynı cevapta eklediğin ilk not için "not:1", ikincisi için
+  bag: notun dayandığı belge ya da en ilgili not; çoğunlukla tek kimlik yeter, ipler karışmasın (en çok 3); aynı cevapta eklediğin ilk not için "not:1", ikincisi için
   "not:2". İlgili bir şey yoksa bag yazma. Bağlanan not için ayrıca bagla isteme.
 ⟦{"is": "not_degistir", "not": "<not kimliği>", "metin": "..."}⟧
 ⟦{"is": "not_sil", "not": "<not kimliği>"}⟧

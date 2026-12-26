@@ -10,6 +10,8 @@ import threading
 import time
 import uuid
 
+import docx
+
 from sansurleme.maskeleme import anahtar, bos_havuz, kimlik as deger_kimligi, kok
 from sansurleme.word_dosyasi import metinden_word
 
@@ -18,6 +20,7 @@ from . import belgeler, kayit, mesaj
 KILIT = threading.RLock()  # one change of a document at a time
 YAKINLIK = 2  # lines: the AI may count a little wrong
 XML_DISI = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")  # Word cannot hold these
+BASLIK_SATIRI = re.compile(r"^(#{1,6}) +")
 
 
 # ---- yer bulma ----
@@ -209,6 +212,52 @@ def duzenlenmis_indir(belge_id, dosya_id, gizli, yer_sor):
         shutil.move(gecici, hedef)
         return {"tamam": True, "ad": os.path.basename(hedef)}
     except Exception:
+        return {"tamam": False, "hata": "yazilamadi"}
+
+
+def taslak_word(metin, yol):
+    """"# " starts a heading, **words** are bold; the stars are not written."""
+    belge = docx.Document()
+    for satir in metin.split("\n"):
+        baslik = BASLIK_SATIRI.match(satir)
+        if baslik:
+            paragraf = belge.add_heading(level=len(baslik[1]))
+            satir = satir[baslik.end():]
+        else:
+            paragraf = belge.add_paragraph()
+        for sira, parca in enumerate(satir.split("**")):
+            if parca:
+                paragraf.add_run(parca).bold = True if sira % 2 else None
+    belge.core_properties.subject = "Taslak"
+    belge.save(yol)
+
+
+def taslak_indir(satirlar, dosya_id, gizli, yer_sor):
+    """A draft of the chat as a new Word file. Its text comes from the screen; no record changes."""
+    try:
+        satirlar = [XML_DISI.sub("", satir) for satir in satirlar]
+        if gizli:
+            with belgeler.KILIT:
+                havuz, _ = belgeler.havuz_oku(dosya_id)
+            sonuc = belgeler.gizle(satirlar, [], havuz)
+            # checked without the stars, as it will be read: a name must not pass cut by them
+            deger = belgeler.acik_kalan(sonuc["metin"].replace("**", ""), havuz, sonuc["acilanlar"])
+            if deger is not None:
+                return {"tamam": False, "hata": "acik_kaldi", "deger": deger}
+            metin = sonuc["metin"]
+        else:
+            metin = belgeler.coz(satirlar)[0]
+        hedef = yer_sor("Taslak.docx", ".docx")  # the name of a draft may hold a person's name
+        if not hedef:
+            return {"tamam": False, "vazgecildi": True}
+        if not hedef.lower().endswith(".docx"):
+            hedef += ".docx"
+        os.makedirs(belgeler.asillar(), exist_ok=True)
+        gecici = os.path.join(belgeler.asillar(), "taslak.docx")
+        taslak_word(metin, gecici)
+        shutil.move(gecici, hedef)
+        return {"tamam": True, "ad": os.path.basename(hedef)}
+    except Exception:  # no traceback with private text
         return {"tamam": False, "hata": "yazilamadi"}
 
 

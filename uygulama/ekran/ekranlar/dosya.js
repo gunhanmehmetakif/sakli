@@ -81,6 +81,7 @@
     clearInterval(saatci);
     if (kok) kok.onclick = kok.oninput = kok.onkeydown = null;
     removeEventListener("keydown", tahtaTus);
+    aramaTemizle();
   }
 
   // ---------- open document ----------
@@ -97,7 +98,7 @@
   function belgeHtml() {
     const g = h().gercek, satir = belgeSatiri();
     const sayfa = sayfaSayisi(acikBelge);
-    return `<section class="belge-goster" id="belgeGoster" aria-label="${kac(acikBelge.ad)}"><div class="belge-bas">${bicimIm(acikBelge.bicim)}<div><h2>${kac(acikBelge.ad)}</h2><small>${bilgiler(acikBelge).filter(b => b.gizli).length} bilgi gizli${sayfa ? ", " + sayfa : ""}${acikBelge.ornek ? ", örnek belge" : ""}</small></div><div class="ikili" role="group" aria-label="Belgenin görünümü"><button data-is="giden" aria-pressed="${!g}">Yapay zekâya giden</button><button data-is="gercek" aria-pressed="${g}">Gerçek hali</button></div>${d.arsiv ? "" : `<button class="dugme ikincil kucuk" data-is="gizlenenler">Gizlenenleri düzenle</button>`}<button class="dugme kare" data-is="tahta" aria-label="Belgeyi kapat">${im("kapat")}</button></div>
+    return `<section class="belge-goster" id="belgeGoster" aria-label="${kac(acikBelge.ad)}"><div class="belge-bas">${bicimIm(acikBelge.bicim)}<div><h2>${kac(acikBelge.ad)}</h2><small>${bilgiler(acikBelge).filter(b => b.gizli).length} bilgi gizli${sayfa ? ", " + sayfa : ""}${acikBelge.ornek ? ", örnek belge" : ""}</small></div><div class="ikili" role="group" aria-label="Belgenin görünümü"><button data-is="giden" aria-pressed="${!g}">Yapay zekâya giden</button><button data-is="gercek" aria-pressed="${g}">Gerçek hali</button></div>${d.arsiv ? "" : `<button class="dugme ikincil kucuk" data-is="gizlenenler">Gizlenenleri düzenle</button>`}${acikBelge.bicim === "taslak" && KOPRU?.taslak_indir ? `<button class="dugme ikincil kucuk" data-is="wordIndir">Word olarak indir</button>` : ""}${aramaDugmesi()}<button class="dugme kare" data-is="tahta" aria-label="Belgeyi kapat">${im("kapat")}</button></div>
       <div class="degisiklikler" id="degisiklikler" data-belge="${acikBelge.id}"></div><div class="serit uyari fark-serit" id="farkSerit" hidden></div>
       <article class="kagit" id="belgeKagit">${metinYok(acikBelge) ? "<p>Bu belgenin metni okunamadı.</p>" : parcaKutulari(parcalar(acikBelge.metin, satir))}</article></section>`;
   }
@@ -105,6 +106,7 @@
   function belgeSusle() {
     farklariCiz(d, acikBelge, belgeSatiri());
     degisiklikleriCiz(acikBelge.id);
+    aramaKur();
   }
   function belgeOlaylari() { $("#alan").querySelectorAll("[data-dar]").forEach(b => { b.onclick = () => { h().dar = b.dataset.dar; $("#alan").dataset.dar = b.dataset.dar; $$(".dar-secim button").forEach(x => x.setAttribute("aria-pressed", x === b)); kutu.yenile(); }; }); }
 
@@ -415,8 +417,9 @@
   }
   const modeli = () => MODELLER[sohbet().model] ? sohbet().model : VERI.ayarlar.model;
   function sohbetCiz(altaIn = true) {
-    const s = sohbet(), l = $("#liste"); if (!l) return; const belgeVar = dosyaBelgeleri(d.id).length, gercekli = gercekVar(d.id), canli = gercekSohbet(d);
-    const bosYazi = canli ? (belgeVar ? "Belge hazır. Ne öğrenmek istersiniz?" : "Olanı anlatın ya da bir belge ekleyin.") : belgeVar && gercekli ? "Gerçek sohbet sonraki sürümde." : belgeVar ? "Belge hazır. Ne öğrenmek istersiniz?" : "Gerçek sohbet sonraki sürümde. Uydurma bir belge ekleyip hazır sorularını deneyebilirsiniz.";
+    const s = sohbet(), l = $("#liste"); if (!l) return; const belgeVar = dosyaBelgeleri(d.id).length, canli = gercekSohbet(d);
+    const bosYazi = belgeVar ? "Belge hazır. Ne öğrenmek istersiniz?" : canli ? "Olanı anlatın ya da bir belge ekleyin."
+      : `${d.ornek ? "Bu örnek dosyada yalnız hazır sorular cevaplanır." : "Sohbet yalnız uygulamada çalışır."} Uydurma bir belge ekleyip hazır sorularını deneyebilirsiniz.`;
     const n = new Set(dosyaBelgeleri(d.id).flatMap(b => bilgiler(b).filter(x => x.gizli).map(x => x.deger))).size;
     $("#sohbetAd").textContent = s.ad; $("#sohbetAd").title = s.ad; $("#model").textContent = MODELLER[modeli()].split(",")[0];
     $("#dolu").innerHTML = `<i style="--d:${s.dolu}%"></i>%${s.dolu}`; $("#dolu").title = `Yapay zekânın belleği %${s.dolu} dolu`;
@@ -684,7 +687,12 @@
     kaydet(); sohbetCiz(); bekleyeniCiz(); haber("Sohbet silindi.", () => { dosya.sohbetler.splice(i, 0, s); dosya.acikSohbet = s.id; degisti(); });
   }
   function adDegistir() { pencere({ baslik: "Dosyanın adı", govde: alan("Ad", `<input class="girdi" name="ad" value="${kac(d.ad)}" autocomplete="off">`) + alan("Dosya numarası (isteğe bağlı)", `<input class="girdi" name="no" value="${kac(d.no)}" autocomplete="off">`), dugmeler: [{ yazi: "Vazgeç" }, { yazi: "Kaydet", sinif: "ana", is: f => { const ad = f.ad.value.trim(); if (!ad) return alanHatasi(f.ad, "Dosyaya bir ad yazın."); d.ad = ad; d.kisa = ad.split(/[ ,]/)[0]; d.no = f.no.value.trim(); degisti(); haber("Kaydedildi."); } }] }); }
-  function belgeYuz(g) { h().gercek = g; const y = $("#belgeGoster").scrollTop; $("#belgeGoster").outerHTML = belgeHtml(); belgeSusle(); $("#belgeGoster").scrollTop = y; }
+  function belgeYuz(g) {
+    h().gercek = g;
+    const y = $("#belgeGoster").scrollTop, ariyor = document.activeElement?.matches(".belge-ara input");
+    $("#belgeGoster").outerHTML = belgeHtml(); belgeSusle(); $("#belgeGoster").scrollTop = y;
+    const kutu = ariyor && $(".belge-ara input"); if (kutu) { kutu.focus(); kutu.setSelectionRange(kutu.value.length, kutu.value.length); }
+  }
   const belgeAc = (id, satir) => git("dosya", { id: d.id, belge: id, ...(satir ? { satir } : {}) });
   function olay(e) {
     const b = e.target.closest("[data-is]"), o = e.target.closest(".oge"), s = e.target.closest("[data-soru]"), k = e.target.closest("[data-kaynak]");

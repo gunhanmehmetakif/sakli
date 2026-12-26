@@ -189,13 +189,15 @@ function degisiklikleriCiz(belgeId) {
   if (d) d.ontoggle = () => { DEGISIKLIK_ACIK = d.open; };
 }
 
-// ---------- the changed document as a new Word file ----------
+// ---------- the changed document or a draft as a new Word file ----------
 function wordPenceresi(b, dosyaId) {
-  pencere({ baslik: "Word olarak indir", govde: `<p>Değişmiş metin yeni bir Word dosyasına yazılır. Asıl dosyanız değişmez.</p>`,
+  const ne = b.bicim === "taslak" ? "Taslak yeni bir Word dosyasına yazılır." : "Değişmiş metin yeni bir Word dosyasına yazılır. Asıl dosyanız değişmez.";
+  pencere({ baslik: "Word olarak indir", govde: `<p>${ne}</p>`,
     dugmeler: [{ yazi: "Vazgeç" }, { yazi: "Gerçek adlarla", sinif: "ikincil", is: () => { wordIndir(b, dosyaId, false); } }, { yazi: "Gizlenmiş", sinif: "ana", is: () => { wordIndir(b, dosyaId, true); } }] });
 }
 async function wordIndir(b, dosyaId, gizli) {
-  const r = await cagir("duzenlenmis_indir", b.id, dosyaId, gizli);
+  // a draft lives only in the record of the screen: its lines are sent along
+  const r = b.bicim === "taslak" ? await cagir("taslak_indir", b.ad, b.metin, dosyaId, gizli) : await cagir("duzenlenmis_indir", b.id, dosyaId, gizli);
   if (r?.vazgecildi) return;
   if (!r?.tamam) return haber(r?.hata === "acik_kaldi" ? "Bir bilgi açık kalacaktı, dosya yazılmadı." : "Dosya yazılamadı. Yeniden deneyin.");
   haber(`İndirildi: ${r.ad}. ${gizli ? "Paylaşmadan önce açıp bakın." : "İçinde gerçek adlar var."}`);

@@ -499,3 +499,18 @@ button.gun-kayit:hover { background: var(--vurgu-zemin); }
 .istek-kart p { margin: var(--b2) 0; overflow-wrap: anywhere; }
 .istek-satiri { margin-top: var(--b2); font-size: var(--boy-14); color: var(--soluk); overflow-wrap: anywhere; }
 .ozet summary { cursor: pointer; color: var(--vurgu); font-size: var(--boy-14); }
+
+/* search in the open document: the box stays on top while the paper moves */
+.belge-ara { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: var(--b1); width: fit-content; max-width: 100%; margin: 0 max(0px, calc((100% - 780px) / 2)) var(--b3) auto; padding: var(--b1) var(--b1) var(--b1) var(--b2); background: var(--kagit); border-radius: var(--kose); box-shadow: var(--golge-3); }
+.belge-ara .girdi { flex: 1 1 200px; width: 200px; min-width: 0; min-height: 32px; padding-block: var(--b1); }
+.belge-ara [role=status] { flex: none; min-width: 64px; text-align: center; font-size: var(--boy-13); font-variant-numeric: tabular-nums; }
+::highlight(belge-ara) { background-color: #ffd95e; color: #17223b; }
+::highlight(belge-ara-etkin) { background-color: #b3400a; color: #ffffff; }
+
+/* a narrow window: the calendar takes the whole width, the two lists stand side by side under it */
+@media (max-width: 900px) {
+  .ana-sayfa .orta { height: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 280px 320px; }
+  #takvim { grid-column: 1 / -1; grid-row: 1; }
+  #takvim .takvim-ic { grid-template-columns: minmax(0, 1.4fr) minmax(212px, 1fr); grid-template-rows: minmax(0, 1fr); gap: var(--b4); }
+  .gun-detay { padding: 0 0 0 var(--b4); border-top: 0; border-left: 1px solid var(--cizgi); }
+}

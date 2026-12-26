@@ -324,6 +324,51 @@ class OkunamayanDosyaTesti(BelgeTaban):
         self.assertFalse(self.sohbet_kaydi.exists())
 
 
+class TaslakTesti(BelgeTaban):
+    SATIRLAR = ["# Taslak", f"Sayın {{İsim|{AD}}}, **önemli** ihtar.", "## Sonuç", "Ek ｛not｝."]
+
+    def indir(self, gizli, satirlar=None, ad="Taslak.docx"):
+        hedef = self.veri / ad
+        self.istenen = []
+
+        def sor(oneri, uzanti):
+            self.istenen.append(oneri)
+            return str(hedef) if ad else None
+
+        sonuc = degisiklik.taslak_indir(satirlar or self.SATIRLAR, "d1", gizli, sor)
+        return sonuc, hedef
+
+    def test_gizli_word_baslik_ve_kalin(self):
+        sonuc, hedef = self.indir(True)
+        self.assertEqual(sonuc, {"tamam": True, "ad": "Taslak.docx"})
+        self.assertEqual(self.istenen, ["Taslak.docx"])
+        p = docx.Document(str(hedef)).paragraphs
+        self.assertEqual([x.text for x in p], ["Taslak", "Sayın [İSİM_1], önemli ihtar.", "Sonuç", "Ek {not}."])
+        self.assertEqual([p[0].style.name, p[2].style.name], ["Heading 1", "Heading 2"])
+        self.assertEqual([r.text for r in p[1].runs if r.bold], ["önemli"])
+
+    def test_gercek_adlarla_kayit_degismez(self):
+        once = anlik(self.veri / "asillar")
+        sonuc, hedef = self.indir(False)
+        self.assertTrue(sonuc["tamam"])
+        self.assertEqual(docx.Document(str(hedef)).paragraphs[1].text, f"Sayın {AD}, önemli ihtar.")
+        self.assertEqual(anlik(self.veri / "asillar"), once)
+
+    def test_acik_kalan_yazilmaz(self):
+        ilk, soyad = AD.split()
+        for satir in (f"{AD} geldi.", f"**{ilk}** {soyad} geldi."):
+            with mock.patch.object(belgeler, "gizle", return_value={"metin": satir, "acilanlar": []}):
+                sonuc, hedef = self.indir(True, [satir])
+            self.assertEqual(sonuc["hata"], "acik_kaldi", satir)
+            self.assertFalse(hedef.exists())
+            self.assertEqual(self.istenen, [])
+
+    def test_vazgecince_dosya_yok(self):
+        sonuc, hedef = self.indir(True, ad="")
+        self.assertEqual(sonuc, {"tamam": False, "vazgecildi": True})
+        self.assertFalse((self.veri / "asillar" / "taslak.docx").exists())
+
+
 class OgrenilenTesti(BelgeTaban):
     def test_listele_duzelt_sil(self):
         self.sor('⟦{"is": "ogren", "metin": "bilgi"}⟧')

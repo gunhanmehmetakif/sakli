@@ -267,6 +267,10 @@ class Kopru:
     def duzenlenmis_indir(self, belgeId, dosyaId, gizli):
         return degisiklik.duzenlenmis_indir(belgeId, dosyaId, gizli, self._kayit_yeri_sor)
 
+    def taslak_indir(self, ad, satirlar, dosyaId, gizli):
+        """A draft made in the chat. `ad` is not used: a name in it must not reach the file."""
+        return degisiklik.taslak_indir(satirlar, dosyaId, gizli, self._kayit_yeri_sor)
+
     def birlestirme_geri_al(self, dosyaId):
         return self._sohbet.birlestirme_geri_al(dosyaId)
 

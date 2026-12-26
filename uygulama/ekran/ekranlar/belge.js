@@ -229,3 +229,136 @@ async function dosyalariYaz(b, liste) {
   const ek = onayUygula(r); kaydet();
   return { ek };
 }
+
+// ---------- finding words in the open document (file screen and check screen) ----------
+// The paper is not changed: the matches are painted with the CSS Custom Highlight API.
+const ARAMA = { acik: false, yazi: "", sira: 0, yerler: [], bekle: 0 };
+const ARAMA_BEKLEME = 150;          // ms after the last key
+const aramaKagidi = () => $("#kAra")?.hidden ? null : $("#belgeKagit, #kKagit");       // hidden while a scan runs
+const aramaDugmesi = (ek = "") => `<button type="button" class="dugme kare" data-ara="ac" ${ek} aria-label="Belgede ara" title="Belgede ara (Ctrl F)">${im("ara")}</button>`;
+// I, ı, İ and i are one letter for a search; the length of the text stays the same
+const aramaSade = s => s.replace(/[İI]/g, "i").toLowerCase().replace(/ı/g, "i");
+
+// the text of one line with its text nodes; of a waiting change only the line as it is now
+function satirMetni(satir) {
+  const kok = satir.matches(".fark-yeri") ? $(".cikan span", satir) : satir;
+  const gez = document.createTreeWalker(kok, NodeFilter.SHOW_TEXT), dugumler = [], baslar = [];
+  let metin = "";
+  while (gez.nextNode()) { dugumler.push(gez.currentNode); baslar.push(metin.length); metin += gez.currentNode.data; }
+  return { dugumler, baslar, metin };
+}
+// a match may run over several text nodes (a label in the middle of the words)
+function aramaBul(kagit, yazi) {
+  const l = [], aranan = aramaSade(yazi);
+  for (const satir of $$(".parca > *", kagit)) {
+    const s = satirMetni(satir), metin = aramaSade(s.metin);
+    let ilk = 0;
+    for (let i = metin.indexOf(aranan); i >= 0; i = metin.indexOf(aranan, i + aranan.length)) {
+      while (ilk + 1 < s.dugumler.length && s.baslar[ilk + 1] <= i) ilk++;
+      let son = ilk;
+      while (son + 1 < s.dugumler.length && s.baslar[son + 1] < i + aranan.length) son++;
+      l.push(new StaticRange({ startContainer: s.dugumler[ilk], startOffset: i - s.baslar[ilk], endContainer: s.dugumler[son], endOffset: i + aranan.length - s.baslar[son] }));
+    }
+  }
+  return l;
+}
+function aramaTemizle() {
+  CSS.highlights.delete("belge-ara");
+  CSS.highlights.delete("belge-ara-etkin");
+}
+// the screen follows the active match; a far piece gets its real height only when it is drawn
+function aramaKaydir(yer) {
+  const aralik = new Range(), e = yer.startContainer.parentElement;
+  aralik.setStart(yer.startContainer, yer.startOffset); aralik.setEnd(yer.endContainer, yer.endOffset);
+  const kaydir = () => {
+    if (!e.isConnected) return;
+    e.scrollIntoView({ block: "center" });
+    const masa = e.closest(".belge-goster, .masa"), alan = getComputedStyle(masa).overflowY === "visible" ? $("#ekran") : masa;
+    alan.scrollTop += aralik.getBoundingClientRect().top - alan.getBoundingClientRect().top - alan.clientHeight / 2;
+  };
+  kaydir(); requestAnimationFrame(kaydir);
+}
+// the count and the active match
+function aramaEtkin(goster) {
+  const n = ARAMA.yerler.length, yer = ARAMA.yerler[ARAMA.sira];
+  $(".belge-ara [role=status]").textContent = !ARAMA.yazi.trim() ? "" : n ? `${ARAMA.sira + 1} / ${n}` : "Bulunamadı";
+  for (const b of $$(".belge-ara [data-ara=geri], .belge-ara [data-ara=ileri]")) b.disabled = !n;
+  if (!yer) return CSS.highlights.delete("belge-ara-etkin");
+  const etkin = new Highlight(yer);
+  etkin.priority = 1;
+  CSS.highlights.set("belge-ara-etkin", etkin);
+  if (goster) aramaKaydir(yer);
+}
+function aramaYap(goster) {
+  clearTimeout(ARAMA.bekle); ARAMA.bekle = 0;
+  const kagit = aramaKagidi();
+  if (!ARAMA.acik || !kagit || !$(".belge-ara")) return;
+  aramaTemizle();
+  ARAMA.yerler = ARAMA.yazi.trim() ? aramaBul(kagit, ARAMA.yazi) : [];
+  ARAMA.sira = Math.max(0, Math.min(ARAMA.sira, ARAMA.yerler.length - 1));
+  const hepsi = new Highlight();
+  for (const yer of ARAMA.yerler) hepsi.add(yer);
+  CSS.highlights.set("belge-ara", hepsi);
+  aramaEtkin(goster);
+}
+function aramaGit(yon) {
+  if (ARAMA.bekle) return aramaYap(true);           // Enter right after typing shows the first one
+  const n = ARAMA.yerler.length;
+  if (!n) return;
+  ARAMA.sira = (ARAMA.sira + yon + n) % n;
+  aramaEtkin(true);
+}
+// puts the box back after the document is drawn again, and searches the new text
+function aramaKur() {
+  const kagit = aramaKagidi();
+  if (!ARAMA.acik || !kagit) return;
+  if (!$(".belge-ara")) {
+    const kare = (is, ikonAdi, yazi) => `<button type="button" class="dugme kare kucuk" data-ara="${is}" aria-label="${yazi}" title="${yazi}">${im(ikonAdi, 18)}</button>`;
+    $(".belge-bas", kagit.parentElement).insertAdjacentHTML("afterend", `<div class="belge-ara" role="search"><input class="girdi" type="text" placeholder="Belgede ara" aria-label="Belgede ara" autocomplete="off" value="${kac(ARAMA.yazi)}"><span role="status"></span>${kare("geri", "yukari", "Önceki")}${kare("ileri", "asagi", "Sonraki")}${kare("kapat", "kapat", "Aramayı kapat")}</div>`);
+  }
+  aramaYap(false);
+}
+function aramaAc() {
+  if (!aramaKagidi()) return;
+  if (!aramaKagidi().offsetWidth) $("[data-dar=belge]")?.click();        // narrow window, the talk is in front
+  const yeni = !ARAMA.acik;
+  ARAMA.acik = true;
+  aramaKur();
+  const kutu = $(".belge-ara input");
+  kutu.focus(); kutu.select();
+  if (yeni) aramaYap(true);
+}
+function aramaSil() {
+  clearTimeout(ARAMA.bekle);
+  Object.assign(ARAMA, { acik: false, yazi: "", sira: 0, yerler: [], bekle: 0 });
+  $(".belge-ara")?.remove();
+  aramaTemizle();
+}
+function aramaKapat() {
+  aramaSil();
+  $("[data-ara=ac]")?.focus();
+}
+addEventListener("hashchange", aramaSil);           // another screen or document; a redraw keeps the search
+addEventListener("click", e => {
+  const is = e.target.closest?.("[data-ara]")?.dataset.ara;
+  if (is === "ac") aramaAc();
+  if (is === "geri") aramaGit(-1);
+  if (is === "ileri") aramaGit(1);
+  if (is === "kapat") aramaKapat();
+});
+addEventListener("input", e => {
+  if (!e.target.closest?.(".belge-ara")) return;
+  ARAMA.yazi = e.target.value; ARAMA.sira = 0;
+  clearTimeout(ARAMA.bekle); ARAMA.bekle = setTimeout(() => aramaYap(true), ARAMA_BEKLEME);
+});
+addEventListener("keydown", e => {
+  if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === "f") {
+    if (!aramaKagidi() || $("dialog[open]")) return;
+    e.preventDefault();
+    return aramaAc();
+  }
+  if (!ARAMA.acik || $("dialog[open], .menu.acilan")) return;
+  if (e.key === "Enter" && e.target.matches?.(".belge-ara input")) { e.preventDefault(); aramaGit(e.shiftKey ? -1 : 1); }
+  const belgede = e.target === document.body || e.target.closest?.(".belge-ara, #belgeGoster, #kontrolMasa");
+  if (e.key === "Escape" && belgede && !e.defaultPrevented) { e.preventDefault(); aramaKapat(); }
+});

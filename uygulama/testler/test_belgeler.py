@@ -507,7 +507,7 @@ class HizliKopruTesti(Taban):
                                  "tarama_durdur", "belge_sil", "tarama_yeniden", "metinler", "metin_yaz", "etiketle",
                                  "onayla", "dosya_sil", "belge_indir", "hazirlik", "mesaj_hazirla", "sohbet_gonder",
                                  "sohbet_durdur", "sohbet_sil", "sohbet_ozetle", "istek_sonucu", "claude_durumu",
-                                 "claude_baglan", "degisiklik_listesi", "degisiklik_geri_al", "duzenlenmis_indir",
+                                 "claude_baglan", "degisiklik_listesi", "degisiklik_geri_al", "duzenlenmis_indir", "taslak_indir",
                                  "birlestirme_geri_al", "ogrenilen_listesi", "ogrenilen_yaz", "ogrenilen_sil",
                                  "resim_sec", "resim_al", "resim_oku", "resim_sil", "resim_izni", "baglanti_ac",
                                  "hatirlatma_durumu", "kutuphane_oku", "kutuphane_yaz", "kutuphane_sil",
