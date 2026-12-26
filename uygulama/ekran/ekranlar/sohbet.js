@@ -296,18 +296,30 @@ function yaziHtml(metin, satirHtml, kaynakHtml = () => "") {
   return html.join("");
 }
 // the line numbers of a source count from 1, as Claude reads the file
-const kaynakAdi = k => belgeBul(k.belge).ad + (k.sayfa ? `, s. ${k.sayfa}` : "");
-const kaynakVeri = k => `data-kaynak="${kac(k.belge)}" data-satir="${Number(k.satir) || ""}"`;
+// a source is a line of a document ({belge}) or of a law of the library ({kanun})
+const kanunBul = id => VERI.kutuphane.find(k => k.id === id);
+const kaynakVar = k => k.kanun ? kanunBul(k.kanun)?.metin?.length >= k.satir : !!belgeBul(k.belge);
+// "İş Kanunu m. 17": the nearest article at or above the line, otherwise the line number
+function kanunKaynakAdi(k) {
+  const kanun = kanunBul(k.kanun), ad = kanun.ad.replace(/^\d+ /, "");
+  for (let i = k.satir - 1; i >= 0; i--) {
+    const m = kanun.metin[i].toLocaleLowerCase("tr").match(/^(ek |geçici )?madde (\d+(\/[a-zçğıöşü])?)/);
+    if (m) return `${ad} ${m[1] || ""}m. ${m[2].toLocaleUpperCase("tr")}`;
+  }
+  return `${ad}, satır ${k.satir}`;
+}
+const kaynakAdi = k => k.kanun ? kanunKaynakAdi(k) : belgeBul(k.belge).ad + (k.sayfa ? `, s. ${k.sayfa}` : "");
+const kaynakVeri = k => `${k.kanun ? `data-kanun-kaynak="${kac(k.kanun)}"` : `data-kaynak="${kac(k.belge)}"`} data-satir="${Number(k.satir) || ""}"`;
 function kaynakNo(m, n) {
   const k = m.kaynaklar?.[n];
-  return k && belgeBul(k.belge) ? `<button class="kaynak-no" ${kaynakVeri(k)} title="${kac(kaynakAdi(k))}" aria-label="Kaynak: ${kac(kaynakAdi(k))}">${n + 1}</button>` : "";
+  return k && kaynakVar(k) ? `<button class="kaynak-no" ${kaynakVeri(k)} title="${kac(kaynakAdi(k))}" aria-label="Kaynak: ${kac(kaynakAdi(k))}">${n + 1}</button>` : "";
 }
 const cevapGovdesi = (m, satirHtml) => yaziHtml(m.metin.join("\n\n"), satirHtml, n => kaynakNo(m, n));
 
 function kaynakSatiri(m) {
-  const liste = (m.kaynaklar || []).filter(k => belgeBul(k.belge));
+  const liste = (m.kaynaklar || []).filter(kaynakVar);
   const tek = liste.filter((k, i) => liste.findIndex(x => kaynakAdi(x) === kaynakAdi(k)) === i);
-  const dugmeler = tek.map(k => `<button class="dugme ikincil kucuk" ${kaynakVeri(k)}>${bicimIm(belgeBul(k.belge).bicim, 18)}${kac(kaynakAdi(k))}</button>`).join("");
+  const dugmeler = tek.map(k => `<button class="dugme ikincil kucuk" ${kaynakVeri(k)}>${k.kanun ? im("kutuphane", 18) : bicimIm(belgeBul(k.belge).bicim, 18)}${kac(kaynakAdi(k))}</button>`).join("");
   return `<div class="kaynaklar">${dugmeler}<small>${tek.length ? "Kaynağı açıp kontrol edin." : "Bu cevapta belge kaynağı yok."}</small></div>`;
 }
 // an answer that goes on by itself has no question of its own that could be asked again

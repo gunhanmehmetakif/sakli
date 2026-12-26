@@ -202,6 +202,19 @@ class CevapTesti(Taban):
         sohbet.YAPANLAR["birlestir"] = lambda *a: {"tamam": True, "kim": a[2]["a"]}
         self.assertEqual(self.sohbet.istek_sonucu("d1", "s1", istek["id"], "onay")["kim"], "[İSİM_1]")
 
+    def test_notun_bagi(self):
+        def bag(deger):
+            return '⟦' + json.dumps({"is": "not", "tur": "olay", "metin": "x", "bag": deger}) + '⟧'
+        cevap = [bag("b1"), bag(["not:1", "n:n4", "r:r1", "fazla"]), bag(["not:3", "not:0", "not:9", "not:x", "", True, {}]),
+                 bag({"a": 1}), bag(["not:1", "not:1", 7]), '⟦{"is": "not", "tur": "olay", "metin": "y"}⟧',
+                 '⟦{"is": "bagla", "a": "b1", "b": "n:n4", "bag": "b1"}⟧']
+        istekler = self.sor("\n".join(cevap))["istekler"]
+        ilk = "i:" + istekler[0]["id"]
+        self.assertEqual([i.get("bag") for i in istekler],
+                         [["b1"], [ilk, "n:n4", "r:r1"], None, None, [ilk, "7"], None, None])
+        self.assertEqual([i["is"] for i in istekler], ["not"] * 6 + ["bagla"])
+        self.assertTrue(all(i["durum"] == "bekliyor" for i in istekler))
+
     def test_ozet(self):
         self.sor("İlk cevap.")
         self.senaryo(sahte.cevap("Özet: kira soruldu."))

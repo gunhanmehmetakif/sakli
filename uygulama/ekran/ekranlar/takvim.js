@@ -85,7 +85,8 @@ function eklePenceresi(gun, tur = "sure") {
       const soru = cakisan ? `${saatYaz(saat)} saatinde başka bir duruşmanız var: ${dosyaBul(cakisan.dosya)?.ad}. Yine de eklensin mi?`
         : kalanGun(g) < 0 ? "Bu gün geçti. Yine de kayıt için eklensin mi?"
         : tatilMi(g) ? `${tarihYaz(g)} resmî tatil. Yine de eklensin mi?`
-        : t === "sure" && haftaSonuMu(g) ? `${tarihYaz(g)} hafta sonu. Son tarihi kontrol edin. Yine de eklensin mi?` : "";
+        : t === "sure" && haftaSonuMu(g) ? `${tarihYaz(g)} hafta sonu. Son tarihi kontrol edin. Yine de eklensin mi?`
+        : yarimTatilMi(g) ? `${tarihYaz(g)} öğleden sonra tatil (${yarimTatilMi(g)}). Yine de eklensin mi?` : "";
       if (soru && soru !== sorulan) {
         const s = $(".serit", f);
         sorulan = soru; s.hidden = false; $("div", s).textContent = soru; $(".dugme.ana", f).textContent = "Yine de ekle";
@@ -130,7 +131,7 @@ function kayitDugmesi(k) {
 function gunHucresi(d, kayitlar, sinir, ay) {
   const kod = gunKodu(d), liste = kayitlar.filter(k => k.tarih === kod), fazla = liste.length > sinir ? liste.length - sinir + 1 : 0;
   const sinif = [kod === gunKodu(BUGUN) ? "bugun" : "", d.getDay() % 6 === 0 || tatilMi(kod) ? "tatil" : "", ay !== null && d.getMonth() !== ay ? "baska-ay" : "", liste.length ? "" : "bos-gun"].join(" ");
-  return `<div class="gun-hucre ${sinif}" data-gun="${kod}"><div class="gun-bas"><button type="button" class="gun-no" data-ekle="${kod}" aria-label="${uzunGun(kod)} gününe ekle"><b>${d.getDate()}</b><span class="gun-ay">${AYLAR[d.getMonth()]}</span><span class="gun-ad">${GUNLER[d.getDay()]}</span></button>${tatilMi(kod) ? `<small title="${tatilMi(kod)}">Resmî tatil</small>` : ""}<span class="ekle-ipucu" aria-hidden="true">${im("ekle", 16)}Ekle</span></div>
+  return `<div class="gun-hucre ${sinif}" data-gun="${kod}"><div class="gun-bas"><button type="button" class="gun-no" data-ekle="${kod}" aria-label="${uzunGun(kod)} gününe ekle"><b>${d.getDate()}</b><span class="gun-ay">${AYLAR[d.getMonth()]}</span><span class="gun-ad">${GUNLER[d.getDay()]}</span></button>${tatilMi(kod) ? `<small title="${tatilMi(kod)}">Resmî tatil</small>` : yarimTatilMi(kod) ? `<small title="${yarimTatilMi(kod)}, 13.00'ten sonra">Yarım gün</small>` : ""}<span class="ekle-ipucu" aria-hidden="true">${im("ekle", 16)}Ekle</span></div>
     ${liste.slice(0, fazla ? sinir - 1 : sinir).map(kayitDugmesi).join("")}${fazla ? `<button type="button" class="dugme bag kucuk" data-hepsi="${kod}">${fazla} kayıt daha</button>` : ""}</div>`;
 }
 

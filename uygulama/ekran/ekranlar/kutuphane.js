@@ -26,16 +26,28 @@ const secilenAlanlar = kok => $$(".alan-secimi input:checked", kok).map(i => i.v
 const kisaTarih = t => t.slice(0, 10).split("-").reverse().join(".");
 function kacAyOnce(t) { const d = gunYap(t); return (BUGUN.getFullYear() - d.getFullYear()) * 12 + BUGUN.getMonth() - d.getMonth() - (BUGUN.getDate() < d.getDate() ? 1 : 0); }
 
+const KANUN_UYARISI = "Bu metin yapay zekâya gider. Yalnız resmî kanun metnini ekleyin.";
+// the same codes as for a document (belge_al)
+const KANUN_HATALARI = { bulunamadi: "Dosya okunamadı.", bozuk: "Dosya açılamadı. Bozuk veya şifreli olabilir.", yazi_yok: "Dosyada okunabilir yazı yok. Taranmış resim olabilir.",
+  bos: "Dosya boş.", buyuk: "Dosya çok büyük.", tur: "Yalnız TXT, PDF ve Word dosyaları alınır.", eski_bicim: "Bu eski biçim açılmıyor. Word'de .docx olarak kaydedin." };
+// in the app Python reads TXT, PDF and Word; a plain browser reads TXT only
+async function dosyadanAl(f) {
+  const r = await cagir("kutuphane_sec");
+  if (r?.vazgecildi) return;
+  if (!r?.tamam) return alanHatasi(f.metin, KANUN_HATALARI[r?.hata] || "Dosya alınamadı. Yeniden deneyin.");
+  f.metin.value = r.satirlar.join("\n");
+  if (f.ad && !f.ad.value.trim()) f.ad.value = r.ad;
+}
 function kanunEklePenceresi(id = "", sonra = degisti) {
   const k = VERI.kutuphane.find(x => x.id === id);
   pencere({
     baslik: k ? `${k.ad}: metni ekle` : "Metin ekle", genis: true,
-    govde: (k ? "" : alan("Kanunun adı", `<input class="girdi" name="ad" autocomplete="off" placeholder="Örnek: 5510 Sosyal Sigortalar Kanunu">`)) +
+    govde: `<p class="pencere-not">${KANUN_UYARISI}</p>` + (k ? "" : alan("Kanunun adı", `<input class="girdi" name="ad" autocomplete="off" placeholder="Örnek: 5510 Sosyal Sigortalar Kanunu">`)) +
       alan("Metin", `<textarea class="girdi" name="metin" rows="9" placeholder="Resmî metni buraya yapıştırın"></textarea>`) +
-      `<div class="sira-dugme"><button type="button" class="dugme ikincil kucuk" data-dosyadan>${im("yukle", 16)}TXT dosyasından al</button><input type="file" accept=".txt,text/plain" hidden></div>`,
+      `<div class="sira-dugme"><button type="button" class="dugme ikincil kucuk" data-dosyadan>${im("yukle", 16)}${KOPRU?.kutuphane_sec ? "Dosyadan al (TXT, PDF, Word)" : "TXT dosyasından al"}</button><input type="file" accept=".txt,text/plain" hidden></div>`,
     acilinca: f => {
       const secici = $("input[type=file]", f);
-      $("[data-dosyadan]", f).onclick = () => secici.click();
+      $("[data-dosyadan]", f).onclick = () => KOPRU?.kutuphane_sec ? dosyadanAl(f) : secici.click();
       secici.onchange = async () => { if (secici.files[0]) f.metin.value = await secici.files[0].text(); };
     },
     dugmeler: [{ yazi: "Vazgeç" }, { yazi: "Ekle", sinif: "ana", is: f => {
@@ -60,6 +72,12 @@ function kanunKaldir(k) {
     } }] });
 }
 
+// a law source under an answer (sohbet.js)
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-kanun-kaynak]");
+  if (b) git("kutuphane", { kanun: b.dataset.kanunKaynak, satir: b.dataset.satir });
+});
+
 EKRANLAR.kutuphane = {
   baslik: "Kütüphane",
   ciz(kok, secenek) {
@@ -78,6 +96,8 @@ EKRANLAR.kutuphane = {
     const metinYeri = $("#kanunMetni");
     if (metinYeri) {
       if (!acik?.tarih) metinYeri.innerHTML = `<p class="pencere-not">${acik ? kac(acik.ad) + " metni yüklenmedi." : "Henüz yüklenen metin yok."}</p>`;
+      else if (!acik.metin.length) metinYeri.innerHTML = `<div class="kanun-bas"><h2>${kac(acik.ad)}</h2><button class="dugme kucuk" data-metin="${acik.id}">Metni yenile</button><button class="dugme sil kucuk" data-kaldir="${acik.id}">Kaldır</button></div>
+        <div class="serit uyari">${im("uyari")}<div>Bu metin okunamadı. Saklı'yı kapatıp yeniden açın; sürerse metni yeniden ekleyin.</div></div>`;
       else {
         const ay = kacAyOnce(acik.tarih), madde = acik.metin.map(m => m.match(/^Madde (\d+)/i)?.[1]).find(Boolean); // the example must exist in this text
         metinYeri.innerHTML = `<div class="kanun-bas"><h2>${kac(acik.ad)}</h2><button class="dugme kucuk" data-metin="${acik.id}">Metni yenile</button><button class="dugme sil kucuk" data-kaldir="${acik.id}">Kaldır</button></div>
@@ -89,6 +109,13 @@ EKRANLAR.kutuphane = {
           kagit.innerHTML = bulunan.map(m => `<p>${kac(m).replace(/^(Madde \d+[^ ]*)/i, "<strong>$1</strong>")}</p>`).join("") || `<p>“${kac(kutu.value)}” bu metinde yok.</p>`;
         };
         kutu.oninput = goster; goster();
+        // the line a source points at, as in a document; after the screen has set its own scroll
+        const hedef = acik.id === secenek.kanun && kagit.children[secenek.satir - 1];
+        if (hedef) {
+          hedef.classList.add("kaynak-satiri");
+          requestAnimationFrame(() => hedef.scrollIntoView({ block: "center" }));
+          setTimeout(() => hedef.classList.remove("kaynak-satiri"), 4000);
+        }
       }
     }
     kok.firstElementChild.onclick = e => {

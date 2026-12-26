@@ -20,7 +20,19 @@ let BUGUN = gunBasi(new Date());      // the real today; saatiIzle() renews it a
 const DOSYA_TURLERI = { dava: "Dava", icra: "İcra", sozlesme: "Sözleşme", danisma: "Danışmanlık" };
 const NOT_TURLERI = { kisi: "Kişi", olay: "Olay", delil: "Delil", sure: "Süre", soru: "Soru" };
 const MODELLER = { opus: "Opus 5.6, en güçlü", sonnet: "Sonnet 5.6, dengeli", haiku: "Haiku 5.5, hızlı" };
-const TATILLER = { "2027-01-01": "Yılbaşı", "2027-04-23": "Ulusal Egemenlik ve Çocuk Bayramı", "2027-05-01": "Emek ve Dayanışma Günü", "2027-05-19": "Gençlik ve Spor Bayramı", "2027-07-15": "Demokrasi ve Millî Birlik Günü", "2027-08-30": "Zafer Bayramı", "2027-10-29": "Cumhuriyet Bayramı" };
+// full days (law 2429); the religious ones are from the calendar of Diyanet and must be added for each new year
+const TATILLER = {
+  "2027-01-01": "Yılbaşı", "2027-03-09": "Ramazan Bayramı", "2027-03-10": "Ramazan Bayramı", "2027-03-11": "Ramazan Bayramı",
+  "2027-04-23": "Ulusal Egemenlik ve Çocuk Bayramı", "2027-05-01": "Emek ve Dayanışma Günü", "2027-05-16": "Kurban Bayramı",
+  "2027-05-17": "Kurban Bayramı", "2027-05-18": "Kurban Bayramı", "2027-05-19": "Kurban Bayramı, Gençlik ve Spor Bayramı",
+  "2027-07-15": "Demokrasi ve Millî Birlik Günü", "2027-08-30": "Zafer Bayramı", "2027-10-29": "Cumhuriyet Bayramı",
+  "2028-01-01": "Yılbaşı", "2028-02-26": "Ramazan Bayramı", "2028-02-27": "Ramazan Bayramı", "2028-02-28": "Ramazan Bayramı",
+  "2028-04-23": "Ulusal Egemenlik ve Çocuk Bayramı", "2028-05-01": "Emek ve Dayanışma Günü", "2028-05-05": "Kurban Bayramı",
+  "2028-05-06": "Kurban Bayramı", "2028-05-07": "Kurban Bayramı", "2028-05-08": "Kurban Bayramı", "2028-05-19": "Gençlik ve Spor Bayramı",
+  "2028-07-15": "Demokrasi ve Millî Birlik Günü", "2028-08-30": "Zafer Bayramı", "2028-10-29": "Cumhuriyet Bayramı" };
+// holiday after 13.00 only: the screen warns, it does not count them as a day off
+const YARIM_TATILLER = { "2027-03-08": "Ramazan Bayramı arifesi", "2027-05-15": "Kurban Bayramı arifesi", "2027-10-28": "Cumhuriyet Bayramı arifesi",
+  "2028-02-25": "Ramazan Bayramı arifesi", "2028-05-04": "Kurban Bayramı arifesi", "2028-10-28": "Cumhuriyet Bayramı arifesi" };
 const ETIKETLER = { "İsim": "İSİM", "Kurum": "KURUM", "Yer": "YER", "Adres": "ADRES", "Kimlik numarası": "KİMLİK", "Telefon": "TELEFON", "E-posta": "EPOSTA", "Hesap numarası": "HESAP", "Plaka": "PLAKA", "Doğum tarihi": "DOĞUM", "Dava numarası": "DAVA", "Diğer": "BİLGİ" };
 
 // ---------- an empty start ----------
@@ -75,8 +87,42 @@ function kaydet() { if (!KOPRU || !yazmaAcik) return; yazilacak = true; if (!yaz
 // the texts of real documents that wait to be written; each is written as it is at that moment
 const METIN_BEKLEYEN = new Set();
 function metinKaydet(id) { if (!KOPRU || !yazmaAcik) return; METIN_BEKLEYEN.add(id); if (!yaziliyor) yazmayiSurdur(); }
-// the record goes without the texts of real documents
-const kayitKopyasi = () => ({ ...VERI, belgeler: VERI.belgeler.map(b => { if (!b.gercek) return b; const k = { ...b }; delete k.metin; return k; }) });
+// the law texts are kept apart too: what Python already has, by the law id
+const KUTUPHANE_DISKTE = new Map();
+const ayniMetin = (a, b) => !!a && a.length === b.length && a.every((s, i) => s === b[i]);
+// the record goes without the texts of real documents, and without the law texts that Python has
+const kayitKopyasi = () => ({ ...VERI,
+  belgeler: VERI.belgeler.map(b => { if (!b.gercek) return b; const k = { ...b }; delete k.metin; return k; }),
+  kutuphane: VERI.kutuphane.map(k => k.metin?.length && KUTUPHANE_DISKTE.get(k.id) === k.metin ? { ...k, metin: [] } : k) });
+const kanunMetinleri = () => VERI.kutuphane.filter(k => k.metin?.length);
+const kutuphaneBekliyor = () => !!KOPRU.kutuphane_yaz && (kanunMetinleri().some(k => KUTUPHANE_DISKTE.get(k.id) !== k.metin)
+  || [...KUTUPHANE_DISKTE.keys()].some(id => !kanunMetinleri().some(k => k.id === id)));
+// a text that was added or changed is written, the file of a removed one goes
+async function kutuphaneYaz() {
+  let tamam = true;
+  const metinli = kanunMetinleri();
+  for (const k of metinli) {
+    const metin = k.metin;
+    if (!ayniMetin(KUTUPHANE_DISKTE.get(k.id), metin) && !(await cagir("kutuphane_yaz", k.id, metin))?.tamam) { tamam = false; continue; }
+    KUTUPHANE_DISKTE.set(k.id, metin);
+  }
+  for (const id of [...KUTUPHANE_DISKTE.keys()]) {
+    if (metinli.some(k => k.id === id)) continue;
+    if ((await cagir("kutuphane_sil", id))?.tamam) KUTUPHANE_DISKTE.delete(id); else tamam = false;
+  }
+  return tamam;
+}
+// read once at the opening; a record from before still holds its texts, they stay there until Python has them
+async function kutuphaneAc() {
+  if (!KOPRU.kutuphane_oku) return;
+  const metinler = (await cagir("kutuphane_oku"))?.metinler || {};
+  for (const k of VERI.kutuphane) {
+    if (k.metin?.length) continue;
+    k.metin = [];
+    if (k.tarih && metinler[k.id]) KUTUPHANE_DISKTE.set(k.id, k.metin = metinler[k.id]);
+  }
+  if (VERI.kutuphane.some(k => k.metin.length && !KUTUPHANE_DISKTE.has(k.id))) kaydet();
+}
 async function metinleriYaz() {
   let tamam = true;
   for (const id of [...METIN_BEKLEYEN]) {
@@ -95,9 +141,11 @@ async function yazmayiSurdur() {
     let tamam = METIN_BEKLEYEN.size ? await metinleriYaz() : true;    // the text first: a record must not promise a text that is not there
     if (yazilacak) {
       yazilacak = false;
+      // before the record, which then leaves these texts out; with nothing to do the record goes at once
+      const kanunlarYazildi = !kutuphaneBekliyor() || await kutuphaneYaz();
       let yazildi = false;
       try { yazildi = (await KOPRU.yaz(kayitKopyasi()))?.tamam === true; } catch {}
-      if (!yazildi) { tamam = false; yazilacak = true; }
+      if (!yazildi || !kanunlarYazildi) { tamam = false; yazilacak = true; }
     }
     if (tamam) { if (hata) haber("Kaydedildi."); hata = 0; continue; }
     if (!hata) haber("Son değişiklik kaydedilemedi. Yer açıp yeniden deneyin; Saklı da deneyecek.", null, "", 15000);
@@ -116,7 +164,7 @@ async function kayitAc() {
   const durum = cevap?.durum;
   if (durum === "yeni") { yazmaAcik = true; return baslat(); }
   if ((durum === "tamam" || durum === "yedekten") && kayitGecerli(cevap.veri)) {
-    VERI = kayitliVeri(cevap.veri); yazmaAcik = true; await gercekBelgeleriAc(); baslat();
+    VERI = kayitliVeri(cevap.veri); yazmaAcik = true; await gercekBelgeleriAc(); await kutuphaneAc(); baslat();
     if (durum === "yedekten") yedektenPenceresi();
     return;
   }
@@ -226,6 +274,7 @@ const zamanYaz = zaman => { const k = kalanGun(zaman); return (k === 0 ? "Bugün
 const kalanYaz = tarih => { const k = kalanGun(tarih); return k === 0 ? "Bugün son gün" : k < 0 ? `${-k} gün geçti` : `${k} gün`; };
 const acilMi = tarih => kalanGun(tarih) <= 5;     // red is allowed only here
 const tatilMi = tarih => TATILLER[tarih.slice(0, 10)] || "";
+const yarimTatilMi = tarih => YARIM_TATILLER[tarih.slice(0, 10)] || "";
 const haftaSonuMu = tarih => gunYap(tarih).getDay() % 6 === 0;
 // a reminder is moved back to a working day, but never before today
 function isGunune(tarih) {

@@ -33,10 +33,24 @@ Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]
 Source: "cikti\program\Sakli\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "sakli.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\Saklı"; Filename: "{app}\Sakli.exe"
-Name: "{autodesktop}\Saklı"; Filename: "{app}\Sakli.exe"; Tasks: masaustu
+Name: "{autoprograms}\Saklı"; Filename: "{app}\Sakli.exe"; AppUserModelID: "Ybs.Sakli"
+Name: "{autodesktop}\Saklı"; Filename: "{app}\Sakli.exe"; AppUserModelID: "Ybs.Sakli"; Tasks: masaustu
+
+[Registry]
+; the name and picture of the notifications
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\Ybs.Sakli"; ValueType: string; ValueName: "DisplayName"; ValueData: "Saklı"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\Ybs.Sakli"; ValueType: string; ValueName: "IconUri"; ValueData: "{app}\sakli.ico"
+; a click on a notification opens sakli:
+Root: HKCU; Subkey: "Software\Classes\sakli"; ValueType: string; ValueData: "URL:Saklı"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\sakli"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\sakli\shell\open\command"; ValueType: string; ValueData: """{app}\Sakli.exe"" ""%1"""
+
+[UninstallRun]
+; the reminder task that the program creates (hatirlatici.py)
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Sakli\Hatirlat"" /F"; Flags: runhidden; RunOnceId: "HatirlatSil"
 
 [Run]
 Filename: "{app}\Sakli.exe"; Description: "Saklı'yı aç"; Flags: nowait postinstall skipifsilent

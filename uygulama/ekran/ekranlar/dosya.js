@@ -49,7 +49,7 @@
       ${d.arsiv ? `<div class="serit uyari arsiv-serit"><div>Bu dosya arşivde. Okuyabilirsiniz, değiştirmek için arşivden çıkarın.</div><button class="dugme ana kucuk" data-is="arsivdenCikar">Arşivden çıkar</button></div>` : ""}
       ${HAL.internet ? "" : internetSeridi}
       <div class="dosya-alan ${acikBelge ? "belgeli" : "tahtali"}" id="alan" data-dar="${h().dar}">
-        ${acikBelge ? `<div class="ikili dar-secim" role="group" aria-label="Görünen bölüm"><button data-dar="belge" aria-pressed="${h().dar === "belge"}">Belge</button><button data-dar="sohbet" aria-pressed="${h().dar === "sohbet"}">Sohbet</button></div>${belgeHtml()}` : `<section class="tahta" id="tahta" aria-label="Tahta"><div class="dunya" id="dunya"><svg class="ipler" id="ipler" aria-hidden="true"></svg><div id="ogeler"></div></div><div class="tahta-arac"><button class="dugme" data-is="not" ${d.arsiv ? "disabled" : ""}>${im("not")}<span>Not ekle</span></button><button class="dugme" data-is="belgeEkle" id="tahtaBelge" aria-haspopup="menu" aria-expanded="false" ${d.arsiv ? "disabled" : ""}>${im("atas")}<span>Belge ekle</span></button>${KOPRU?.resim_sec ? `<button class="dugme" data-is="resimEkle" ${d.arsiv ? "disabled" : ""}>${im("yukle")}<span>Resim ekle</span></button>` : ""}</div><div class="tahta-mercek"><button class="dugme kare" data-is="uzak" aria-label="Uzaklaştır">${im("uzaklas")}</button><button class="dugme kare" data-is="yakin" aria-label="Yakınlaştır">${im("yakinlas")}</button><button class="dugme" data-is="sigdir">Sığdır</button><button class="dugme" data-is="disarida" id="disarida" title="Sıradakini göster" hidden></button></div><div class="bag-serit" id="bagSerit" hidden>Bağlanacak notu veya belgeyi seçin.<button class="dugme kucuk" data-is="bagVazgec">Vazgeç</button></div></section>`}
+        ${acikBelge ? `<div class="ikili dar-secim" role="group" aria-label="Görünen bölüm"><button data-dar="belge" aria-pressed="${h().dar === "belge"}">Belge</button><button data-dar="sohbet" aria-pressed="${h().dar === "sohbet"}">Sohbet</button></div>${belgeHtml()}` : `<section class="tahta" id="tahta" aria-label="Tahta"><div class="dunya" id="dunya"><svg class="ipler" id="ipler" aria-hidden="true"></svg><div id="ogeler"></div></div><div class="tahta-arac"><button class="dugme" data-is="not" ${d.arsiv ? "disabled" : ""}>${im("not")}<span>Not ekle</span></button><button class="dugme" data-is="belgeEkle" id="tahtaBelge" aria-haspopup="menu" aria-expanded="false" ${d.arsiv ? "disabled" : ""}>${im("atas")}<span>Belge ekle</span></button>${KOPRU?.resim_sec ? `<button class="dugme" data-is="resimEkle" ${d.arsiv ? "disabled" : ""}>${im("yukle")}<span>Resim ekle</span></button>` : ""}${d.arsiv ? "" : `<button class="dugme" data-is="notlariDuzenle" id="notDuzen" title="Üst üste binen notları ayır" aria-label="Notları düzenle" hidden>${im("tahta")}<span>Notları düzenle</span></button>`}</div><div class="tahta-mercek"><button class="dugme kare" data-is="uzak" aria-label="Uzaklaştır">${im("uzaklas")}</button><button class="dugme kare" data-is="yakin" aria-label="Yakınlaştır">${im("yakinlas")}</button><button class="dugme" data-is="sigdir">Sığdır</button><button class="dugme" data-is="disarida" id="disarida" title="Sıradakini göster" hidden></button></div><div class="bag-serit" id="bagSerit" hidden>Bağlanacak notu veya belgeyi seçin.<button class="dugme kucuk" data-is="bagVazgec">Vazgeç</button></div></section>`}
         ${sohbetHtml()}
       </div></div>`;
     kok.onclick = olay;
@@ -75,6 +75,7 @@
   }
   const mimEvi = () => !acikBelge && pencereHali().kucuk ? logoEvi() : kutu.el;       // the talk is his home while it is open
   function kapat() {
+    duzenleme?.sakla();                        // nothing written is lost when the screen changes
     if (kutu && d) h().taslak = kutu.deger;
     mim?.kapat(); gozcu?.disconnect(); gozcu = mim = kutu = null;
     clearInterval(saatci);
@@ -118,24 +119,18 @@
 
   // ---------- board ----------
   function kutular() { return $$("#ogeler > :not([data-yersiz])").map(e => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight })); }
-  // first empty place, row by row
-  function bosYer(w = 196, y = 130) {
-    const l = kutular();
-    // the reminder card and the documents have a place before they are drawn
-    if (d.yerler.hatirlatma && !$('[data-oge="b:hatirlatma"]')) l.push({ x: d.yerler.hatirlatma[0], y: d.yerler.hatirlatma[1], w: 264, h: 180 });
-    if (!$("#ogeler")) for (const b of dosyaBelgeleri(d.id)) if (d.yerler[b.id]) l.push({ x: d.yerler[b.id][0], y: d.yerler[b.id][1], w: 130, h: 180 });
-    const carp = (a, b) => l.some(k => a < k.x + k.w + 24 && a + w + 24 > k.x && b < k.y + k.h + 24 && b + y + 24 > k.y);
-    if (h().bak) {
-      const g = bakis(), q = bosAlan(), x0 = (q.x - g.x) / g.k + 16, y0 = (q.y - g.y) / g.k + 20, x1 = x0 + q.w / g.k - w - 32, y1 = y0 + q.h / g.k - y - 40;
-      for (let b = y0; b < y1; b += 20) for (let a = x0; a < x1; a += 20) if (!carp(a, b)) return [Math.round(a), Math.round(b)];
-    }
-    for (let b = 60; b < 4000; b += 40) for (let a = 40; a < 1080; a += 40) if (!carp(a, b)) return [a, b];
-    return [40, 40];
+  // the free part of the board in its own coordinates, for the search of an empty place
+  function gorunenAlan() {
+    if (!h().bak) return null;
+    const g = bakis(), q = bosAlan(), x0 = (q.x - g.x) / g.k, y0 = (q.y - g.y) / g.k;
+    return { x0, y0, x1: x0 + q.w / g.k, y1: y0 + q.h / g.k };
   }
   const notHtml = n => `<div class="not ${n.tur} oge" data-oge="${n.id}" tabindex="0" role="group" aria-label="${NOT_TURLERI[n.tur]} notu" style="left:${n.x}px;top:${n.y}px;--boy:${n.boy || 1}"><span class="tur">${im({ kisi: "kisi", olay: "takvim", delil: "belge", sure: "sure", soru: "yardim" }[n.tur], 16)}${NOT_TURLERI[n.tur]}${n.ai ? "<em>Yapay zekâ ekledi</em>" : ""}</span><div class="not-yazi">${gercekYaz(n.metin)}</div>${d.arsiv ? "" : `<i class="not-tut" title="Büyütmek için çekin"></i>`}</div>`;
   const yerStili = yer => `style="left:${yer?.[0] || 0}px;top:${yer?.[1] || 0}px" ${yer ? "" : "data-yersiz"}`;
   function tahtaCiz() {
     const belgeler = dosyaBelgeleri(d.id), resimler = d.resimler || [], yer = $("#ogeler"); if (!yer) return;
+    const yazilan = $(".not.yaziliyor", yer), odakta = yazilan?.contains(document.activeElement) && document.activeElement;
+    yer.dataset.dosya = d.id;
     yer.innerHTML = d.notlar.map(notHtml).join("");
     for (const b of belgeler) {
       yer.insertAdjacentHTML("beforeend", `<button class="tahta-belge oge" data-oge="b:${b.id}" ${yerStili(d.yerler[b.id])}>${bicimIm(b.bicim, 56)}<span class="belge-yazi"><strong>${kac(b.ad)}</strong>${b.ornek ? `<small class="ornek-etiket">Örnek belge</small>` : ""}${d.kaldi?.belge === b.id ? `<small>Kaldığınız yer: ${kac(d.kaldi.yer.replace(" ", "\u00a0"))}</small>` : ""}</span></button>`);
@@ -145,24 +140,24 @@
     if (belgeler.length || d.notlar.length || resimler.length || isler.length) {
       yer.insertAdjacentHTML("beforeend", `<section class="hatirlatma-kart oge" data-oge="b:hatirlatma" ${yerStili(d.yerler.hatirlatma)}><h2>Hatırlatmalar</h2><ul class="hatirlatmalar" ${d.arsiv ? "inert" : ""}>${isler.filter(x => !x.bitti).map(x => hatirlatmaSatiri(x, false)).join("") || "<li>Bu dosyada hatırlatma yok.</li>"}</ul>${biten.length ? `<details><summary>Tamamlandı (${biten.length})</summary><ul class="hatirlatmalar">${biten.map(x => hatirlatmaSatiri(x, false)).join("")}</ul></details>` : ""}<button class="dugme bag kucuk" data-is="hatirlatma" ${d.arsiv ? "disabled" : ""}>${im("ekle", 16)}Hatırlatma ekle</button></section>`);
     } else yer.innerHTML = `<div class="bos tahta-bos"><h2>Bu dosya boş</h2><p>Belge ekleyin ya da sohbette olanı anlatın.</p><button class="dugme ana" data-is="yeniBelge">${im("yukle")}Belge ekle</button></div>`;
-    yerlestir(); ipCiz(); if (secili) sec(secili); if (h().bak) disaridaCiz();
+    // the note being written stays as it is
+    if (yazilan) { $(`[data-oge="${yazilan.dataset.oge}"]`, yer)?.replaceWith(yazilan); if (odakta) odakta.focus(); }
+    yerlestir(); ipCiz(); duzenleGoster(); if (secili) sec(secili); if (h().bak) disaridaCiz();
   }
   // what has no place yet gets an empty one, measured as it is drawn
   function yerlestir() {
     for (const e of $$("#ogeler > [data-yersiz]")) {
       if (!e.offsetWidth) return;                            // the board is not on the screen
-      const [x, y] = bosYer(e.offsetWidth, e.offsetHeight);
+      const [x, y] = bosNokta(d, e.offsetWidth, e.offsetHeight);
       e.style.left = x + "px"; e.style.top = y + "px"; delete e.dataset.yersiz;
       yerKoy(d, e.dataset.oge, x, y);
     }
   }
-  // the first free side of b for a: right, under, left, above
-  function yaninaYer(a, b) {
-    const ea = $(`[data-oge="${a}"]`), eb = $(`[data-oge="${b}"]`); if (!ea?.offsetWidth || !eb) return null;
-    const w = ea.offsetWidth, h_ = ea.offsetHeight, x = eb.offsetLeft, y = eb.offsetTop, dolu = $$("#ogeler > .oge").filter(e => e !== ea);
-    const yerler = [[x + eb.offsetWidth + 24, y], [x, y + eb.offsetHeight + 24], [x - w - 24, y], [x, y - h_ - 24]];
-    const bos = ([px, py]) => !dolu.some(e => px < e.offsetLeft + e.offsetWidth && px + w > e.offsetLeft && py < e.offsetTop + e.offsetHeight && py + h_ > e.offsetTop);
-    return yerler.find(bos) || yerler[0];
+  function duzenleGoster() { const b = $("#notDuzen"); if (b) b.hidden = !binenNotlar(d).length; }
+  function notlariDuzenle() {
+    const eski = notlariAyir(d); if (!eski.length) return;
+    kaydet(); tahtaCiz();
+    haber(`${eski.length} not taşındı.`, () => { for (const [n, x, y] of eski) Object.assign(n, { x, y }); degisti(); });
   }
   function ipCiz() {
     const uc = id => { const e = $(`[data-oge="${id}"]`); return e && [e.offsetLeft + e.offsetWidth / 2, e.offsetTop]; };
@@ -219,10 +214,10 @@
     t.onpointerup = t.onpointercancel = () => {
       const x = s; s = null; t.classList.remove("tasiniyor"); if (!x?.oynadi) return;
       if (x.etiket) { x.o.style.left = x.yer[0] + "px"; x.o.style.top = x.yer[1] + "px"; ipCiz(); aracKoy(); etiketEkle(x.etiket); sohbeteTasi(x); }
-      else if (x.o) { yerKoy(d, x.o.dataset.oge, x.o.offsetLeft, x.o.offsetTop); kaydet(); }
+      else if (x.o) { yerKoy(d, x.o.dataset.oge, x.o.offsetLeft, x.o.offsetTop); kaydet(); duzenleGoster(); }
       t.addEventListener("click", e => { e.stopPropagation(); e.preventDefault(); }, { capture: true, once: true }); setTimeout(() => t.dispatchEvent(new Event("click")));   // a drag is not a click
     };
-    t.ondblclick = e => { const o = e.target.closest(".not"); if (o) notDuzenle(o.dataset.oge); };
+    t.ondblclick = e => { const o = e.target.closest(".not:not(.yaziliyor)"); if (o) notDuzenle(o.dataset.oge); };
     t.addEventListener("wheel", e => { if (e.target.closest("textarea")) return; e.preventDefault(); const r = t.getBoundingClientRect(); yakinlas(Math.exp(-e.deltaY * .0012), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
     t.ondragenter = t.ondragover = e => { e.preventDefault(); t.classList.add("uzerinde"); }; t.ondragleave = () => t.classList.remove("uzerinde");
     t.ondrop = e => { t.classList.remove("uzerinde"); belgeBirak(e, d.id); };
@@ -237,7 +232,7 @@
     s.kart.style.left = e.clientX + 10 + "px"; s.kart.style.top = e.clientY + 10 + "px";
   }
   // the corner of a note: width and text grow together
-  const boyYaz = (o, n, b) => { n.boy = Math.round(sinirla(b, .8, 3) * 100) / 100; o.style.setProperty("--boy", n.boy); ipCiz(); aracKoy(); };
+  const boyYaz = (o, n, b) => { n.boy = Math.round(sinirla(b, .8, 3) * 100) / 100; o.style.setProperty("--boy", n.boy); ipCiz(); aracKoy(); duzenleGoster(); };
   const buyutulen = o => notBul(d, o.dataset.oge) || resimBul(d, o.dataset.oge);      // a note or a picture
   function notBuyut(e, o) {
     const n = buyutulen(o), tut = e.target, bas = n.boy || 1, x0 = e.clientX, y0 = e.clientY, k = bakis().k, en = o.offsetWidth, boy = o.offsetHeight; e.preventDefault(); e.stopPropagation(); tut.setPointerCapture(e.pointerId);
@@ -248,7 +243,7 @@
     if (e.key === "Escape" && bagla) return bagBitir();
     const o = document.activeElement?.closest?.(".oge"); if (!o || document.activeElement !== o || d.arsiv) return;
     const y = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] }[e.key], id = o.dataset.oge;
-    if (y) { e.preventDefault(); const [a, b] = [o.offsetLeft + y[0], o.offsetTop + y[1]]; o.style.left = a + "px"; o.style.top = b + "px"; yerKoy(d, id, a, b); ipCiz(); aracKoy(); kaydet(); }
+    if (y) { e.preventDefault(); const [a, b] = [o.offsetLeft + y[0], o.offsetTop + y[1]]; o.style.left = a + "px"; o.style.top = b + "px"; yerKoy(d, id, a, b); ipCiz(); aracKoy(); duzenleGoster(); kaydet(); }
     if (e.key === "Enter" && o.matches(".not")) { e.preventDefault(); bagla ? bagKur(id) : secili === id ? notDuzenle(id) : sec(id); }
     if (e.key === "Delete" && o.matches(".not")) notKaldir(id);
     if (e.key === "Enter" && o.matches(".tahta-resim")) { e.preventDefault(); bagla ? bagKur(id) : resimBuyuk(resimBul(d, id)); }
@@ -262,26 +257,66 @@
     $("#ogeler").insertAdjacentHTML("afterend", `<div class="not-arac" role="toolbar" aria-label="Not işlemleri"><button class="dugme kucuk" data-is="notDuzenle">${im("duzenle", 16)}Düzenle</button><button class="dugme kucuk" data-is="bagla">${im("bagla", 16)}Bağla</button><button class="dugme kucuk" data-is="notKaldir">Kaldır</button></div>`); aracKoy();
   }
   function aracKoy() { const a = $(".not-arac"), e = secili && $(`[data-oge="${secili}"]`); if (a && e) { const b = bakis(), q = bosAlan(), sag = (q.x + q.w - 12 - b.x) / b.k - a.offsetWidth; a.style.left = Math.min(e.offsetLeft, Math.max(sag, e.offsetLeft - a.offsetWidth)) + "px"; a.style.top = e.offsetTop + e.offsetHeight + 8 + "px"; } }
-  function notEkle({ tur = "olay", metin = "", ai = false } = {}) {
-    const [x, y] = $("#ogeler") ? bosYer() : [60, 60 + d.notlar.length * 40], n = { id: yeniId(), tur, x, y, metin, ...(ai ? { ai: true } : {}) };
-    d.notlar.push(n); d.sonOge = n.id; kaydet(); return n;
+  function notEkle({ tur = "olay", metin = "", ai = false } = {}, dosya = d) {
+    const n = { id: yeniId(), tur, metin, ...(ai ? { ai: true } : {}) };
+    notuKoy(dosya, n); kaydet(); return n;
   }
-  function yeniNot() { const n = notEkle(); tahtaCiz(); const e = $(`[data-oge="${n.id}"]`); ortala(e); notDuzenle(n.id, true); }
+  function yeniNot() { duzenleme?.sakla(); const n = notEkle(); tahtaCiz(); const e = $(`[data-oge="${n.id}"]`); ortala(e); notDuzenle(n.id, true); }
+  // a new note that grew over something while it was written steps aside
+  function kenaraCek(n) {
+    const k = ogeKutusu(d, n.id), l = tahtaKutulari(d, n.id);
+    const yer = dolu(l, k.x, k.y, k.w, k.h, 0) && yakinNokta(l, k.w, k.h, k.x, k.y); if (!yer) return;
+    [n.x, n.y] = yer; const e = $(`[data-oge="${n.id}"]`); e.style.left = n.x + "px"; e.style.top = n.y + "px";
+  }
+  let duzenleme = null;        // the note being written: { sakla }
   function notDuzenle(id, yeni = false) {
-    const n = d.notlar.find(x => x.id === id), e = $(`[data-oge="${id}"]`); if (!n || d.arsiv) return;
+    duzenleme?.sakla();
+    const n = d.notlar.find(x => x.id === id), e = $(`[data-oge="${id}"]`), dosya = d; if (!n || d.arsiv) return;
     sec(null); e.classList.add("yaziliyor");
     e.innerHTML = `<select class="girdi" aria-label="Notun türü">${Object.entries(NOT_TURLERI).map(([k, a]) => `<option value="${k}" ${k === n.tur ? "selected" : ""}>${a}</option>`).join("")}</select><textarea class="girdi" aria-label="Not" placeholder="Notunuzu yazın">${kac(duzYaz(n.metin))}</textarea><div class="sira-dugme"><button class="dugme ana kucuk">Kaydet</button></div>`;
-    const y = $("textarea", e), t = $("select", e); y.focus(); y.setSelectionRange(y.value.length, y.value.length); let bitti = false;
-    const bitir = () => {
-      if (bitti) return; bitti = true; const m = y.value.trim();
-      if (!m && yeni) { d.notlar.splice(d.notlar.indexOf(n), 1); kaydet(); return gorunur(d.id) && tahtaCiz(); }
-      if (m) n.metin = tagla(m); n.tur = t.value; delete n.ai; kaydet(); if (!$("#ogeler")) return; tahtaCiz(); sec(n.id);
-      if (yeni) mim?.yap("not", { hedef: $(`[data-oge="${n.id}"]`) });
+    const y = $("textarea", e), t = $("select", e); y.focus(); y.setSelectionRange(y.value.length, y.value.length);
+    const ilk = y.value.trim(), ilkTur = n.tur; let soru = null;
+    const soracak = () => (y.value.trim() !== ilk || t.value !== ilkTur) && !(yeni && !y.value.trim());
+    // closes the editor; yaz: what was written is kept
+    const kapa = yaz => {
+      if (duzenleme !== bu) return;
+      duzenleme = null; removeEventListener("pointerdown", disTik, true); soru?.close();
+      const m = y.value.trim(), metinYeni = m && m !== ilk;
+      if (!dosya.notlar.includes(n)) return e.remove();
+      if (yeni && (!yaz || !m)) {
+        dosya.notlar.splice(dosya.notlar.indexOf(n), 1); kaydet(); e.remove();
+        if (!dosya.notlar.length) tahtaCiz();
+        return;
+      }
+      if (yaz && (metinYeni || t.value !== ilkTur)) { if (metinYeni) n.metin = tagla(m); n.tur = t.value; delete n.ai; }
+      e.outerHTML = notHtml(n); if (yeni) kenaraCek(n);
+      kaydet(); ipCiz(); duzenleGoster();
     };
+    // Enter and the button save without a question
+    const bitir = () => { kapa(true); const son = $(`[data-oge="${n.id}"]`); if (!son) return; sec(n.id); if (yeni) mim?.yap("not", { hedef: son }); };
+    // Esc and a click outside close quietly when nothing changed, otherwise they ask
+    const disari = () => {
+      if (!soracak()) return kapa(false);
+      if (soru) return;
+      soru = pencere({ baslik: "Değişiklikler kaydedilsin mi?", dugmeler: [{ yazi: "Düzenlemeye dön" }, { yazi: "Kaydetme", is: () => kapa(false) }, { yazi: "Kaydet", sinif: "ana", is: () => kapa(true) }] });
+      soru.addEventListener("close", () => { soru = null; if (duzenleme === bu) y.focus(); });
+    };
+    const disTik = x => {
+      if (e.contains(x.target) || x.target.closest?.("dialog")) return;
+      if (soracak()) { x.preventDefault(); x.stopPropagation(); }        // the click waits for the answer
+      disari();
+    };
+    const bu = duzenleme = { sakla: () => kapa(true) };
+    addEventListener("pointerdown", disTik, true);
     t.onchange = () => { e.className = `not ${t.value} oge yaziliyor`; };
     $("button", e).onclick = x => { x.stopPropagation(); bitir(); };
-    y.onkeydown = x => { x.stopPropagation(); if (x.key === "Escape" || (x.key === "Enter" && !x.shiftKey)) { x.preventDefault(); bitir(); $(`[data-oge="${n.id}"]`)?.focus(); } };
-    e.onfocusout = x => { if (!e.contains(x.relatedTarget)) setTimeout(() => { if (!e.contains(document.activeElement)) bitir(); }); };
+    e.onkeydown = x => {
+      x.stopPropagation();
+      const kaydeder = x.key === "Enter" && !x.shiftKey && x.target === y;
+      if (x.key !== "Escape" && !kaydeder) return;
+      x.preventDefault(); kaydeder ? bitir() : disari();
+      if (!soru) $(`[data-oge="${n.id}"]`)?.focus();
+    };
   }
   function notKaldir(id) {
     const i = d.notlar.findIndex(x => x.id === id), n = d.notlar[i], ipler = d.ipler, dosya = d; if (!n) return;
@@ -507,19 +542,12 @@
     mim.yap("dusun", { hedef: koltuk, metin });
   }
   function cevapYaz(dosya, x, m) {
-    if (!x) {
-      const belgeVar = dosyaBelgeleri(dosya.id).length;
-      if (sohbetVar()) return { mesaj: { kim: "yz", ornek: true, metin: ["Bu örnek dosyada yalnız hazır sorular cevaplanır. Kendi dosyanızda istediğinizi sorabilirsiniz."] } };
-      if (gercekVar(dosya.id)) return { mesaj: { kim: "yz", ornek: true, metin: ["Gerçek sohbet sonraki sürümde."] } };
-      if (belgeVar) return { mesaj: { kim: "yz", ornek: true, metin: ["Gerçek sohbet sonraki sürümde. Şimdilik yalnız örnek belgelerdeki hazır sorular cevaplanır; alttakilerden birini deneyebilirsiniz."] } };
-      return { mesaj: { kim: "yz", ornek: true, metin: ["Gerçek sohbet sonraki sürümde. Şimdilik uydurma bir belge ekleyip onun hazır sorularını deneyebilirsiniz."] } };
-    }
+    if (!x) return { mesaj: { kim: "yz", ornek: true, metin: ["Bu örnek dosyada yalnız hazır sorular cevaplanır. Kendi dosyanızda istediğinizi sorabilirsiniz."] } };
     const mesaj = { kim: "yz", yeni: true, hazir: true, metin: x.cevap, kaynak: [[x.belge.id, x.kaynak]], ...(x.kanun ? { kanun: x.kanun } : {}) };
     if (x.sure && !VERI.oneriler.some(o => o.dosya === dosya.id && o.is === x.sure.is && o.tarih === x.sure.tarih) && !VERI.sureler.some(s => s.dosya === dosya.id && s.is === x.sure.is && s.tarih === x.sure.tarih && s.kaynak === `${x.belge.ad}, ${x.kaynak}`)) { const o = { id: yeniId(), dosya: dosya.id, ...x.sure, tebligKaynak: `${x.belge.ad}, ${x.kaynak}` }; VERI.oneriler.push(o); mesaj.oneri = o.id; }
     const ayni = x.not && dosya.notlar.some(n => n.metin === x.not.metin);
-    return { mesaj, not: x.not && !ayni ? notKoy(dosya, { ...x.not, ai: true }) : null };
+    return { mesaj, not: x.not && !ayni ? notEkle({ ...x.not, ai: true }, dosya) : null };
   }
-  function notKoy(dosya, n) { const once = d; d = dosya; const yeni = notEkle(n); d = once; return yeni; }
   function notGoster(n) { tahtaCiz(); const e = $(`[data-oge="${n.id}"]`); if (!e) return null; ortala(e); return e; }
   function durdur() {
     const is = SUREC[d.id]; if (!is || is.ara) return;
@@ -564,7 +592,7 @@
     const ac = v => { y.classList.toggle("acik", v); $("#yerDugme").setAttribute("aria-expanded", v); $("#yelpaze").inert = !v; }; ac(false);
     y.onpointerenter = e => { clearTimeout(zaman); if (e.pointerType === "mouse") ac(true); }; y.onpointerleave = e => { if (e.pointerType === "mouse") zaman = setTimeout(() => ac(false), 260); };
     $("#yerDugme").onclick = e => { if (e.detail === 0 || !matchMedia("(hover: hover)").matches) ac(!y.classList.contains("acik")); };
-    y.onkeydown = e => { if (e.key === "Escape") { ac(false); $("#yerDugme").focus(); } }; y.onfocusout = e => { if (!y.contains(e.relatedTarget) && !y.matches(":hover")) ac(false); };
+    y.onkeydown = e => { if (e.key === "Escape") { ac(false); $("#yerDugme").focus(); } }; y.addEventListener("focusout", e => { if (!y.contains(e.relatedTarget) && !y.matches(":hover")) ac(false); });
     y.onclick = e => { const b = e.target.closest("[data-pencere]"); if (b) { ac(false); pencereMod(b.dataset.pencere); } };
     const kenar = (x, u) => { const r = a.getBoundingClientRect(); return x < r.left + 28 ? "sol" : x > r.right - 28 ? "sag" : u > r.bottom - 28 ? "alt" : u < r.top ? "tam" : null; };
     bas.onpointerdown = e => { if (e.button || e.target.closest("button")) return; const r = s.getBoundingClientRect(); t = { x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, oran: (e.clientX - r.left) / r.width }; bas.setPointerCapture(e.pointerId); };
@@ -612,7 +640,7 @@
     arsivdenCikar: () => arsivdenCikar(d),
     menu: b => menuAc(b, d.arsiv ? [{ yazi: "Arşivden çıkar", ikon: "geriAl", is: () => arsivdenCikar(d) }, { yazi: "Dosyayı sil", ikon: "sil", is: () => dosyaKaldirPenceresi(d) }] : [{ yazi: "Adını değiştir", ikon: "duzenle", is: adDegistir }, { yazi: "Süre ekle", ikon: "sure", is: () => surePenceresi({ dosya: d.id }) }, { yazi: "Hatırlatma ekle", ikon: "hatirlatma", is: ISLER.hatirlatma }, ...(KOPRU?.ogrenilen_listesi ? [{ yazi: "Öğrendikleri", ikon: "sohbet", is: () => ogrendikleriPenceresi(d) }] : []), null, { yazi: "Dosyayı kaldır", ikon: "sil", is: () => dosyaKaldirPenceresi(d) }]),
     giden: () => belgeYuz(false), gercek: () => belgeYuz(true), gizlenenler: () => git("kontrol", { belge: acikBelge.id }),
-    not: yeniNot, belgeEkle: belgeMenusu, atas: belgeMenusu, yeniBelge: () => belgeSec(d.id), disarida: () => { const e = gorunmeyenler()[0]; if (e) ortala(e); }, uzak: () => yakinlas(1 / 1.2), yakin: () => yakinlas(1.2), sigdir,
+    not: yeniNot, notlariDuzenle, belgeEkle: belgeMenusu, atas: belgeMenusu, yeniBelge: () => belgeSec(d.id), disarida: () => { const e = gorunmeyenler()[0]; if (e) ortala(e); }, uzak: () => yakinlas(1 / 1.2), yakin: () => yakinlas(1.2), sigdir,
     notDuzenle: () => notDuzenle(secili), notKaldir: () => notKaldir(secili), bagla: () => bagBaslat(), bagVazgec: bagBitir,
     hatirlatma: () => hatirlatmaPenceresi({ dosya: d.id, dosyaSor: false }),
     sohbetAc: () => { VERI.sohbetPenceresi.kucuk = false; kaydet(); pencereUygula(true); altaKay(); mim.tasin(mimEvi()); kutu.odak(); },
@@ -710,8 +738,7 @@
       setTimeout(() => { delete cevap.yeni; kaydet(); const e = gorunur(d.id) && cevapYeri(s, cevap); if (e && !h().giden) cevir(e, true); }, 900);
     },
     geriKoy: m => { kutu.deger = [duzYaz(etiketDuz(m.metin)), kutu.deger].filter(Boolean).join(" "); h().secilen = [...m.secilen || []]; sohbetCiz(); kutu.odak(); },
-    notKoy: not => { const [x, y] = $("#ogeler") ? bosYer() : [60, 60 + d.notlar.length * 40]; d.notlar.push(Object.assign(not, { x, y })); d.sonOge = not.id; },
-    kayitDegisti, istekGosterildi, yaninaYer,
+    kayitDegisti, istekGosterildi, gorunenAlan,
     sohbetTazele: () => sohbetCiz(false),
     ogeGoster: id => { const e = $(`[data-oge="${id}"]`); if (e) ortala(e); },
     etiketDegisti: () => { etiketYenile(); kayitDegisti(); }

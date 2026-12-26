@@ -335,6 +335,7 @@ button.etiket-kart:hover { border-color: var(--vurgu); background: var(--vurgu-z
   .kontrol { grid-template-columns: minmax(0, 1fr) 340px; } .masa { padding: 18px; } .kagit { padding: 32px 30px; }
   .yan-ic, .yan-alt { padding-inline: var(--b4); }
   .belge-goster { padding: var(--b3) var(--b4) 30px; }
+  #notDuzen span { display: none; }   /* a fourth button would reach under the talk window */
 }
 @media (max-width: 860px) {
   .giris-iki { grid-template-columns: minmax(0, 1fr); gap: var(--b4); } .isler-kart { margin-top: 0; } .giris-iki { display: flex; flex-direction: column; align-items: stretch; }
@@ -393,9 +394,9 @@ button.etiket-kart:hover { border-color: var(--vurgu); background: var(--vurgu-z
 .ay-not i { display: inline-block; vertical-align: -1px; margin-right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--vurgu); }
 .ay-not i.s { border-radius: 1px; background: var(--acil); }
 #takvim { overflow: hidden; }
-.takvim-ic { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(212px, 1fr); gap: var(--b4); }
-.ay { min-height: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: auto repeat(var(--hafta, 5), minmax(26px, 46px)); align-content: start; gap: 2px; text-align: center; }
-.ay .hf { font-size: var(--boy-12); font-weight: var(--kalin); color: var(--soluk); padding-bottom: 2px; }
+#takvim .takvim-ic { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(212px, 1fr); gap: var(--b4); }
+#takvim .ay { min-height: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: auto repeat(var(--hafta, 5), minmax(26px, 46px)); align-content: start; gap: 2px; text-align: center; }
+#takvim .ay .hf { font-size: var(--boy-12); font-weight: var(--kalin); color: var(--soluk); padding-bottom: 2px; }
 .gun-h { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 0; padding: 0; border-radius: 6px; font-size: var(--boy-14); line-height: 1; }
 .gun-h b { font-weight: inherit; }
 .gun-h:hover { background: var(--vurgu-zemin); }
@@ -475,8 +476,8 @@ button.gun-kayit:hover { background: var(--vurgu-zemin); }
   .ana-sayfa { height: auto; min-height: 100%; padding: 0 var(--b4) var(--b2); }
   .ana-sayfa .orta { flex: none; height: 470px; grid-template-columns: 236px minmax(0, 1fr) 252px; gap: var(--b3); }
   .ana-sayfa .karsilama h1 { font-size: var(--boy-19); }
-  .takvim-ic { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: var(--b2); }
-  .ay { grid-template-rows: auto repeat(var(--hafta, 5), 28px); }
+  #takvim .takvim-ic { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: var(--b2); }
+  #takvim .ay { grid-template-rows: auto repeat(var(--hafta, 5), 28px); }
   .gun-detay { padding: var(--b2) 0 0; border-left: 0; border-top: 1px solid var(--cizgi); }
 }
 

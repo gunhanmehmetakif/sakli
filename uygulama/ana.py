@@ -1,6 +1,5 @@
 """Saklı penceresi: pywebview ile ekranı açar, kaydı Python köprüsüyle verir."""
 import ctypes
-import hashlib
 import json
 import multiprocessing
 import os
@@ -13,9 +12,20 @@ from pathlib import Path
 
 if __package__ in (None, ""):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from uygulama import belgeler, claude_cli, cubuk, degisiklik, kayit, mesaj, pencere_yeri, resim, sohbet, tarayici
+    from uygulama import hatirlatici
 else:
-    from . import belgeler, claude_cli, cubuk, degisiklik, kayit, mesaj, pencere_yeri, resim, sohbet, tarayici
+    from . import hatirlatici
+
+# the reminder task ends here: no window and no model is loaded for it
+if __name__ == "__main__" and sys.argv[1:] == ["--hatirlat"]:
+    sys.exit(hatirlatici.calistir())
+
+if __package__ in (None, ""):
+    from uygulama import (belgeler, claude_cli, cubuk, degisiklik, kayit, kutuphane, mesaj, pencere_yeri, resim, sohbet,
+                          tarayici)
+else:
+    from . import (belgeler, claude_cli, cubuk, degisiklik, kayit, kutuphane, mesaj, pencere_yeri, resim, sohbet,
+                   tarayici)
 
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
@@ -29,6 +39,7 @@ BIRAKMA_BEKLEME = 2  # seconds
 BIRAKMA_OMRU = 5  # a drop that nobody asked for is forgotten after this
 BELGE_SUZGECI = "Belgeler (*.pdf;*.docx;*.xlsx;*.csv;*.txt)"
 RESIM_SUZGECI = "Resimler (*.png;*.jpg;*.jpeg;*.webp)"
+KANUN_SUZGECI = "Kanun metni (*.txt;*.pdf;*.docx)"
 
 mutex_tutamak = None  # kept alive for the whole run
 kurulum_tutamak = None  # the setup looks for this one (AppMutex in sakli.iss)
@@ -41,7 +52,7 @@ def ekran_klasoru():
 
 
 def veri_kimligi():
-    return hashlib.sha1(kayit.veri_klasoru().lower().encode("utf-8")).hexdigest()[:10]
+    return hatirlatici.veri_kimligi()
 
 
 def pencere_basligi():
@@ -122,7 +133,10 @@ class Kopru:
         with self._durum:
             self._suren += 1
         try:
-            return kayit.yaz(veri)
+            sonuc = kayit.yaz(veri)
+            if sonuc["tamam"]:
+                hatirlatici.arkada_guncelle(veri)
+            return sonuc
         finally:
             with self._durum:
                 self._suren -= 1
@@ -130,6 +144,9 @@ class Kopru:
 
     def klasor_ac(self):
         return kayit.klasor_ac()
+
+    def hatirlatma_durumu(self):
+        return hatirlatici.durum()
 
     def baglanti_ac(self, adres):
         """A web page opens in the browser of the computer, never in this window."""
@@ -217,6 +234,27 @@ class Kopru:
 
     def hazirlik(self):
         return {"durum": self._tarayici.durum}
+
+    # ---- kütüphane ----
+
+    def kutuphane_oku(self):
+        try:
+            return {"tamam": True, "metinler": kutuphane.oku()}
+        except OSError:
+            return {"tamam": False}
+
+    def kutuphane_yaz(self, id, satirlar):
+        return kutuphane.yaz(id, satirlar)
+
+    def kutuphane_sil(self, id):
+        return kutuphane.sil(id)
+
+    def kutuphane_sec(self):
+        import webview
+        yollar = self._pencere.create_file_dialog(webview.FileDialog.OPEN, file_types=(KANUN_SUZGECI,))
+        if not yollar:
+            return {"tamam": False, "vazgecildi": True}
+        return kutuphane.dosyadan(yollar[0])
 
     # ---- değişiklik, birleştirme, resim ----
 
@@ -374,6 +412,9 @@ class Kapanis:
 
 
 def main():
+    # a click on a notification starts "Sakli.exe sakli:..."; the argument is never read
+    if getattr(sys, "frozen", False):  # the same identity as the shortcut in sakli.iss
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(hatirlatici.UYGULAMA_KIMLIGI)
     if not ilk_kopya_mi():
         acigi_one_getir()
         return 0
@@ -388,6 +429,8 @@ def main():
     except OSError:
         pass  # sending says that it cannot be done; nothing leaves the computer
     degisiklik.yarim_birlestirmeleri_geri_al()  # a merge that was cut off last time
+    if hatirlatici.gorev_komutu():  # after a new setup there is no task until something is saved
+        hatirlatici.arkada_guncelle(kayit.oku()["veri"])
     depo = os.path.join(kayit.veri_klasoru(), "webview")
     os.makedirs(depo, exist_ok=True)
     adres = (ekran_klasoru() / "ekranlar" / "index.html").as_uri()

@@ -509,7 +509,9 @@ class HizliKopruTesti(Taban):
                                  "sohbet_durdur", "sohbet_sil", "sohbet_ozetle", "istek_sonucu", "claude_durumu",
                                  "claude_baglan", "degisiklik_listesi", "degisiklik_geri_al", "duzenlenmis_indir",
                                  "birlestirme_geri_al", "ogrenilen_listesi", "ogrenilen_yaz", "ogrenilen_sil",
-                                 "resim_sec", "resim_al", "resim_oku", "resim_sil", "resim_izni", "baglanti_ac"})
+                                 "resim_sec", "resim_al", "resim_oku", "resim_sil", "resim_izni", "baglanti_ac",
+                                 "hatirlatma_durumu", "kutuphane_oku", "kutuphane_yaz", "kutuphane_sil",
+                                 "kutuphane_sec"})
         self.assertEqual(kopru.hazirlik(), {"durum": "yukleniyor"})
         kopru._birakildi({"dataTransfer": {"files": [{"name": "a.txt", "pywebviewFullPath": "C:\\x\\a.txt"}]}})
         self.assertEqual(kopru.birakilanlar(["a.txt", "b%20.txt"]),

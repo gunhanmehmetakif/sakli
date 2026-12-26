@@ -85,6 +85,8 @@
 .degisiklik-listesi ul { margin: 0; padding: 0; list-style: none; }
 .degisiklik-listesi li { padding: var(--b2) 0; border-top: 1px solid var(--cizgi); }
 
+.kart-bag { color: var(--soluk); }
+
 /* sites of a web search */
 .siteler { margin-top: var(--b3); font-size: var(--boy-14); }
 .siteler ol { margin: var(--b1) 0; }

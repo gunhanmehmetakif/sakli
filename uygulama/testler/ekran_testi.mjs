@@ -66,12 +66,20 @@ const KOPRU = cfg => `(()=>{const c=${JSON.stringify(cfg)};const k={oku:0,yaz:[]
   resim_sil:async id=>{not("resim_sil",id);return{tamam:true}},
   resim_izni:async(d,id,izin)=>{not("resim_izni",id,izin);return{tamam:true}}
  });
+ // the library: the texts of the laws are kept apart, c.kanunHata refuses a write
+ k.kanunlar=c.kanunlar||{};
+ Object.assign(api,{
+  kutuphane_oku:async()=>{not("kutuphane_oku");return{tamam:true,metinler:JSON.parse(JSON.stringify(k.kanunlar))}},
+  kutuphane_yaz:async(id,s)=>{not("kutuphane_yaz",id);if(c.kanunHata)return{tamam:false};k.kanunlar[id]=JSON.parse(JSON.stringify(s));return{tamam:true}},
+  kutuphane_sil:async id=>{not("kutuphane_sil",id);delete k.kanunlar[id];return{tamam:true}},
+  kutuphane_sec:async()=>{not("kutuphane_sec");return{tamam:true,ad:"Deneme Kanunu",satirlar:["Madde 1 - Amaç","Deneme metni."]}}
+ });
  window.pywebview={};setTimeout(()=>{window.pywebview.api=api;dispatchEvent(new Event("pywebviewready"))},60)})()`;
 
 async function bas(ad, o = {}) {
   const t = await ac(ad, { en: o.en || 1530, boy: o.boy || 720 });
   await t.c("Page.addScriptToEvaluateOnNewDocument", { source: SAAT(o.saat || ONCE) });
-  if (o.oku) await t.c("Page.addScriptToEvaluateOnNewDocument", { source: KOPRU({ oku: o.oku, hata: o.hata, gecikme: o.gecikme, metinler: o.metinler, metinGecikme: o.metinGecikme, hazirlik: o.hazirlik }) });
+  if (o.oku) await t.c("Page.addScriptToEvaluateOnNewDocument", { source: KOPRU({ oku: o.oku, hata: o.hata, gecikme: o.gecikme, metinler: o.metinler, metinGecikme: o.metinGecikme, hazirlik: o.hazirlik, kanunlar: o.kanunlar, kanunHata: o.kanunHata }) });
   // the strip of cubuk.js is drawn only in the app window: this makes the page think it is there
   if (o.serit) await t.c("Page.addScriptToEvaluateOnNewDocument", { source: `window.chrome=window.chrome||{};window.chrome.webview={};window.__cubuk=[];addEventListener("pywebviewready",()=>{window.pywebview.api.buyuk_mu=async()=>innerWidth>1531;window.pywebview.api.pencere=ad=>{window.__cubuk.push(ad)}},{once:true,capture:true})` });
   await t.c("Page.navigate", { url: U + (o.hash || "") });
@@ -1280,6 +1288,158 @@ G.destearama = async g => {
     await tasmaYok(g, t, ad);
     await bitir(g, t);
   }
+};
+
+// ---------- 13. notes on the board: their place, their strings, arranging and writing them ----------
+// notes that are closer to another thing of the board than the room given
+const BINEN = ara => `(()=>{const l=[...document.querySelectorAll("#ogeler > .oge")].map(e=>[e.offsetLeft,e.offsetTop,e.offsetWidth,e.offsetHeight,e.matches(".not")]);let n=0;l.forEach((a,i)=>l.slice(i+1).forEach(b=>{if((a[4]||b[4])&&a[0]<b[0]+b[2]+${ara}&&b[0]<a[0]+a[2]+${ara}&&a[1]<b[1]+b[3]+${ara}&&b[1]<a[1]+a[3]+${ara})n++}));return n})()`;
+const ARALIK = (a, b) => `(()=>{const [a,b]=[${JSON.stringify(a)},${JSON.stringify(b)}].map(i=>document.querySelector('[data-oge="'+i+'"]'));return Math.max(a.offsetLeft-b.offsetLeft-b.offsetWidth,b.offsetLeft-a.offsetLeft-a.offsetWidth,a.offsetTop-b.offsetTop-b.offsetHeight,b.offsetTop-a.offsetTop-a.offsetHeight)})()`;
+const NOTLAR = (on, ek = {}) => Array.from({ length: 5 }, (_, i) => ISTEK(on + i, "not", { tur: "olay", metin: "Not " + i + " için iki üç satır tutacak kadar uzun bir yazı.", ...ek }));
+G.tahtanot = async g => {
+  for (const [en, boy] of BOYLAR) {
+    const ad = en + "x" + boy, t = await sohbetAc(g + en, { en, boy, veri: await tahtaDosyasi() }), d = 'dosyaBul("d1")';
+    const sayi = () => t.js(`${d}.notlar.length`), ip = () => t.js(`${d}.ipler.map(i=>i.join(">")).join()`);
+    const kimlik = i => t.js(`${d}.sohbetler.flatMap(s=>s.mesajlar).flatMap(m=>m.istekler||[]).find(x=>x.id==="${i}").geri.id`);
+    const onay = async i => { await t.tik(`[data-istek="${i}"][data-is=istekOnay]`); await t.bekle(500); };
+    const tahta = async () => { await t.git("#dosya?id=d1"); await t.bekle(500); };
+    // five notes while a document is open, five more while the file is not on the screen
+    await askIle(t, "Beş not", ...NOTLAR("p"));
+    await t.git("#dosya?id=d1&belge=b1"); await t.bekle(300); await t.tik("[data-is=desteOnay]"); await t.bekle(600);
+    await t.js('VERI.ayarlar.izinler={not:"oto"};kaydet()'); await tahta(); await t.sor("Beş daha"); await t.git("#giris");
+    await t.bitti("Tamam.", { istekler: NOTLAR("q") }); await tahta();
+    bak(g, ad + " toplu ve kendiliğinden eklenen notlar binmez", (await sayi()) === 12 && (await t.js(BINEN(15))) === 0 && await t.js('document.querySelector("#notDuzen").hidden'), [await sayi(), await t.js(BINEN(15))]);
+    await t.resim("notlar-" + en);
+    await t.js(`VERI.ayarlar.izinler={};${d}.notlar.splice(2);degisti()`); await t.bekle(300);
+    // tied to a document
+    await askIle(t, "Belgeye", ISTEK("b1i", "not", { tur: "delil", metin: "Raporun eki eksik.", bag: ["b1"] }));
+    bak(g, ad + " kartta bağlanacak satırı", await t.var("Bağlanacak: Tutanak"));
+    await onay("b1i"); const n1 = await kimlik("b1i");
+    bak(g, ad + " not belgenin yanında ve bağlı, binmiyor", (await ip()) === n1 + ">b:b1" && (await t.js(ARALIK(n1, "b:b1"))) <= 60 && (await t.js(BINEN(15))) === 0 && await t.js('document.querySelectorAll("#ipler path").length===1'), [await ip(), await t.js(ARALIK(n1, "b:b1"))]);
+    await t.tik("#haber button"); await t.bekle(400);
+    bak(g, ad + " geri alınca ip de gider", (await ip()) === "" && (await sayi()) === 2);
+    // i: in both orders, and a refused one
+    for (const [ilk, son, on] of [["1", "2", "c"], ["2", "1", "e"]]) {
+      await askIle(t, "İkili " + on, ISTEK(on + "1", "not", { tur: "olay", metin: "Birinci " + on, bag: ["i:" + on + "2"] }), ISTEK(on + "2", "not", { tur: "soru", metin: "İkinci " + on }));
+      bak(g, ad + " " + on + " kartta öbür notun metni", await t.var("Bağlanacak: İkinci " + on));
+      await t.js(`document.querySelector('[data-yon="${ilk === "1" ? -1 : 1}"]').click()`); await t.bekle(300);
+      await onay(on + ilk);
+      bak(g, ad + " " + on + " tek not varken ip yok", !(await ip()).includes(await kimlik(on + ilk)));
+      await onay(on + son); const a = await kimlik(on + "1"), b = await kimlik(on + "2");
+      bak(g, ad + " " + on + " ikisi eklenince tek ip, yan yana", (await ip()).split(",").filter(i => i.includes(a) && i.includes(b)).length === 1 && (await t.js(ARALIK(a, b))) <= 60 && (await t.js(BINEN(15))) === 0, [await ip(), await t.js(ARALIK(a, b))]);
+    }
+    const once = await ip();
+    await askIle(t, "Vazgeçilen", ISTEK("f1", "not", { tur: "olay", metin: "Bağlı", bag: "i:f2" }), ISTEK("f2", "not", { tur: "olay", metin: "Vazgeçilen" }));
+    await t.js('document.querySelector("[data-yon=\'1\']").click()'); await t.bekle(300);
+    await t.tik('[data-istek="f2"][data-is=istekRet]'); await t.bekle(400);
+    bak(g, ad + " vazgeçilince satır yok", !(await t.var("Bağlanacak:")));
+    await onay("f1"); bak(g, ad + " vazgeçilene ip kurulmaz", (await ip()) === once);
+    // arranging
+    await t.js(`${d}.notlar=[1,2,3].map(i=>({id:"z"+i,tur:"olay",x:60+i*20,y:90+i*10,metin:"Üst üste "+i}));${d}.ipler=[];degisti()`); await t.bekle(400);
+    const yerler = () => t.js(`JSON.stringify([${d}.notlar.map(n=>[n.x,n.y]),${d}.yerler])`), ilkYer = await yerler();
+    bak(g, ad + " binen not varken düğme görünür, çubuk taşmaz", await t.js('!document.querySelector("#notDuzen").hidden&&document.querySelector(".tahta-arac").getBoundingClientRect().right<=document.querySelector("#sohbet").getBoundingClientRect().left'));
+    await t.resim("binen-" + en);
+    await t.tik("#notDuzen"); await t.bekle(400);
+    bak(g, ad + " Notları düzenle: binmez, ilki ve öteki öğeler yerinde", (await t.js(BINEN(15))) === 0 && await t.js(`${d}.notlar[0].x===80&&${d}.notlar[0].y===100&&${d}.yerler.b1.join()==="520,90"&&document.querySelector("#notDuzen").hidden`), await yerler());
+    await t.resim("duzenli-" + en);
+    await t.tik("#haber button"); await t.bekle(400);
+    bak(g, ad + " düzenleme geri alınır", (await yerler()) === ilkYer);
+    // writing a note
+    await t.js(`${d}.notlar=[{id:"w1",tur:"olay",x:60,y:120,metin:"Eski yazı",ai:true}];degisti()`); await t.bekle(400); await t.tik("[data-is=sigdir]");
+    const ac = async () => { await t.tik('[data-oge="w1"]'); await t.tik("[data-is=notDuzenle]"); };
+    const acikMi = () => t.js('!!document.querySelector(".not.yaziliyor")'), soru = () => t.js('document.querySelectorAll("dialog[open]").length');
+    const metin = () => t.js(`${d}.notlar[0].metin`), ekle = async s => { await t.yaz(s); await t.bekle(100); };
+    await ac(); await t.tik('[data-oge="w1"] select'); await t.tus("Escape"); await t.tik('[data-oge="w1"] textarea');
+    bak(g, ad + " notun içinde tıklayınca açık kalır", await acikMi() && (await soru()) === 0);
+    await t.tik("#sohbetAd");
+    bak(g, ad + " değişmeden dışarı tık sessizce kapatır, işaret durur", !(await acikMi()) && (await soru()) === 0 && await t.js(`${d}.notlar[0].ai===true`));
+    await ac(); await ekle(" bir"); await t.tik("#sohbetAd");
+    bak(g, ad + " değişince sorar", (await soru()) === 1 && await metinVar(t, "Değişiklikler kaydedilsin mi?", "Düzenlemeye dön", "Kaydetme"));
+    await t.tik("=Düzenlemeye dön"); await t.bekle(200);
+    bak(g, ad + " düzenlemeye dön: yazılan durur, odak yazıda", await acikMi() && (await soru()) === 0 && await t.js('document.activeElement.value==="Eski yazı bir"'));
+    await t.tus("Escape"); await t.bekle(200);
+    bak(g, ad + " Esc de sorar", (await soru()) === 1 && await acikMi());
+    await t.tus("Escape"); await t.bekle(300);
+    bak(g, ad + " soruda Esc düzenlemeye döner", (await soru()) === 0 && await acikMi() && await t.js('document.activeElement.value==="Eski yazı bir"'));
+    await t.tik('.ust [data-git=takvim]'); await t.bekle(200);
+    bak(g, ad + " başka sekme önce sorar", (await soru()) === 1 && (await t.js("location.hash")).startsWith("#dosya"));
+    await t.tik("dialog[open] .dugme:nth-child(2)"); await t.bekle(200);
+    bak(g, ad + " Kaydetme: eski kalır", !(await acikMi()) && (await metin()) === "Eski yazı" && await t.js(`${d}.notlar[0].ai===true`));
+    await ac(); await ekle(" iki"); await t.tik("#sohbetAd"); await t.tik("dialog[open] .dugme.ana"); await t.bekle(200);
+    bak(g, ad + " Kaydet: yeni yazı", !(await acikMi()) && (await soru()) === 0 && (await metin()) === "Eski yazı iki" && await t.js(`!${d}.notlar[0].ai`));
+    await ac(); await ekle(" üç"); await t.tus("Enter", 8); await ekle("alt"); await t.tus("Enter"); await t.bekle(200);
+    bak(g, ad + " Enter sormadan kaydeder, Shift+Enter satır açar", !(await acikMi()) && (await soru()) === 0 && (await metin()) === "Eski yazı iki üç\nalt", await metin());
+    await ac(); await ekle(" dört"); await t.js('location.hash="#giris"'); await t.bekle(400);
+    bak(g, ad + " tıklamadan ekran değişirse kaydedilir", (await metin()).endsWith("dört"));
+    await tahta();
+    await t.tik("[data-is=not]"); await t.bekle(200); await t.tik("#sohbetAd"); await t.bekle(200);
+    bak(g, ad + " boş yeni not sorulmadan silinir", (await sayi()) === 1 && (await soru()) === 0 && !(await acikMi()));
+    await t.tik("[data-is=not]"); await t.bekle(200); await ekle("Uzun not ".repeat(40)); await t.tus("Enter"); await t.bekle(900);
+    bak(g, ad + " uzun yeni not da binmez", (await sayi()) === 2 && (await t.js(BINEN(0))) === 0);
+    await bitir(g, t);
+  }
+};
+
+// ---------- the law library with the real bridge ----------
+const KANUN = ["4857 İş Kanunu", ...Array.from({ length: 30 }, (_, i) => `Genel hüküm ${i + 1}.`), "Madde 17 - Süreli fesih", "Bildirim süreleri şöyledir.", "Geçici Madde 2 - Geçiş", "Geçiş hükmü.", ...Array.from({ length: 30 }, (_, i) => `Son hüküm ${i + 1}.`)];
+const kanunKaydi = metin => ({ id: "is", ad: "4857 İş Kanunu", alan: "İş hukuku", tarih: "2026-12-20", metin });
+G.kutuphanegercek = async g => {
+  // a record from before holds the text: it moves to its own file
+  let v = await tamVeri(); v.kutuphane = [kanunKaydi(KANUN)];
+  let t = await bas(g, { oku: TAMAM(v) });
+  await t.bekleKi("window.__k.yaz.length>0&&!yaziliyor");
+  const sira = (await t.js("window.__k.ag")).map(x => x[0]).filter(x => x === "kutuphane_yaz" || x === "yaz");
+  bak(g, "eski metin önce yeni yere, sonra kayıt metinsiz", sira.join() === "kutuphane_yaz,yaz" && (await t.yazilan()).kutuphane[0].metin.length === 0 && await t.js(`window.__k.kanunlar.is.length===${KANUN.length}&&VERI.kutuphane[0].metin.length===${KANUN.length}`), sira);
+  await bitir(g, t);
+
+  v = await tamVeri(); v.kutuphane = [kanunKaydi(KANUN)];
+  t = await bas(g + "hata", { oku: TAMAM(v), kanunHata: true });
+  await t.bekleKi("window.__k.yaz.length>0");
+  bak(g, "yazılamayan metin kayıtta kalır", (await t.yazilan()).kutuphane[0].metin.length === KANUN.length);
+  await bitir(g, t);
+
+  // adding, the warning, a file from Python, removing and taking back
+  t = await bas(g + "ekle", { oku: TAMAM(await tamVeri()) });
+  await t.git("#kutuphane"); await t.tik("=Metin ekle");
+  bak(g, "metnin yapay zekâya gideceği yazar", await t.var("Bu metin yapay zekâya gider. Yalnız resmî kanun metnini ekleyin."));
+  await t.tik("=Dosyadan al (TXT, PDF, Word)"); await t.bekle(200);
+  bak(g, "dosyadan gelen metin ve ad", await t.js('(()=>{const f=document.querySelector("dialog[open] form");return f.ad.value==="Deneme Kanunu"&&f.metin.value==="Madde 1 - Amaç\\nDeneme metni."})()'));
+  await t.tik("=Ekle"); await t.bekle(600);
+  const id = await t.js("VERI.kutuphane[0].id");
+  bak(g, "eklenen metin ayrı yazılır", await t.js(`window.__k.kanunlar[VERI.kutuphane[0].id].length===2`) && (await t.yazilan()).kutuphane[0].metin.length === 0 && await t.var("Deneme metni."));
+  await t.tik("[data-kaldir]"); await t.tik("dialog[open] .dugme.sil"); await t.bekle(500);
+  bak(g, "kaldırılanın dosyası silinir", (await AG(t, "kutuphane_sil")).at(-1)?.[1] === id && await t.js("!Object.keys(window.__k.kanunlar).length"));
+  await t.tik("#haber button"); await t.bekle(600);
+  bak(g, "geri alınca yeniden yazılır", await t.js(`window.__k.kanunlar[${JSON.stringify(id)}]?.length===2`));
+  await bitir(g, t);
+
+  // the text comes from its file; a source under an answer opens the library at that line
+  v = await sohbetVerisi(); v.kutuphane = [kanunKaydi([])];
+  t = await sohbetAc(g + "kaynak", { veri: v, kanunlar: { is: KANUN } });
+  await t.sor("Fesih süresi nedir?");
+  await t.bitti("Süre bellidir ⟦k:0⟧ ⟦k:1⟧ ⟦k:2⟧ ⟦k:3⟧", { kaynaklar: [{ kanun: "is", satir: 33 }, { kanun: "is", satir: 35 }, { kanun: "yok", satir: 1 }, { kanun: "is", satir: 999 }] });
+  const dugmeler = await t.js('[...document.querySelectorAll("#liste .kaynaklar button")].map(b=>b.textContent.trim()).join("|")');
+  bak(g, "kaynak düğmesi kanun ve madde yazar, karşılığı olmayan yok", dugmeler === "İş Kanunu m. 17|İş Kanunu geçici m. 2" && await t.js('document.querySelectorAll("#liste .kaynak-no").length===2'), dugmeler);
+  await t.tik("#liste .kaynaklar [data-kanun-kaynak]"); await t.bekle(600);
+  bak(g, "kütüphane o satırda açılır ve vurgulanır", await t.js('location.hash==="#kutuphane?kanun=is&satir=33"&&(()=>{const e=document.querySelector(".kanun-metni .kaynak-satiri"),r=e?.getBoundingClientRect();return e?.textContent==="Bildirim süreleri şöyledir."&&r.top>0&&r.bottom<innerHeight})()'));
+  await t.resim("kutuphane-kaynak");
+  await t.bekle(4200);
+  bak(g, "vurgu kısa sürer", await t.js('!document.querySelector(".kanun-metni .kaynak-satiri")'));
+  await t.js("history.back()"); await t.bekle(600);
+  bak(g, "dosyaya geri dönülür", await t.js('location.hash==="#dosya?id=d1"&&!!document.querySelector("#liste [data-kanun-kaynak]")'));
+  await bitir(g, t);
+};
+
+// the calendar page: seven equal columns, holidays and half days
+G.takvim = async g => {
+  const t = await bas(g, { oku: { durum: "tamam", veri: await tamVeri() }, en: 1530, boy: 720 });
+  await t.git("#takvim"); await t.bekle(300);
+  bak(g, "yedi sütun, hepsi aynı genişlikte", await t.js('(()=>{const g=[...document.querySelectorAll(".gun-hucre")].slice(0,7).map(e=>e.getBoundingClientRect());return g.length===7&&g.every(r=>Math.abs(r.width-g[0].width)<2&&Math.abs(r.top-g[0].top)<2)&&g[0].width>120})()'));
+  bak(g, "dini bayram tatil, arife yarım gün", await t.js('tatilMi("2027-03-09")==="Ramazan Bayramı"&&tatilMi("2028-05-08")==="Kurban Bayramı"&&!tatilMi("2027-03-08")&&!!yarimTatilMi("2027-03-08")'));
+  bak(g, "her bayramın bir gün öncesi arife", await t.js('Object.keys(YARIM_TATILLER).every(a=>!!tatilMi(gunKodu(gunEkle(gunYap(a),1)))&&!tatilMi(a))'));
+  bak(g, "bayrama rastlayan hatırlatma öne alınır", await t.js('isGunune("2027-03-11")==="2027-03-08"&&isGunune("2027-05-19")==="2027-05-14"'));
+  await t.js('surePenceresi({gun:"2027-05-15"})'); await t.bekle(200);
+  bak(g, "süre bayram ve arifede uyarır", await t.js('(()=>{const f=document.querySelector("dialog form"),y=()=>f.gun.closest(".alan").querySelector(".yardim").textContent;const s=[];for(const d of ["2027-03-10","2027-03-08","2027-03-12"]){f.gun.value=d;f.gun.onchange();s.push(y())}return /resmî tatil/.test(s[0])&&/öğleden sonra tatil/.test(s[1])&&s[2]===""})()'));
+  await bitir(g, t);
 };
 
 async function tamVeri() {

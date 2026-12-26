@@ -45,7 +45,10 @@ function ogeAdi(dosya, kimlik) {
   if (!id) return "kaldırılmış öğe";
   if (id.startsWith("b:")) return belgeBul(id.slice(2)).ad;
   if (id.startsWith("r:")) return resimBul(dosya, id).ad;
-  const metin = duzYaz(notBul(dosya, id).metin).split("\n")[0];
+  return kisaYaz(notBul(dosya, id).metin);
+}
+function kisaYaz(yazi) {
+  const metin = duzYaz(yazi).split("\n")[0];
   return metin.length > 34 ? metin.slice(0, 34) + "…" : metin;
 }
 const bagBul = (dosya, a, b) => dosya.ipler.find(ip => ip.includes(a) && ip.includes(b));
@@ -59,6 +62,115 @@ function yerKoy(dosya, id, x, y) {
   else dosya.yerler[id.replace(/^b:/, "")] = [x, y];
 }
 
+// ---------- where things stand: found in the record, so a board that is not drawn counts too ----------
+const BOSLUK = 16;              // the smallest room left between two things
+const satirSayisi = metin => duzYaz(metin || "").split("\n").reduce((n, s) => n + Math.max(1, Math.ceil(s.length / 20)), 0);
+// an empty note gets the room of its editor
+function notOlcusu(not) {
+  const boy = not.boy || 1;
+  return not.metin ? [196 * boy, (60 + satirSayisi(not.metin) * 20) * boy] : [236, 220];
+}
+// measured when it is drawn, otherwise guessed on the large side
+function ogeOlcusu(dosya, id) {
+  const e = $(`#ogeler[data-dosya="${dosya.id}"] > [data-oge="${id}"]`);
+  if (e?.offsetWidth) return [e.offsetWidth, e.offsetHeight];
+  const not = dosya.notlar.find(n => n.id === id);
+  if (not) return notOlcusu(not);
+  if (id === "b:hatirlatma") return [264, 130 + VERI.hatirlatmalar.filter(h => h.dosya === dosya.id).length * 60];
+  if (!id.startsWith("r:")) return [130, 200];
+  const resim = resimBul(dosya, id), boy = resim.boy || 1;
+  return [184 * boy, 140 * boy + 70 + satirSayisi(resim.aciklama) * 20];
+}
+function ogeKutusu(dosya, id) {
+  const [x, y] = yerAl(dosya, id) || [];
+  if (x === undefined) return null;
+  const [w, h] = ogeOlcusu(dosya, id);
+  return { id, x, y, w, h };
+}
+function tahtaKutulari(dosya, haric) {
+  const l = [...dosya.notlar.map(n => n.id), ...dosyaBelgeleri(dosya.id).map(b => "b:" + b.id), ...(dosya.resimler || []).map(r => "r:" + r.id), "b:hatirlatma"];
+  return l.filter(id => id !== haric).map(id => ogeKutusu(dosya, id)).filter(Boolean);
+}
+const dolu = (l, x, y, w, h, ara) => l.some(k => x < k.x + k.w + ara && x + w + ara > k.x && y < k.y + k.h + ara && y + h + ara > k.y);
+// first empty place: in the part of the board the lawyer sees, else row by row
+function bosNokta(dosya, w, h, haric) {
+  const l = tahtaKutulari(dosya, haric), bos = (x, y) => !dolu(l, x, y, w, h, 24);
+  const q = $(`#ogeler[data-dosya="${dosya.id}"]`) && EKRANLAR.dosya.gorunenAlan();
+  if (q) for (let y = q.y0 + 20; y < q.y1 - h - 20; y += 20) for (let x = q.x0 + 16; x < q.x1 - w - 16; x += 20) if (bos(x, y)) return [Math.round(x), Math.round(y)];
+  for (let y = 60; ; y += 40) for (let x = 40; x < 1080; x += 40) if (bos(x, y)) return [x, y];
+}
+// the empty place closest to a point, null when there is none around it
+function yakinNokta(l, w, h, x, y) {
+  let en = null, uzak = Infinity;
+  for (let b = y - 800; b <= y + 800; b += 20) for (let a = x - 800; a <= x + 800; a += 20) {
+    const u = Math.hypot(a - x, b - y);
+    if (u < uzak && !dolu(l, a, b, w, h, BOSLUK)) { en = [Math.round(a), Math.round(b)]; uzak = u; }
+  }
+  return en;
+}
+// the first free side of the target: right, under, left, above; else the free place closest to it
+function yaninaYer(dosya, hedef, w, h, haric) {
+  const k = ogeKutusu(dosya, hedef);
+  if (!k) return null;
+  const l = tahtaKutulari(dosya, haric);
+  const yanlar = [[k.x + k.w + 24, k.y], [k.x, k.y + k.h + 24], [k.x - w - 24, k.y], [k.x, k.y - h - 24]];
+  return yanlar.find(([x, y]) => !dolu(l, x, y, w, h, BOSLUK)) || yakinNokta(l, w, h, k.x, k.y);
+}
+// every new note comes on the board through here
+function notuKoy(dosya, not, yaninda) {
+  const [w, h] = notOlcusu(not);
+  const [x, y] = (yaninda && yaninaYer(dosya, yaninda, w, h)) || bosNokta(dosya, w, h);
+  dosya.notlar.push(Object.assign(not, { x, y }));
+  dosya.sonOge = not.id;
+}
+// the notes that lie over another thing; of two notes the first one stays
+function binenNotlar(dosya) {
+  const sabit = tahtaKutulari(dosya).filter(k => !notBul(dosya, k.id));
+  return dosya.notlar.filter(n => {
+    const k = ogeKutusu(dosya, n.id), biner = dolu(sabit, k.x, k.y, k.w, k.h, 0);
+    sabit.push(k);
+    return biner;
+  });
+}
+// moves only those, each to the closest empty place; gives where they were
+function notlariAyir(dosya) {
+  const sabit = tahtaKutulari(dosya).filter(k => !notBul(dosya, k.id)), eski = [];
+  for (const n of dosya.notlar) {
+    const k = ogeKutusu(dosya, n.id);
+    const yer = dolu(sabit, k.x, k.y, k.w, k.h, 0) && yakinNokta(tahtaKutulari(dosya, n.id), k.w, k.h, k.x, k.y);
+    if (yer) {
+      eski.push([n, n.x, n.y]);
+      [n.x, n.y] = yer;
+    }
+    sabit.push(ogeKutusu(dosya, n.id));
+  }
+  return eski;
+}
+
+// ---------- the strings a new note asks for (x.bag) ----------
+const bagListesi = x => [x.bag || []].flat().map(String);
+// the requests of the answer x belongs to
+const ayniCevap = (dosya, x) => dosya.sohbetler.flatMap(s => s.mesajlar).find(m => m.istekler?.includes(x))?.istekler || [];
+// what the note of request x is tied to now: what it names, then the added notes that name it
+function notEsleri(dosya, x) {
+  const istekler = ayniCevap(dosya, x);
+  const ekli = y => y?.durum === "yapildi" ? notBul(dosya, y.geri?.id)?.id : null;
+  const ileri = bagListesi(x).map(k => k.startsWith("i:") ? ekli(istekler.find(y => "i:" + y.id === k)) : ogeKimligi(dosya, k));
+  const geri = istekler.filter(y => y !== x && y.is === "not" && bagListesi(y).includes("i:" + x.id)).map(ekli);
+  return [...new Set([...ileri, ...geri])].filter(Boolean);
+}
+// the line of the waiting card; a target that is gone is left out
+function bagSatiri(dosya, x) {
+  const ad = k => {
+    if (!k.startsWith("i:")) return ogeKimligi(dosya, k) && ogeAdi(dosya, k);
+    const y = ayniCevap(dosya, x).find(y => "i:" + y.id === k);
+    if (y?.durum === "bekliyor") return kisaYaz(y.metin || "");
+    return y?.durum === "yapildi" && notBul(dosya, y.geri.id) ? ogeAdi(dosya, y.geri.id) : null;
+  };
+  const adlar = bagListesi(x).map(ad).filter(Boolean);
+  return adlar.length ? `<p class="kart-bag">Bağlanacak: ${kac(adlar.join(", "))}</p>` : "";
+}
+
 // ---------- doing a job of the screen: { geri: what is needed to take it back } or { neden: why not } ----------
 const OGE_YOK = "Öğe artık tahtada yok.";
 function ikiOge(dosya, x) {
@@ -69,12 +181,9 @@ const EKRAN_ISLERI = {
   not(dosya, x) {
     if (!x.metin) return { neden: "Not boş." };
     const not = { id: yeniId(), tur: notTuru(x.tur), metin: x.metin, ai: true };
-    const ekran = dosyaEkrani(dosya.id);
-    if (ekran) ekran.notKoy(not);
-    else {
-      Object.assign(not, { x: 60, y: 60 + dosya.notlar.length * 40 });
-      dosya.notlar.push(not);
-    }
+    const esler = notEsleri(dosya, x);
+    notuKoy(dosya, not, esler[0]);
+    for (const es of esler) if (!bagBul(dosya, not.id, es)) dosya.ipler.push([not.id, es]);
     return { geri: { id: not.id } };
   },
   not_degistir(dosya, x) {
@@ -110,8 +219,8 @@ const EKRAN_ISLERI = {
   yanina(dosya, x) {
     const iki = ikiOge(dosya, x);
     if (!iki) return { neden: OGE_YOK };
-    const [a, b] = iki, eski = yerAl(dosya, a), [bx, by] = yerAl(dosya, b) || [60, 60];
-    const [yx, yy] = dosyaEkrani(dosya.id)?.yaninaYer(a, b) || [bx + 220, by];
+    const [a, b] = iki, eski = yerAl(dosya, a), [w, h] = ogeOlcusu(dosya, a);
+    const [yx, yy] = yaninaYer(dosya, b, w, h, a) || bosNokta(dosya, w, h, a);
     yerKoy(dosya, a, yx, yy);
     return { geri: { id: a, yer: eski } };
   },
@@ -409,7 +518,7 @@ const kartHtml = p => istekKarti(p.baslik, `${p.ic}${p.izin || ""}<div class="si
 
 // { baslik, ic, onay: the word on the button, okunur: false when the request cannot be done as it is }
 const KART_ICERIGI = {
-  not: (dosya, x, yaz) => ({ baslik: "Tahtaya not eklemek istiyor", onay: "Ekle", okunur: !!x.metin, ic: `<p><strong>${NOT_TURLERI[notTuru(x.tur)]} notu:</strong> ${yaz(x.metin || "")}</p>` }),
+  not: (dosya, x, yaz) => ({ baslik: "Tahtaya not eklemek istiyor", onay: "Ekle", okunur: !!x.metin, ic: `<p><strong>${NOT_TURLERI[notTuru(x.tur)]} notu:</strong> ${yaz(x.metin || "")}</p>${bagSatiri(dosya, x)}` }),
   not_degistir: (dosya, x, yaz) => ({ baslik: "Notu değiştirmek istiyor", onay: "Değiştir", ic: eskiYeni(x.eski ?? notBul(dosya, x.not)?.metin, x.metin, yaz) }),
   not_sil: (dosya, x, yaz) => ({ baslik: "Notu silmek istiyor", onay: "Sil", ic: `<p>${yaz(x.eski ?? notBul(dosya, x.not)?.metin ?? "Bu not artık tahtada yok.")}</p>` }),
   bagla: (dosya, x) => ({ baslik: "İki öğeyi bağlamak istiyor", onay: "Bağla", ic: ikiAd(dosya, x, "ile") }),

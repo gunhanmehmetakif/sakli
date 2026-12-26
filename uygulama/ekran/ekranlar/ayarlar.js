@@ -61,7 +61,7 @@ EKRANLAR.ayarlar = {
       ${bolum("onay", "Yapay zekânın yapabilecekleri", "Neyi size sorsun, neyi kendiliğinden yapsın.", `<ul class="ayar-liste izinler">${Object.entries(IZINLER).map(([k, [ad, not]]) => `<li><span><strong>${ad}</strong><small>${not}</small></span><select class="girdi" data-izin="${k}" aria-label="${ad}"><option value="sor">Her seferinde sor</option><option value="oto" ${izinler()[k] === "oto" ? "selected" : ""}>Kendiliğinden yap</option></select></li>`).join("")}</ul><p>Resme bakma ve kişi birleştirme her zaman sorulur.</p>`)}
       ${KOPRU ? bolum("tara", "Belge tarama", "Belgeler bu bilgisayarda, internete çıkmadan taranır.", taranamaz() ? `<div class="serit hata" role="alert">${im("hata")}<div>${hazirlikYazisi()}</div></div>` : `<p>${HAZIRLIK === "yukleniyor" ? "Tarama hazırlanıyor. İlk açılışta biraz sürebilir." : HAZIRLIK === "hazir" ? "Tarama hazır." : "Tarama durumu henüz bilinmiyor."}</p>`) : ""}
       ${bolum("duzenle", "Çalışma tarzı", "Bütün dosyalarda geçerli istekleriniz.", a.istekler.length ? `<ul class="ayar-liste">${a.istekler.map((x, i) => `<li><span>${kac(istekMetni(x))}</span>${kaldir("istekler", i, istekMetni(x))}</li>`).join("")}</ul>` : "<p>Henüz bir istek kaydetmediniz.</p>")}
-      ${bolum("hatirlatma", "Bildirimler", "Bildirimde kişi ve dosya adı yazmaz.", anahtar("bildirim", "Uygulama kapalıyken de hatırlat"))}
+      ${bolum("hatirlatma", "Bildirimler", "Bildirimde kişi ve dosya adı yazmaz.", anahtar("bildirim", "Uygulama kapalıyken de hatırlat") + `<p data-hatirlatma-hata role="status" hidden>Bu bilgisayarda bildirim kurulamadı.</p>`)}
       <section class="ayar"><div class="ayar-bas"><span class="mim-kucuk">${mimDuran(40)}</span><div><h2>Mim</h2><p>Hareketsizken Mim yerinde durur, şekil değiştirmez.</p></div></div><div class="ayar-ic"><fieldset class="turler"><legend class="gizli-yazi">Mim nasıl davransın?</legend>${Object.entries(MIM_HALLERI).map(([k, ad]) => `<label class="isaret"><input type="radio" name="mim" value="${k}" ${k === a.mim ? "checked" : ""}>${ad}</label>`).join("")}</fieldset></div></section>
       ${bolum("kilit", "Verileriniz", "Belgelerin asılları ve etiketlerin karşılıkları bu bilgisayarda durur.", `<div class="sira-dugme"><button class="dugme ikincil" data-is="klasor">Klasörü aç</button><button class="dugme" data-git="kurulum">Kurulumu yeniden göster</button>${ornekDugmesi("ikincil")}</div>`)}
     </div>`;
@@ -91,6 +91,7 @@ EKRANLAR.ayarlar = {
     $("#modelSec", ic).onchange = e => { a.model = e.target.value; kaydet(); haber("Kaydedildi."); };
     $$("[data-izin]", ic).forEach(x => { x.onchange = () => { izinVer(x.dataset.izin, x.value); kaydet(); haber("Kaydedildi."); }; });
     claudeSor();
+    if (KOPRU?.hatirlatma_durumu) cagir("hatirlatma_durumu").then(r => { if (r?.tamam === false) $("[data-hatirlatma-hata]", ic).hidden = false; });
     $$("[name=mim]", ic).forEach(r => { r.onchange = () => { a.mim = r.value; mimAyari(); kaydet(); haber("Kaydedildi."); }; });
   }
 };
