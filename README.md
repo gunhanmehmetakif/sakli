@@ -15,7 +15,7 @@ YBS-2301 final projesi. Windows için, Python ve düz JavaScript ile yazıldı.
 
 ```
 pip install -r sansurleme/requirements.txt pywebview
-bash sansurleme/araclar/model_indir.sh
+bash sansurleme/araclar/model_indir.sh sansurleme/modeller "btniq/kvkk-ner-bert-turkish||btniq-kvkk" "ytu-ce-cosmos/modernbert-tr-pii-ner||ytu-modernbert"
 python uygulama/ana.py
 ```
 
