@@ -1,0 +1,4 @@
+# Everything the desktop app needs: pip install -r uygulama/requirements.txt
+-r ../sansurleme/requirements.txt
+pillow==12.3.0
+pywebview==6.2.1
