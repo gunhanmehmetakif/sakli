@@ -214,6 +214,11 @@ class OkumaTestleri(unittest.TestCase):
         eski = Path(self.klasor.name) / "eski.txt"
         eski.write_bytes("Şükrü Çiğdem".encode("cp1254"))
         self.assertEqual(belge_ac(f'"{eski}"')["metin"], "Şükrü Çiğdem")
+        eski.write_bytes("Şükrü Çiğdem".encode("utf-16"))  # Notepad's "Unicode"
+        self.assertEqual(belge_ac(eski)["metin"], "Şükrü Çiğdem")
+        eski.write_bytes(b"MZ\x90\x00\x03\x00")  # a program with a wrong ending
+        with self.assertRaises(ValueError):
+            belge_ac(eski)
 
 
     def test_ozel_bosluk_ve_tire(self):

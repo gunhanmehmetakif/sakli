@@ -5,6 +5,8 @@
 const SUREC = {};    // for each file: the running answer, the waiting messages and, for a real one, the open question
 
 const sohbetVar = () => !!KOPRU?.sohbet_gonder;
+// the time written on a message: "YYYY-AA-GG SS:DD"
+const zamanDamgasi = () => simdiZaman().replace("T", " ");
 // the sample files keep their ready answers; every other file talks to Claude when there is a bridge
 const gercekSohbet = dosya => sohbetVar() && !(dosya.ornek && !gercekVar(dosya.id));
 const dosyaEkrani = dosyaId => simdiki === "dosya" && EKRANLAR.dosya.ekranda(dosyaId) ? EKRANLAR.dosya : null;
@@ -36,7 +38,7 @@ function isaretle(metin, { tur, deger }) {
   return sonuc + duz.slice(yer);
 }
 const kaynaksiz = metin => metin.replace(/ ?⟦k:\d+⟧/g, "");
-// for the clipboard, the board and a draft: no source marks and no stars
+// for the clipboard and the board: no source marks and no stars
 const sadeCevap = m => m.gercek ? m.metin.map(p => kaynaksiz(p).replace(/\*\*/g, "")) : m.metin;
 // a tagged document or note is named the way Claude finds it in its folder
 const gidecekMetin = metin => kaynaksiz(metin).replace(/⟦b:([^⟧]+)⟧/g, "belgeler/$1.txt").replace(/⟦n:([^⟧]+)⟧/g, "tahta.txt n:$1");
@@ -87,7 +89,7 @@ async function hazirla(dosya, s, is) {
   m.kararlar = is.kararlar;
   delete m.hazirlaniyor;
   delete m.ham;
-  const cevap = { kim: "yz", gercek: true, id: is.mesajId, hal: "akiyor", metin: [], kaynaklar: [], istekler: [] };
+  const cevap = { kim: "yz", gercek: true, id: is.mesajId, zaman: zamanDamgasi(), hal: "akiyor", metin: [], kaynaklar: [], istekler: [] };
   s.mesajlar.splice(s.mesajlar.indexOf(m) + 1, 0, cevap);
   is.cevap = cevap;
   kaydet();
@@ -95,6 +97,10 @@ async function hazirla(dosya, s, is) {
   await ogrenilenleriAl(dosya);
   if (surmuyor(dosya, is) || cevap.hal !== "akiyor") return;
   const g = await cagir("sohbet_gonder", istekYap(dosya, s, is.mesajId, m.metin, acik, m));
+  if (g?.tamam && m.hazirlama) {          // the ready message has left: the file waits for nothing more
+    delete dosya.hazirla;
+    kaydet();
+  }
   if (g?.tamam || surmuyor(dosya, is) || cevap.hal !== "akiyor") return;
   s.mesajlar.splice(s.mesajlar.indexOf(cevap), 1);
   gitmedi(dosya, is, g?.hata || "cevapsiz", g);
@@ -138,7 +144,7 @@ async function durdurGercek(dosya) {
   const s = dosya.sohbetler.find(x => x.id === is.sohbet), gonderildi = !!is.cevap;
   delete is.soru?.hazirlaniyor;                  // an answer that goes on has no question of its own
   if (gonderildi) is.cevap.hal = "durdu";
-  else s.mesajlar.splice(s.mesajlar.indexOf(is.soru) + 1, 0, { kim: "yz", gercek: true, id: is.mesajId, hal: "durdu", metin: [] });
+  else s.mesajlar.splice(s.mesajlar.indexOf(is.soru) + 1, 0, { kim: "yz", gercek: true, id: is.mesajId, zaman: zamanDamgasi(), hal: "durdu", metin: [] });
   const ara = SUREC[dosya.id] = { gercek: true, ara: true, kuyruk: is.kuyruk, sohbet: is.sohbet };
   kaydet();
   sohbetiCiz(dosya);
@@ -187,7 +193,7 @@ const paragraflar = metin => String(metin || "").split(/\n{2,}/).filter(p => p.t
 const yuzde = (dolu, eski) => typeof dolu !== "number" ? eski : Math.min(100, Math.round(dolu > 0 && dolu < 1 ? dolu * 100 : dolu));
 function isSozu(o) {
   if (o.is === "oku" && belgeBul(o.belge)) return `${belgeBul(o.belge).ad} belgesine bakıyorum.`;
-  return { ara: "Belgelerde arıyorum.", web: "İnternette arıyorum." }[o.is] || "Bir düşüneyim.";
+  return { ara: "Belgelerde arıyorum.", web: "İnternette arıyorum.", yaz: "Taslak yazılıyor.", not: "Tahta için notları yazıyorum." }[o.is] || "Bir düşüneyim.";
 }
 function sohbetOlayi(o) {
   if (o.olay === "baglanti") return baglantiOldu(o.bagli);
@@ -217,16 +223,19 @@ function sohbetOlayi(o) {
 }
 function cevapBitti(dosya, s, cevap, o) {
   Object.assign(cevap, { hal: "bitti", metin: paragraflar(o.metin), kaynaklar: o.kaynaklar || [], istekler: o.istekler || [], bilinmeyen: o.bilinmeyen || [] });
+  cevap.zaman ||= zamanDamgasi();          // an answer that went on by itself
   if (o.siteler) cevap.siteler = o.siteler;
   s.dolu = yuzde(o.dolu, s.dolu);
-  istekleriKarsila(dosya, s, cevap);
+  const taslak = istekleriKarsila(dosya, s, cevap);
   const ekran = dosyaEkrani(dosya.id);
-  if (ekran) return ekran.geldi(s, cevap);
+  if (ekran) return ekran.geldi(s, cevap, taslak);
   if (cevap.istekler.some(x => x.geri)) return;       // the notice with "Geri al" stays
+  if (taslak) return taslakHaberi(dosya, taslak);
   haber("Cevabınız hazır.", () => git("dosya", { id: dosya.id }), "Göster");
 }
-// what was done without asking is taken over, the rest waits on its card
+// what was done without asking is taken over, the rest waits on its card; gives the last new draft
 function istekleriKarsila(dosya, s, cevap) {
+  const taslak = taslaklariKarsila(dosya, cevap);
   const oto = izinler();
   const yapilacak = [];
   for (const x of cevap.istekler) {
@@ -240,6 +249,7 @@ function istekleriKarsila(dosya, s, cevap) {
   const cok = yapilacak.length > 1;               // many jobs, one notice
   for (const x of yapilacak) istekOnayla(dosya, s, x, cok);
   if (cok) topluBildir(dosya, yapilacak.filter(x => x.durum === "yapildi").map(x => ({ s, x })));
+  return taslak;
 }
 
 // ---------- a full chat is summed up and goes on in a new one ----------
@@ -342,7 +352,7 @@ function gercekCevapHtml(dosya, m, i, satirHtml) {
   }
   if (m.hal === "hata") return kutu(yazi + hataHtml(m.hata, m, i, true));
   const bilinmeyen = m.bilinmeyen?.length ? `<div class="serit uyari"><div>Cevapta karşılığı bulunamayan bir etiket var: ${kac(m.bilinmeyen.join(", "))}. Bu yeri kendiniz kontrol edin.</div></div>` : "";
-  const isler = `<div class="cevap-is"><button class="dugme kucuk" data-is="kopyala" data-i="${i}">${im("kopyala", 16)}Kopyala</button>${dosya.arsiv ? "" : `<button class="dugme kucuk" data-is="tahtaya" data-i="${i}">${im("not", 16)}Tahtaya ekle</button><button class="dugme kucuk" data-is="taslak" data-i="${i}">${im("taslak", 16)}Taslak yap</button>`}</div>`;
+  const isler = `<div class="cevap-is"><button class="dugme kucuk" data-is="kopyala" data-i="${i}">${im("kopyala", 16)}Kopyala</button>${dosya.arsiv ? "" : `<button class="dugme kucuk" data-is="tahtaya" data-i="${i}">${im("not", 16)}Tahtaya ekle</button>`}</div>`;
   return kutu(yazi + kaynakSatiri(m) + siteListesi(m, i) + bilinmeyen + isteklerHtml(dosya, m, satirHtml) + isler);
 }
 

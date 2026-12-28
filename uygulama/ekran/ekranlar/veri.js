@@ -164,7 +164,7 @@ async function kayitAc() {
   const durum = cevap?.durum;
   if (durum === "yeni") { yazmaAcik = true; return baslat(); }
   if ((durum === "tamam" || durum === "yedekten") && kayitGecerli(cevap.veri)) {
-    VERI = kayitliVeri(cevap.veri); yazmaAcik = true; await gercekBelgeleriAc(); await kutuphaneAc(); baslat();
+    VERI = kayitliVeri(cevap.veri); yazmaAcik = true; await gercekBelgeleriAc(); await eskiTaslaklariAl(); await kutuphaneAc(); baslat();
     if (durum === "yedekten") yedektenPenceresi();
     return;
   }
@@ -281,5 +281,35 @@ function isGunune(tarih) {
   let g = gunYap(tarih); while ((haftaSonuMu(gunKodu(g)) || tatilMi(gunKodu(g))) && g > BUGUN) g = gunEkle(g, -1);
   return gunKodu(g);
 }
+
+// ---------- checking what is typed ----------
+const TARIH_SINIRI = 'min="2000-01-01" max="2099-12-31"';
+const TARIH_YOK = "Bu tarih yok. Günü kontrol edin.";
+const GECMIS_HATASI = "Bu zaman geçti. İleri bir zaman seçin.";
+// what is wrong with "2027-02-30"; "" when nothing is
+function tarihHatasi(tarih) {
+  const yil = Number(tarih.split("-")[0]);
+  if (yil < 2000 || yil > 2099) return "Yıl 2000 ile 2099 arasında olmalı.";
+  return gunKodu(gunYap(tarih)) === tarih ? "" : TARIH_YOK;
+}
+// the same for a date box; a half typed or missing day gives no value, only badInput. An empty box is the caller's to ask for.
+function gunHatasi(girdi) {
+  if (girdi.validity.badInput) return TARIH_YOK;
+  return girdi.value ? tarihHatasi(girdi.value) : "";
+}
+const zamanGectiMi = zaman => zaman <= simdiZaman();
+// a reminder time n minutes from now; past midnight the day moves on too
+function dakikaSonra(n) { const s = new Date(Date.now() + n * 60000); return gunKodu(s) + "T" + iki(s.getHours()) + ":" + iki(s.getMinutes()); }
+// the hint under the date of a last day
+function gunUyarisi(tarih) {
+  const u = tatilMi(tarih) ? "resmî tatil" : haftaSonuMu(tarih) ? "hafta sonu" : yarimTatilMi(tarih) ? "öğleden sonra tatil" : "";
+  return [kalanGun(tarih) < 0 ? "Bu tarih geçti." : "", u ? `${tarihYaz(tarih)} ${u}. Son tarihi kontrol edin.` : ""].filter(Boolean).join(" ");
+}
+// writes a warning under a field, "" takes it away
+function alanUyarisi(girdi, metin) {
+  const y = girdi.closest(".alan").querySelector(".yardim");
+  girdi.removeAttribute("aria-invalid"); y.textContent = metin; y.classList.toggle("hata", !!metin);
+}
+
 // also for archived files: a last day does not disappear with the folder
 const yaklasanSureler = dosyaId => VERI.sureler.filter(s => !s.bitti && (!dosyaId || s.dosya === dosyaId)).sort((a, b) => (a.tarih + a.saat).localeCompare(b.tarih + b.saat));

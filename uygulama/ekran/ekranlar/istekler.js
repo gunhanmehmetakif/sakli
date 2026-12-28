@@ -22,11 +22,17 @@ const siraAl = () => SON_SIRA = Math.max(Date.now(), SON_SIRA + 1);
 const izinAnahtari = x => x.is === "degistir" ? "belge" : x.is === "ara" ? "web" : ISTEK_IZNI[x.is];
 
 const notTuru = tur => Object.keys(NOT_TURLERI).find(k => k === tur || NOT_TURLERI[k] === tur) || "olay";
-function zamanOku(zaman) {
-  const x = String(zaman || "").match(/^(\d{4}-\d\d-\d\d)(?:[T ](\d\d:\d\d))?/);
-  return x ? `${x[1]}T${x[2] || "09:00"}` : "";
+// "9:00" and "14.30" give "09:00" and "14:30"; "" when there is no such hour
+function saatOku(saat) {
+  const x = String(saat || "").match(/^(\d{1,2})[:.](\d\d)/);
+  return x && Number(x[1]) < 24 && Number(x[2]) < 60 ? `${iki(x[1])}:${x[2]}` : "";
 }
-const tarihOku = tarih => /^\d{4}-\d\d-\d\d$/.test(tarih || "") ? tarih : "";
+const tarihOku = tarih => /^\d{4}-\d\d-\d\d$/.test(tarih || "") && !tarihHatasi(tarih) ? tarih : "";
+// "2027-01-05" (at 09.00) or "2027-01-05T14.30"; "" when the day or the hour cannot be read
+function zamanOku(zaman) {
+  const [gun, saat] = String(zaman || "").split(/[T ]/), okunan = saat === undefined ? "09:00" : saatOku(saat);
+  return tarihOku(gun) && okunan ? `${gun}T${okunan}` : "";
+}
 // a text the lawyer corrected gets the marks of the text it was made from
 const isaretleriTasi = (yazilan, asil) => [...String(asil || "").matchAll(DEGER)].reduce((s, [, tur, deger]) => isaretle(s, { tur, deger }), yazilan.replace(/\{/g, "｛").replace(/\}/g, "｝"));
 
@@ -234,7 +240,8 @@ const EKRAN_ISLERI = {
   },
   hatirlat(dosya, x) {
     const zaman = zamanOku(x.zaman);
-    if (!zaman || !x.metin) return { neden: "Zaman okunamadı." };
+    if (!zaman || !x.metin) return { neden: "Tarih okunamadı." };
+    if (zamanGectiMi(zaman)) return { neden: "Bu zaman geçti." };
     const h = { id: yeniId(), dosya: dosya.id, metin: duzYaz(x.metin), zaman, neden: "", bitti: false };
     VERI.hatirlatmalar.push(h);
     return { geri: { id: h.id } };
@@ -242,7 +249,7 @@ const EKRAN_ISLERI = {
   sure(dosya, x) {
     const tarih = tarihOku(x.tarih);
     if (!tarih || !x.ad) return { neden: "Tarih okunamadı." };
-    const sure = { id: yeniId(), dosya: dosya.id, is: duzYaz(x.ad), tarih, saat: x.saat || "", tur: "sure", kaynak: belgeBul(x.belge)?.ad || "", bitti: false };
+    const sure = { id: yeniId(), dosya: dosya.id, is: duzYaz(x.ad), tarih, saat: saatOku(x.saat), tur: "sure", kaynak: belgeBul(x.belge)?.ad || "", bitti: false };
     VERI.sureler.push(sure);
     return { geri: { id: sure.id } };
   }
@@ -526,13 +533,13 @@ const KART_ICERIGI = {
   yanina: (dosya, x) => ({ baslik: "Bir öğeyi taşımak istiyor", onay: "Taşı", ic: ikiAd(dosya, x, "yanına konacak:") }),
   resim_aciklama: (dosya, x, yaz) => ({ baslik: "Resme açıklama yazmak istiyor", onay: "Yaz", ic: `<p><strong>${kac(resimBul(dosya, x.resim)?.ad || "Kaldırılmış resim")}</strong></p>${eskiYeni(x.eski ?? resimBul(dosya, x.resim)?.aciklama, x.metin, yaz)}` }),
   hatirlat: (dosya, x, yaz) => {
-    const zaman = zamanOku(x.zaman);
-    return { baslik: "Hatırlatma eklemek istiyor", onay: "Ekle", okunur: !!(zaman && x.metin), ic: `<p>${yaz(x.metin || "")}</p><p><strong>${zaman ? zamanYaz(zaman) : "Zaman okunamadı"}</strong></p>` };
+    const zaman = zamanOku(x.zaman), gecti = !!zaman && zamanGectiMi(zaman);
+    return { baslik: "Hatırlatma eklemek istiyor", onay: "Ekle", okunur: !!(zaman && x.metin) && !gecti, ic: `<p>${yaz(x.metin || "")}</p><p><strong>${zaman ? zamanYaz(zaman) : "Tarih okunamadı"}</strong></p>${gecti ? "<p>Bu zaman geçti, hatırlatma eklenemez.</p>" : ""}` };
   },
   sure: (dosya, x, yaz) => {
     const tarih = tarihOku(x.tarih), b = belgeBul(x.belge);
     const uyari = tarih && kalanGun(tarih) < 0 ? "Bu tarih geçmiş görünüyor." : "Tarihi ve tatilleri siz kontrol edin. Yapay zekâ yanılabilir.";
-    return { baslik: "Süre eklemek istiyor, onayınızı bekliyor", onay: "Ekle", okunur: !!(tarih && x.ad), ic: `<p>${yaz(x.ad || "")}</p><p><strong>${tarih ? tamTarih(tarih) : "Tarih okunamadı"}</strong>${x.saat ? " " + kac(x.saat) : ""}</p>${b ? `<p>Kaynak: ${kac(b.ad)}</p>` : ""}<p>${uyari}</p>` };
+    return { baslik: "Süre eklemek istiyor, onayınızı bekliyor", onay: "Ekle", okunur: !!(tarih && x.ad), ic: `<p>${yaz(x.ad || "")}</p><p><strong>${tarih ? tamTarih(tarih) : "Tarih okunamadı"}</strong>${saatOku(x.saat) ? " " + saatOku(x.saat) : ""}</p>${b ? `<p>Kaynak: ${kac(b.ad)}</p>` : ""}<p>${uyari}</p>` };
   }
 };
 const eskiYeni = (eski, yeni, yaz) => `<p class="eski-yeni">${eski ? `<span>Eski: ${yaz(eski)}</span>` : ""}<span>Yeni: <strong>${yaz(yeni || "")}</strong></span></p>`;
@@ -619,6 +626,7 @@ function ogrenmeSatiri(x, yaz) {
 const PYTHON_KARTLARI = { degistir: degisiklikKarti, ara: aramaKarti, birlestir: birlestirmeKarti, resim_iste: resimKarti };
 function istekHtml(dosya, x, yaz) {
   if (x.is === "ogren" || x.is === "unut") return ogrenmeSatiri(x, yaz);
+  if (TASLAK_ISTEKLERI.includes(x.is)) return taslakKarti(dosya, x);          // done without asking: never in the deck
   if (PYTHON_KARTLARI[x.is]) return PYTHON_KARTLARI[x.is](dosya, x, yaz);
   if (KART_ICERIGI[x.is]) return ekranKarti(dosya, x, yaz);
   return istekSatiri("Bir istek okunamadı.");

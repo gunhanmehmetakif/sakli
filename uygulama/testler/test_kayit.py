@@ -84,6 +84,13 @@ class GidisDonus(Temel):
         self.assertEqual(sonuc["durum"], "tamam")
         self.assertEqual(sonuc["veri"], veri)
 
+    def test_cok_uzun_metin_kaydi_kilitlemez(self):
+        veri = ornek_veri()
+        veri["sureler"][0]["is"] = "a" * 140_000  # longer than the usual limit of the csv module
+        for _ in range(3):  # the second and third writes read the record before
+            self.assertEqual(kayit.yaz(veri), {"tamam": True})
+        self.assertEqual(kayit.oku(), {"durum": "tamam", "veri": veri})
+
     def test_tur_korunur(self):
         kayit.yaz(ornek_veri())
         veri = kayit.oku()["veri"]

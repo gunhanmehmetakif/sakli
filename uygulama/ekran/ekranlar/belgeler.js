@@ -64,12 +64,13 @@ async function gercekIndir(b) {
   haber(`İndirildi: ${r.ad}. ${acik ? acik + " bilgi açık duruyor. " : ""}Paylaşmadan önce açıp bakın.`);
   if (r.uyarilar?.length) pencere({ baslik: "İndirildi, bir de siz bakın", govde: r.uyarilar.map(u => `<p>${gor(u)}</p>`).join(""), dugmeler: [{ yazi: "Kapat", sinif: "ana" }] });
 }
-// a draft made in the chat goes out as a Word file (Python writes it)
-const wordTaslagi = b => b.bicim === "taslak" && !!KOPRU?.taslak_indir;
+// a draft goes out as a Word file (Python writes it)
+const wordTaslagi = b => b.bicim === "taslak" && !!(b.gercek ? KOPRU?.taslak_word_indir : KOPRU?.taslak_indir);
 // The copy of a made-up one is made here, in the browser; its name is a number so that no real name leaves with it.
 function belgeIndir(id) {
-  const b = belgeBul(id); if (b.gercek) return gercekIndir(b);
+  const b = belgeBul(id);
   if (wordTaslagi(b)) return wordPenceresi(b, b.dosyalar[0] || "");
+  if (b.gercek) return gercekIndir(b);
   const etiket = belgeEtiketleri(b), ad = "belge_" + (VERI.belgeler.indexOf(b) + 1);
   const metin = b.metin.map(s => gidenSatir(s.replace(/^# /, ""), b, etiket, e => e)).join("\n\n");
   const bag = document.createElement("a");
@@ -147,7 +148,7 @@ function belgeSatiri(b) {
     <td data-ad="Dosyalar"><span class="isaretler">${b.dosyalar.map(dosyaIsareti).join("") || "<small>Hiçbir dosyada değil</small>"}</span></td>
     <td data-ad="Gizli bilgi">${liste.length - acik} bilgi gizli${acik ? `<small class="acik-sayi">${acik} bilgi açık</small>` : ""}</td>
     <td data-ad="Eklendiği gün">${tarihYaz(b.gun).split(" ").slice(0, 2).join(" ")} ${b.gun.slice(0, 4)}</td>
-    <td><span class="satir-dugmeleri"><button class="dugme ikincil kucuk" data-is="incele" data-id="${b.id}">İncele</button>${kare("duzenle", "duzenle", "Gizlenenleri düzenle")}${kare("indir", "indir", wordTaslagi(b) ? "Word olarak indir" : "Gizlenmiş halini indir")}<button class="dugme kare" data-is="menu" data-id="${b.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${kac(b.ad)}: daha fazla">${im("daha")}</button></span></td></tr>`;
+    <td><span class="satir-dugmeleri"><button class="dugme ikincil kucuk" data-is="incele" data-id="${b.id}">İncele</button>${gercekTaslak(b) ? "" : kare("duzenle", "duzenle", "Gizlenenleri düzenle")}${kare("indir", "indir", wordTaslagi(b) ? "Word olarak indir" : "Gizlenmiş halini indir")}<button class="dugme kare" data-is="menu" data-id="${b.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${kac(b.ad)}: daha fazla">${im("daha")}</button></span></td></tr>`;
 }
 
 function eklemePenceresi(id) {

@@ -67,6 +67,19 @@ const KOPRU = cfg => `(()=>{const c=${JSON.stringify(cfg)};const k={oku:0,yaz:[]
   resim_sil:async id=>{not("resim_sil",id);return{tamam:true}},
   resim_izni:async(d,id,izin)=>{not("resim_izni",id,izin);return{tamam:true}}
  });
+ // drafts (taslak.py): k.* switches change the answers; without c.taslakAl an old draft cannot be taken
+ Object.assign(k,{ret:{},yazHata:null,adHata:false,surumler:[],fark:[],donus:null,taslakWord:null,alNo:0});
+ const sonucAsil=api.istek_sonucu;api.istek_sonucu=async(d,s,id,karar,ek)=>{const r=await sonucAsil(d,s,id,karar,ek);return karar==="ret"&&k.ret[id]?JSON.parse(JSON.stringify(k.ret[id])):r};
+ const yazildi=metin=>({tamam:true,surum:"s9",metin,etiketler:{},degisen:{},bakilacak:[],uymayan:0,bos:0});
+ Object.assign(api,{
+  taslak_yaz:async(id,m)=>{not("taslak_yaz",id,m);await new Promise(r=>setTimeout(r,k.yazGecikme||0));if(k.yazHata){const h=k.yazHata;k.yazHata=null;return{tamam:false,hata:h}}k.metinler[id]=JSON.parse(JSON.stringify(m));return yazildi(m)},
+  taslak_adi:async(id,ad)=>{not("taslak_adi",id,ad);return{tamam:!k.adHata}},
+  taslak_surumleri:async id=>{not("taslak_surumleri",id);return{surumler:k.surumler}},
+  taslak_surume_don:async(id,surum)=>{not("taslak_surume_don",id,surum);return yazildi(k.donus)},
+  taslak_farki:async id=>{not("taslak_farki",id);return{satirlar:k.fark}},
+  taslak_word_indir:async(id,d,gizli)=>{not("taslak_word_indir",id,d,gizli);return k.taslakWord||{tamam:true,ad:"Taslak.docx",sade:false}},
+  taslak_al:async(ad,m,d,gun)=>{not("taslak_al",ad,m,d,gun);if(!c.taslakAl)return{tamam:false,hata:"yazilamadi"};const id="y"+(++k.alNo);k.metinler[id]=m;return{...yazildi(m),belge:{id,ad,kaynak:"",gun}}}
+ });
  // the library: the texts of the laws are kept apart, c.kanunHata refuses a write
  k.kanunlar=c.kanunlar||{};
  Object.assign(api,{
@@ -75,12 +88,15 @@ const KOPRU = cfg => `(()=>{const c=${JSON.stringify(cfg)};const k={oku:0,yaz:[]
   kutuphane_sil:async id=>{not("kutuphane_sil",id);delete k.kanunlar[id];return{tamam:true}},
   kutuphane_sec:async()=>{not("kutuphane_sec");return{tamam:true,ad:"Deneme Kanunu",satirlar:["Madde 1 - Amaç","Deneme metni."]}}
  });
+ // the chat as a file (sohbet_csv.py): k.csvSonuc changes the answer
+ Object.assign(k,{csv:[],csvSonuc:null});
+ api.sohbet_csv=async m=>{k.csv.push(JSON.parse(JSON.stringify(m)));return k.csvSonuc||{tamam:true,ad:"Sohbet.csv"}};
  window.pywebview={};setTimeout(()=>{window.pywebview.api=api;dispatchEvent(new Event("pywebviewready"))},60)})()`;
 
 async function bas(ad, o = {}) {
   const t = await ac(ad, { en: o.en || 1530, boy: o.boy || 720 });
   await t.c("Page.addScriptToEvaluateOnNewDocument", { source: SAAT(o.saat || ONCE) });
-  if (o.oku) await t.c("Page.addScriptToEvaluateOnNewDocument", { source: KOPRU({ oku: o.oku, hata: o.hata, gecikme: o.gecikme, metinler: o.metinler, metinGecikme: o.metinGecikme, hazirlik: o.hazirlik, kanunlar: o.kanunlar, kanunHata: o.kanunHata }) });
+  if (o.oku) await t.c("Page.addScriptToEvaluateOnNewDocument", { source: KOPRU({ oku: o.oku, hata: o.hata, gecikme: o.gecikme, metinler: o.metinler, metinGecikme: o.metinGecikme, hazirlik: o.hazirlik, kanunlar: o.kanunlar, kanunHata: o.kanunHata, taslakAl: o.taslakAl }) });
   // the strip of cubuk.js is drawn only in the app window: this makes the page think it is there
   if (o.serit) await t.c("Page.addScriptToEvaluateOnNewDocument", { source: `window.chrome=window.chrome||{};window.chrome.webview={};window.__cubuk=[];addEventListener("pywebviewready",()=>{window.pywebview.api.buyuk_mu=async()=>innerWidth>1531;window.pywebview.api.pencere=ad=>{window.__cubuk.push(ad)}},{once:true,capture:true})` });
   await t.c("Page.navigate", { url: U + (o.hash || "") });
@@ -1534,10 +1550,12 @@ G.belgearama = async g => {
 // ---------- a draft of the chat as Word ----------
 const TASLAK = { id: "t1", ad: "Taslak: deneme", bicim: "taslak", sayfa: 1, gun: "2026-12-25", durum: "onayli", dosyalar: ["d1"], acik: [], metin: ["# Taslak", "Sayın {İsim|Akif Demirsoy},"], hazir: [] };
 G.taslakword = async g => {
+  // a draft Python could not take stays as it was: it still goes out with its lines
   const v = await sohbetVerisi(); v.belgeler.push(TASLAK);
   let t = await sohbetAc(g, { veri: v });
   const sec = async (dugme, yazi) => { await t.tik(dugme); await t.tik("=" + yazi); await t.bekle(300); };
   await t.git("#dosya?id=d1&belge=t1"); await t.bekle(500);
+  bak(g, "alınamayan eski taslak olduğu gibi durur", (await AG(t, "taslak_al")).length === 1 && await t.js('!belgeBul("t1").gercek'));
   bak(g, "açık taslakta düğme", await t.var("Word olarak indir"));
   await t.tik("#belgeGoster [data-is=wordIndir]");
   bak(g, "pencere taslağı anlatır", (await pencereYazisi(t)).includes("Taslak yeni bir Word dosyasına yazılır") && (await pencereYazisi(t)).includes("Gizlenmiş"));
@@ -1562,6 +1580,416 @@ G.taslakword = async g => {
   await t.git("#dosya?id=karacelik&belge=t1"); await t.bekle(400);
   bak(g, "köprüsüz tarayıcıda düğme yok", await t.js('!!document.querySelector("#belgeGoster")&&!document.body.innerText.includes("Word olarak indir")'));
   await bitir(g, t);
+};
+
+// ---------- drafts that Python keeps ----------
+const TASLAK_METNI = ["# İhtarname", "Sayın {İsim|Akif Demirsoy},", "**Borç** tutarı .... TL'dir.", "Saygılarımla."];
+const TBOY = [[1530, 720], [1024, 700]];
+const SONUC = (id, ad, ek = {}) => ({ belge: { id, ad, kaynak: "b1", gun: "2026-12-25" }, yeni: true, surum: "s1", metin: TASLAK_METNI, etiketler: {}, degisen: {}, bakilacak: [], uymayan: 0, bos: 0, ...ek });
+const YAZILDI = (id, istek, sonuc, ek = {}) => ({ id: istek, is: "taslak", ad: sonuc.belge.ad, bag: ["b1"], durum: "yapildi", sonuc, ...ek });
+const kartYazisi = t => t.js('[...document.querySelectorAll("#liste .taslak-kart")].map(e=>e.innerText).join("|")');
+const sonHaber = t => t.js('document.querySelector("#haber").hidden?"":document.querySelector("#haber span").textContent');
+
+G.taslak = async g => {
+  for (const [en, boy] of TBOY) {
+    const ad = en + "x" + boy, v = await sohbetVerisi();
+    v.dosyalar[0].yerler = { b1: [400, 120] };
+    const t = await sohbetAc(g + en, { en, boy, veri: v });
+    await t.sor("İhtarname yaz");
+    await t.olay({ olay: "is", is: "yaz", belge: "" }, 1500);
+    bak(g, ad + " akışta durum yazısı", await t.js('SUREC.d1.soz==="Taslak yazılıyor."&&document.querySelector("#koltuk").innerText.includes("Taslak yazılıyor")'), await t.metin("#koltuk"));
+    await t.bitti("Hazırladım.", { istekler: [YAZILDI("t9", "i1", SONUC("t9", "İhtarname", { bos: 2, uymayan: 1 }))] });
+    await t.bekle(900);
+    bak(g, ad + " gerçek belge kaydı", await t.js('(()=>{const b=belgeBul("t9");return b.gercek&&b.bicim==="taslak"&&b.durum==="onayli"&&b.kaynak==="b1"&&b.dosyalar.join()==="d1"&&b.metin.length===4})()'));
+    bak(g, ad + " bağının yanına kondu, ip kuruldu", await t.js('(()=>{const d=dosyaBul("d1"),p=d.yerler.t9;return !!p&&d.ipler.some(i=>i.includes("b:t9")&&i.includes("b:b1"))&&Math.hypot(p[0]-400,p[1]-120)<420&&!(p[0]===400&&p[1]===120)})()'), await t.js('[dosyaBul("d1").yerler,dosyaBul("d1").ipler]'));
+    bak(g, ad + " sonuç kayıtta kalmaz, metin yazdırılmaz", await t.js('!("sonuc" in dosyaBul("d1").sohbetler[0].mesajlar.at(-1).istekler[0])') && (await AG(t, "metin_yaz")).length === 0 && !("metin" in (await t.yazilan()).belgeler.find(b => b.id === "t9")));
+    bak(g, ad + " sağda açılır", await t.js('location.hash.includes("belge=t9")&&document.querySelector("#belgeGoster h2").textContent==="İhtarname"'));
+    const kart = await kartYazisi(t);
+    bak(g, ad + " kart", ["Taslak tahtaya kondu", "İhtarname", "2 yer boş bırakıldı", "1 değişiklik yerine konamadı", "Aç", "Word indir", "Geri al"].every(x => kart.includes(x)), kart);
+    bak(g, ad + " deste, hep yap ve Taslak yap yok", await t.js('!document.querySelector("#liste .deste")&&!document.querySelector("#liste .hep-yap")&&!document.body.innerText.includes("Taslak yap")&&document.body.innerText.includes("Kopyala")&&document.body.innerText.includes("Tahtaya ekle")'));
+    await sigiyor(g, t, ad + " taslak açık");
+    await tasmaYok(g, t, ad + " taslak açık");
+    await t.js('document.querySelector("#mesajlar").scrollTop=1e6'); await t.resim("taslak-kart-" + en);
+    // Word: from the card; a plain one for a Word source says so
+    await t.tik('[data-istek="i1"][data-is=taslakIndir]'); await t.tik("=Gizlenmiş"); await t.bekle(300);
+    bak(g, ad + " karttan Word", (await AG(t, "taslak_word_indir")).at(-1).slice(1).join() === "t9,d1,true" && (await sonHaber(t)).startsWith("İndirildi: Taslak.docx."), await sonHaber(t));
+    await t.js('belgeBul("b1").bicim="doc";window.__k.taslakWord={tamam:true,ad:"Taslak.docx",sade:true}');
+    await t.tik("#belgeGoster [data-is=wordIndir]"); await t.tik("=Gerçek adlarla"); await t.bekle(300);
+    bak(g, ad + " özgün biçim korunamadı haberi", (await sonHaber(t)) === "Özgün biçim korunamadı, sade Word indirildi.", await sonHaber(t));
+    // undo: changed meanwhile, then a removal
+    await t.js('window.__k.ret.i1={tamam:false,hata:"degismis"}'); await t.tik('[data-istek="i1"][data-is=taslakGeri]'); await t.bekle(400);
+    bak(g, ad + " sonradan değişen geri alınmaz", (await sonHaber(t)).startsWith("Taslak sonradan değişti.") && await t.js('!!belgeBul("t9")'), await sonHaber(t));
+    await t.js('window.__k.ret.i1={tamam:true,silinen:"t9"}'); await t.tik('[data-istek="i1"][data-is=taslakGeri]'); await t.bekle(600);
+    bak(g, ad + " geri al: belge, yeri ve ipleri kalkar", await t.js('!belgeBul("t9")&&!dosyaBul("d1").yerler.t9&&!dosyaBul("d1").ipler.some(i=>i.includes("b:t9"))&&location.hash==="#dosya?id=d1"&&document.body.innerText.includes("Taslak geri alındı")'));
+    // two drafts and a note in one answer
+    await t.sor("İki taslak"); await t.bitti("İkisi.", { istekler: [YAZILDI("a1", "i2", SONUC("a1", "Birinci taslak")), YAZILDI("a2", "i3", SONUC("a2", "İkinci taslak")), ISTEK("i4", "not", { tur: "olay", metin: "Bir not" }), ISTEK("i5", "not", { tur: "olay", metin: "İki not" })] });
+    await t.bekle(900);
+    bak(g, ad + " ikisi de konur, sonuncusu açılır", await t.js('!!dosyaBul("d1").yerler.a1&&!!dosyaBul("d1").yerler.a2&&location.hash.includes("belge=a2")') && await t.js('document.querySelector("#liste .deste-ust").innerText.includes("2 istek")'));
+    await t.js('(()=>{const b=document.querySelector("#liste [data-is=desteOnay]");b.click()})()'); await t.bekle(600);
+    await t.js('topluGeriAl(dosyaBul("d1"),dosyaBul("d1").sohbetler[0].mesajlar.at(-1).istekler.map(x=>({s:dosyaBul("d1").sohbetler[0],x})).filter(y=>y.x.is==="not"))'); await t.bekle(500);
+    bak(g, ad + " toplu geri alma taslaklara dokunmaz", await t.js('!!belgeBul("a1")&&!!belgeBul("a2")&&dosyaBul("d1").notlar.length===0'));
+    // a removed document
+    await t.js('belgeyiUnut("a1");ekranCiz()'); await t.bekle(400);
+    bak(g, ad + " silinmiş taslak", await t.var("Taslak silinmiş"));
+    // corrected: the undo brings the old text back
+    await t.sor("Düzelt"); await t.bitti("Düzelttim.", { istekler: [YAZILDI("a2", "i6", SONUC("a2", "İkinci taslak", { yeni: false, metin: ["# Yeni hali"] }), { is: "taslak_duzelt" })] });
+    await t.bekle(500);
+    bak(g, ad + " düzeltme", (await kartYazisi(t)).includes("Taslak düzeltildi") && await t.js('belgeBul("a2").metin.join()==="# Yeni hali"&&document.querySelector("#belgeKagit h3").textContent==="Yeni hali"'));
+    await t.js(`window.__k.ret.i6={tamam:true,metin:${JSON.stringify(TASLAK_METNI)},etiketler:{},degisen:{},bakilacak:[]}`);
+    await t.tik('[data-istek="i6"][data-is=taslakGeri]'); await t.bekle(500);
+    bak(g, ad + " düzeltme geri alınır", await t.js('belgeBul("a2").metin.length===4&&document.querySelector("#belgeKagit h3").textContent==="İhtarname"'));
+    // failures, and trying again
+    const olmadi = (id, hata) => ({ id, is: "taslak", ad: "Dilekçe " + hata, bag: [], durum: "olmadi", hata });
+    await t.sor("Hata"); await t.bitti("Olmadı.", { istekler: ["hazir_degil", "tarama", "acik_kaldi", "yazilamadi", "uymuyor", "yarim"].map((h, n) => olmadi("h" + n, h)) });
+    bak(g, ad + " sebepler ve Yeniden dene", await metinVar(t, "Tarama henüz hazır değil, taslak yazılamadı.", "Taslak taranamadı", "Bir bilgi açık kalacaktı, taslak yazılmadı.", "Taslak kaydedilemedi.", "uymadı", "Taslak yarıda kaldı. Yeniden isteyin.") && await t.js('[...document.querySelectorAll("[data-is=taslakDene]")].map(b=>b.dataset.istek).join()==="h0,h1,h2,h3"'));
+    await t.js('window.__k.sonuc.h0={tamam:false,hata:"tarama"}'); await t.tik('[data-istek="h0"][data-is=taslakDene]'); await t.bekle(400);
+    bak(g, ad + " yeniden denemede yeni sebep", (await sonHaber(t)) === "Taslak taranamadı, yazılmadı.");
+    await t.js(`window.__k.sonuc.h0={tamam:true,sonuc:${JSON.stringify(SONUC("h9", "Dilekçe", { etiketler: { d1: { "Yeni Kişi": "İSİM_9" } } }))}}`);
+    await t.tik('[data-istek="h0"][data-is=taslakDene]'); await t.bekle(900);
+    bak(g, ad + " yeniden denenince konur ve açılır", (await sonIstek(t)) === "h0,onay" && await t.js('!!belgeBul("h9")&&dosyaBul("d1").etiketler["Yeni Kişi"]==="İSİM_9"&&location.hash.includes("belge=h9")'));
+    // another screen
+    await t.sor("Uzakta"); await t.git("#giris");
+    await t.bitti("Yazdım.", { istekler: [YAZILDI("u1", "i7", SONUC("u1", "Uzak taslak"))] });
+    bak(g, ad + " başka sayfada haber ve Aç", (await sonHaber(t)) === "Taslak hazır: Uzak taslak." && (await t.metin("#haber button")) === "Aç" && await t.js('!!dosyaBul("d1").yerler.u1'));
+    await t.tik("#haber button"); await t.bekle(500);
+    bak(g, ad + " Aç taslağı açar", await t.js('location.hash.includes("belge=u1")'));
+    // the documents page
+    await t.git("#belgeler"); await t.bekle(300);
+    bak(g, ad + " Belgeler sayfasında", await t.js('!!document.querySelector("[data-is=indir][data-id=u1]")&&!document.querySelector("[data-is=duzenle][data-id=u1]")&&!!document.querySelector("[data-is=duzenle][data-id=b1]")'));
+    await t.tik("[data-is=indir][data-id=u1]"); await t.tik("=Gizlenmiş"); await t.bekle(300);
+    bak(g, ad + " Belgeler'den Word", (await AG(t, "taslak_word_indir")).at(-1)[1] === "u1");
+    // the board
+    await t.git("#dosya?id=d1"); await t.bekle(500);
+    await t.resim("taslak-tahta-" + en);
+    // an archived file: only the download
+    await t.js('dosyaBul("d1").arsiv=true;degisti()'); await t.bekle(400);
+    bak(g, ad + " arşivde kart: Geri al ve Yeniden dene yok", await t.js('!document.querySelector("[data-is=taslakGeri]")&&!document.querySelector("[data-is=taslakDene]")&&!!document.querySelector("[data-is=taslakIndir]")'));
+    await t.git("#dosya?id=d1&belge=u1"); await t.bekle(400);
+    bak(g, ad + " arşivde yalnız indirme", await t.js('[...document.querySelectorAll("#belgeGoster .belge-bas [data-is]")].map(b=>b.dataset.is).join()==="giden,gercek,wordIndir,tahta"&&!document.querySelector("#belgeKagit [data-yaz-satir]")'), await t.js('[...document.querySelectorAll("#belgeGoster .belge-bas [data-is]")].map(b=>b.dataset.is).join()'));
+    await bitir(g, t);
+  }
+};
+
+G.taslakduzen = async g => {
+  for (const [en, boy] of TBOY) {
+    const ad = en + "x" + boy, v = await sohbetVerisi();
+    v.belgeler.push({ id: "t1", ad: "İhtarname", bicim: "taslak", kaynak: "", sayfa: 1, sayfalar: null, gun: "2026-12-25", durum: "onayli", dosyalar: ["d1"], acik: [], hazir: [], gercek: true });
+    const t = await sohbetAc(g + en, { en, boy, veri: v, metinler: { b1: BELGE_METNI, t1: TASLAK_METNI } });
+    await t.git("#dosya?id=d1&belge=t1"); await t.bekle(500);
+    const satir = i => `#belgeKagit [data-yaz-satir="${i}"]`;
+    const giden = async () => (await AG(t, "taslak_yaz")).at(-1)?.[2];
+    const kutu = () => t.js('document.querySelector(".taslak-kutu")?.value??false');
+    bak(g, ad + " başlık, kalın, boşluk", await t.js('document.querySelector("#belgeKagit h3").textContent==="İhtarname"&&document.querySelector("#belgeKagit strong").textContent==="Borç"&&document.querySelector("#belgeKagit .bos-yer").textContent==="...."'));
+    bak(g, ad + " düğmeler", await metinVar(t, "Değişenleri göster", "Önceki sürümler", "Word indir") && !(await t.var("Gizlenenleri düzenle")) && await t.js('!!document.querySelector("[data-is=taslakAdi][aria-label]")'));
+    await tasmaYok(g, t, ad);
+    await t.resim("taslak-acik-" + en);
+    await t.tik(satir(1)); await t.bekle(200);
+    bak(g, ad + " satıra tıklayınca kutu", (await kutu()) === "Sayın Akif Demirsoy," && await t.js('document.activeElement.matches(".taslak-kutu")&&document.activeElement.getAttribute("aria-label")==="Satır 2"'));
+    await t.resim("taslak-kutu-" + en);
+    await t.yaz(" merhaba"); await t.tus("Enter", 2); await t.bekle(400);
+    bak(g, ad + " Ctrl Enter kaydeder, gizli işaret durur", JSON.stringify(await giden()) === JSON.stringify([TASLAK_METNI[0], "Sayın {İsim|Akif Demirsoy}, merhaba", ...TASLAK_METNI.slice(2)]) && (await kutu()) === false, await giden());
+    await t.tik(satir(3)); await t.tus("Enter"); await t.yaz("Vekil"); await t.bekle(100);
+    bak(g, ad + " Enter yeni satır açar", (await kutu()) === "Saygılarımla.\nVekil", await kutu());
+    await t.tik("#belgeGoster h2"); await t.bekle(400);
+    bak(g, ad + " dışarı tıklama kaydeder, satır eklenir", (await giden()).length === 5 && await t.js('belgeBul("t1").metin.length===5&&!document.querySelector(".taslak-kutu")'), await giden());
+    await t.tik(satir(4)); await t.deger(".taslak-kutu", ""); await t.tus("Enter", 2); await t.bekle(400);
+    bak(g, ad + " boşaltılan satır silinir", (await giden()).length === 4);
+    let once = (await AG(t, "taslak_yaz")).length;
+    await t.tik(satir(2)); await t.yaz("x"); await t.tus("Escape"); await t.bekle(300);
+    bak(g, ad + " Esc vazgeçer", (await AG(t, "taslak_yaz")).length === once && (await kutu()) === false && await t.js('document.activeElement?.dataset.yazSatir==="2"'));
+    await t.tus("Enter"); await t.bekle(200);
+    bak(g, ad + " klavyeyle açılır", (await kutu()) === "**Borç** tutarı .... TL'dir.");
+    await t.tik("#belgeGoster h2"); await t.bekle(300);
+    bak(g, ad + " değişmeyen satır yazılmaz", (await AG(t, "taslak_yaz")).length === once && (await kutu()) === false);
+    // a failed save keeps what was written
+    await t.tik(satir(3)); await t.yaz(" ek"); await t.js('window.__k.yazHata="yazilamadi"'); await t.tus("Enter", 2); await t.bekle(400);
+    bak(g, ad + " hata olursa yazı kutuda", (await kutu()) === "Saygılarımla. ek" && (await sonHaber(t)) === "Kaydedilemedi. Yazdığınız kutuda duruyor." && await t.js('!document.querySelector(".taslak-kutu").readOnly'), await kutu());
+    await t.js('dosyaEkrani("d1").kayitDegisti()'); await t.bekle(200);
+    bak(g, ad + " yeniden çizimde yazı durur", (await kutu()) === "Saygılarımla. ek");
+    // another line is opened: the first one is saved
+    await t.tik(satir(1)); await t.bekle(500);
+    bak(g, ad + " başka satıra geçince kaydedilir", (await giden())[3] === "Saygılarımla. ek" && (await kutu()) === "Sayın Akif Demirsoy, merhaba", await kutu());
+    await t.tus("Escape"); await t.bekle(200);
+    // what changed
+    await t.js(`window.__k.fark=${JSON.stringify([{ tur: "ayni", metin: "# İhtarname", satir: 1 }, { tur: "cikan", metin: "Eski satır", satir: null }, { tur: "giren", metin: "Sayın {İsim|Akif Demirsoy},", satir: 2 }])}`);
+    await t.tik("[data-is=taslakFark]"); await t.bekle(300);
+    bak(g, ad + " değişenler", await t.js('document.querySelector("#belgeKagit .cikan b").textContent==="−"&&document.querySelector("#belgeKagit .giren b").textContent==="+"&&!document.querySelector("#belgeKagit [data-yaz-satir]")') && await t.var("Değişenleri gizle"));
+    await t.resim("taslak-fark-" + en);
+    await t.tik("[data-is=taslakFark]"); await t.bekle(300);
+    bak(g, ad + " gizlenir", await t.js('!document.querySelector("#belgeKagit .fark")&&!!document.querySelector("#belgeKagit [data-yaz-satir]")'));
+    // earlier versions
+    await t.tik("[data-is=taslakSurumler]"); await t.bekle(300);
+    bak(g, ad + " sürüm yoksa haber", (await sonHaber(t)) === "Önceki sürüm yok.");
+    await t.js('window.__k.surumler=[{id:"s2",zaman:"2026-12-25T09:30",kim:"ben"},{id:"s1",zaman:"2026-12-24T16:00",kim:"yz"}];window.__k.donus=["# Eski hali"]');
+    await t.tik("[data-is=taslakSurumler]"); await t.bekle(300);
+    bak(g, ad + " sürüm menüsü", await t.js('(()=>{const y=document.querySelector(".menu.acilan")?.innerText||"";return y.includes("Bugün 09.30, sizin yazdığınız")&&y.includes("Dün 16.00, yapay zekâ")})()'));
+    await t.tik(".menu.acilan button"); await t.bekle(400);
+    bak(g, ad + " sürüme dönünce haber", (await AG(t, "taslak_surume_don")).at(-1).slice(1).join() === "t1,s2" && (await sonHaber(t)) === "Önceki sürüme dönüldü." && await t.js('belgeBul("t1").metin.join()==="# Eski hali"'));
+    // the name
+    await t.tik("[data-is=taslakAdi]"); await t.deger("dialog[open] input", "Yeni ad"); await t.tik("dialog[open] .dugme.ana"); await t.bekle(400);
+    bak(g, ad + " ad değişir", (await AG(t, "taslak_adi")).at(-1).slice(1).join() === "t1,Yeni ad" && await t.js('document.querySelector("#belgeGoster h2").textContent==="Yeni ad"'));
+    await bitir(g, t);
+  }
+  // drafts made on the screen before become documents at the opening
+  const v = await sohbetVerisi(), d = v.dosyalar[0];
+  v.belgeler.push({ ...TASLAK });
+  d.yerler = { t1: [200, 200] }; d.ipler = [["b:t1", "b:b1"]]; d.kaldi = { belge: "t1", yer: "1. sayfa" };
+  d.sohbetler = [{ id: "s1", ad: "Eski", zaman: "2026-12-24T10:00", dolu: 3, mesajlar: [{ kim: "ben", metin: "⟦b:t1⟧ bak" }, { kim: "yz", gercek: true, id: "m1", hal: "bitti", metin: ["Tamam."], kaynaklar: [{ belge: "t1", satir: 1 }], istekler: [{ id: "e1", is: "degistir", belge: "t1", satir: 1, durum: "reddedildi" }] }] }];
+  d.acikSohbet = "s1";
+  const t = await bas(g + "eski", { oku: TAMAM(v), metinler: { b1: BELGE_METNI }, taslakAl: true });
+  bak(g, "eski taslak alınır", JSON.stringify((await AG(t, "taslak_al"))[0].slice(1)) === JSON.stringify([TASLAK.ad, TASLAK.metin, "d1", TASLAK.gun]) && await t.js('!belgeBul("t1")&&belgeBul("y1").gercek'));
+  const k = await t.yazilan(), yeni = k && JSON.stringify(k.dosyalar[0]);
+  bak(g, "kimlik her yerde değişir", !!k && k.belgeler.some(b => b.id === "y1") && !k.belgeler.some(b => b.id === "t1") && !yeni.includes('"t1"') && !yeni.includes("b:t1") && k.dosyalar[0].yerler.y1?.join() === "200,200" && k.dosyalar[0].ipler[0].join() === "b:y1,b:b1" && k.dosyalar[0].kaldi.belge === "y1", yeni);
+  await bitir(g, t);
+};
+
+// ---------- wrong entries: a clear warning under the field, what was written stays ----------
+G.hataligiris = async g => {
+  let t = await bas(g, { oku: TAMAM(await tamVeri()) });
+  const altYazi = ad => t.js(`document.querySelector("dialog [name=${ad}]").closest(".alan").querySelector(".yardim").textContent`);
+  const kaydetTik = async () => { await t.tik("dialog .dugme.ana"); await t.bekle(200); };
+  const acik = () => t.js('!!document.querySelector("dialog[open]")');
+  const odak = () => t.js("document.activeElement?.name||''");
+  const kapatP = () => t.js('document.querySelectorAll("dialog").forEach(d=>d.close())');
+
+  // years and days that do not exist
+  await t.js("surePenceresi({dosya:'d1'})"); await t.bekle(200); await t.deger("dialog [name=is]", "İtiraz");
+  for (const tarih of ["1999-12-31", "0026-01-05", "2100-01-01"]) {
+    await t.deger("dialog [name=gun]", tarih); await kaydetTik();
+    bak(g, tarih + " reddedilir", await acik() && await altYazi("gun") === "Yıl 2000 ile 2099 arasında olmalı." && await odak() === "gun" && await t.js("VERI.sureler.length===0"), await altYazi("gun"));
+  }
+  bak(g, "yazılan silinmedi", await t.js('document.querySelector("dialog [name=is]").value==="İtiraz"&&document.querySelector("dialog [name=gun]").min==="2000-01-01"&&document.querySelector("dialog [name=gun]").max==="2099-12-31"'));
+  // typed by hand, so the box itself holds a day that is not there
+  for (const [ad, tuslar] of [["30 Şubat", "30022027"], ["eksik gün", "15"]]) {
+    await t.deger("dialog [name=gun]", ""); await t.js('document.querySelector("dialog [name=saat]").focus();document.querySelector("dialog [name=gun]").focus()'); await t.yaz(tuslar);
+    const hal = await t.js('(()=>{const e=document.querySelector("dialog [name=gun]");return [e.value,e.validity.badInput]})()');
+    await kaydetTik();
+    bak(g, ad + " reddedilir", await acik() && await altYazi("gun") === "Bu tarih yok. Günü kontrol edin.", [hal, await altYazi("gun")]);
+  }
+  bak(g, "olmayan gün metinden de tanınır", await t.js('tarihHatasi("2027-02-30")===TARIH_YOK&&tarihHatasi("2028-02-29")===""'));
+  // a past last day may be added, the field says so
+  await t.deger("dialog [name=gun]", "2026-12-21");
+  bak(g, "geçmiş süre uyarısı", await altYazi("gun") === "Bu tarih geçti.", await altYazi("gun"));
+  await t.deger("dialog [name=gun]", "2026-12-19");
+  bak(g, "geçti ve hafta sonu birlikte", /^Bu tarih geçti\. .*hafta sonu/.test(await altYazi("gun")), await altYazi("gun"));
+  bak(g, "300 harf sınırı", await t.js('document.querySelector("dialog [name=is]").maxLength===300'));
+  await kaydetTik(); bak(g, "geçmiş süre kaydedildi", !(await acik()) && await t.js("VERI.sureler.length===1"));
+
+  // reminder window: day and time together
+  await t.js("VERI.sureler=[];hatirlatmaPenceresi({gun:'2026-12-25'})"); await t.bekle(200);
+  bak(g, "bugün için geçmiş saat önerilmez", await t.js('document.querySelector("dialog [name=saat]").value==="11:00"'));
+  bak(g, "hatırlatma sınırları", await t.js('document.querySelector("dialog [name=metin]").maxLength===300&&document.querySelector("dialog [name=neden]").maxLength===300'));
+  await t.deger("dialog [name=metin]", "Ara"); await t.deger("dialog [name=saat]", "09:00"); await kaydetTik();
+  bak(g, "bugünün geçmiş saati reddedilir", await acik() && await altYazi("saat") === "Bu zaman geçti. İleri bir zaman seçin." && await odak() === "saat" && await t.js("VERI.hatirlatmalar.length===0"));
+  await t.deger("dialog [name=gun]", "2026-12-24"); await kaydetTik();
+  bak(g, "geçmiş gün reddedilir", await acik() && await altYazi("gun") === "Bu zaman geçti. İleri bir zaman seçin." && await odak() === "gun");
+  await kapatP();
+  // an old reminder: only its text changes
+  await t.js("VERI.hatirlatmalar=[{id:'h1',dosya:null,metin:'eski',zaman:'2026-12-20T09:00',neden:'',bitti:false}];hatirlatmaPenceresi({id:'h1'})"); await t.bekle(200);
+  await t.deger("dialog [name=metin]", "yeni metin"); await kaydetTik();
+  bak(g, "geçmiş hatırlatmanın metni değişir", !(await acik()) && await t.js("VERI.hatirlatmalar[0].metin==='yeni metin'&&VERI.hatirlatmalar[0].zaman==='2026-12-20T09:00'"));
+
+  // adding from the calendar
+  await t.js("VERI.hatirlatmalar=[];eklePenceresi('2026-12-25','is')"); await t.bekle(200);
+  await t.deger("dialog [name=dosya]", "d1"); await t.deger("dialog [name=ne]", "Ara"); await kaydetTik();
+  bak(g, "takvimden geçmiş iş eklenmez", await acik() && await altYazi("saat") === "Bu zaman geçti. İleri bir zaman seçin." && await t.js("VERI.hatirlatmalar.length===0"));
+  await kapatP();
+  await t.js("eklePenceresi('2026-12-21')"); await t.bekle(200);
+  bak(g, "takvimde geçmiş süre uyarısı", await altYazi("gun") === "Bu tarih geçti.");
+  await t.deger("dialog [name=gun]", "0026-01-05");
+  bak(g, "başlık 1926 göstermez", !(await t.metin("dialog h2")).includes("1926"), await t.metin("dialog h2"));
+  await t.deger("dialog [name=dosya]", "d1"); await t.deger("dialog [name=ne]", "İtiraz"); await kaydetTik();
+  bak(g, "takvimde yıl denetimi", await acik() && await altYazi("gun") === "Yıl 2000 ile 2099 arasında olmalı.");
+  await t.deger("dialog [name=gun]", "2026-12-25"); await kaydetTik(); if (await acik()) await kaydetTik();
+  bak(g, "süre eklenir, geçmişe düşen hatırlatma eklenmez", await t.js("VERI.sureler.length===1&&VERI.hatirlatmalar.length===0") && (await t.metin("#haber span")).includes("Hatırlatma zamanı geçtiği için eklenmedi."), await t.metin("#haber span"));
+
+  // an AI finding with a reminder that is already over
+  await t.js("VERI.sureler=[];VERI.oneriler=[{id:'o1',dosya:'d1',is:'Rapor',tarih:'2026-12-28',teblig:'2026-12-14',tebligKaynak:'x',sureYazi:'2 hafta',madde:'m'}];document.body.insertAdjacentHTML('beforeend',oneriKarti(VERI.oneriler[0]))"); await t.tik("[data-oneri-is=ekle]"); await t.bekle(200);
+  bak(g, "öneride geçen hatırlatma atlanır, süre eklenir", await t.js("VERI.sureler.length===1&&VERI.hatirlatmalar.length===0") && (await t.metin("#haber span")).includes("Zamanı geçen hatırlatma eklenmedi."), await t.metin("#haber span"));
+  await t.js('document.querySelector("body>.oneri-kart")?.remove()');
+
+  // dragging to a past day asks first
+  await t.js("VERI.hatirlatmalar=[{id:'h2',dosya:null,metin:'iş',zaman:'2026-12-28T09:00',neden:'',bitti:false}];kayitBirak(kayitBul('hatirlatmalar/h2'),'2026-12-21')"); await t.bekle(200);
+  bak(g, "geçmişe taşımada soru", await acik() && await t.var("Bu gün geçti.") && await t.js("VERI.hatirlatmalar[0].zaman==='2026-12-28T09:00'"));
+  await t.tik("=Yine de taşı"); await t.bekle(200);
+  bak(g, "onayla taşınır", await t.js("VERI.hatirlatmalar[0].zaman==='2026-12-21T09:00'"));
+  await t.js("kayitBirak(kayitBul('sureler/'+VERI.sureler[0].id),'2026-12-19')"); await t.bekle(200);
+  bak(g, "süre onayında geçmiş ve hafta sonu yazar", await t.var("Bu tarih geçti.") && await t.var("hafta sonu"));
+  await kapatP();
+
+  // times and days that come from the AI
+  bak(g, "saat yazılışları", await t.js('zamanOku("2027-01-05T9:00")==="2027-01-05T09:00"&&zamanOku("2027-01-05 14.30")==="2027-01-05T14:30"&&zamanOku("2027-01-05")==="2027-01-05T09:00"&&zamanOku("2027-01-05T10:00:00")==="2027-01-05T10:00"'));
+  bak(g, "olmayan gün, saat ve yıl reddedilir", await t.js('!zamanOku("2027-02-30T10:00")&&!zamanOku("2027-01-05T25:00")&&!tarihOku("2027-02-30")&&!tarihOku("1999-01-01")&&!tarihOku("2100-01-01")'));
+  const uzun = "uzun ".repeat(120).trim();
+  const r = await t.js(`(()=>{const d=dosyaBul("d1"),x={id:"a",is:"hatirlat",zaman:"2026-12-24T10:00",metin:"eski",durum:"bekliyor"};VERI.hatirlatmalar=[];
+    const kart=KART_ICERIGI.hatirlat(d,x,gor),yap=EKRAN_ISLERI.hatirlat(d,x),kotu=EKRAN_ISLERI.sure(d,{ad:"a",tarih:"2027-02-30"}),sayi=VERI.hatirlatmalar.length;
+    EKRAN_ISLERI.hatirlat(d,{zaman:"2027-01-05 14.30",metin:${JSON.stringify(uzun)}});return{okunur:kart.okunur,ic:kart.ic,neden:yap.neden,kotu:kotu.neden,sayi,uzun:VERI.hatirlatmalar[0].metin===${JSON.stringify(uzun)}}})()`);
+  bak(g, "geçmiş hatırlatma yapılmaz, kartta sebep", r.okunur === false && r.ic.includes("Bu zaman geçti") && r.neden === "Bu zaman geçti." && r.sayi === 0, r);
+  bak(g, "olmayan gün kartta okunmaz", r.kotu === "Tarih okunamadı.");
+  bak(g, "uzun metin kesilmez", r.uzun === true);
+
+  bak(g, "noktalamayla başlayan addan kısa ad", await t.js('dosyaEkle(",Deneme dosyası").kisa==="Deneme"&&dosyaEkle(", ,").kisa===", ,"'));
+
+  // words to hide
+  await t.git("#ayarlar"); await t.bekle(300);
+  for (const kelime of ["a", "..", "- -", "   "]) {
+    await t.deger("[name=kelime]", kelime); await t.tik(".kelime-ekle button"); await t.bekle(100);
+    bak(g, "gizlenecek '" + kelime + "' reddedilir", await t.js('VERI.ayarlar.kelimeler.length===0') && (await t.metin(".kelime-ekle .yardim")) === "En az iki harf ya da rakam yazın." && await t.js(`document.querySelector("[name=kelime]").value===${JSON.stringify(kelime)}&&document.activeElement.name==="kelime"`), await t.metin(".kelime-ekle .yardim"));
+  }
+  await t.resim("hataligiris-kelime");
+  await t.deger("[name=kelime]", "Ay"); await t.tik(".kelime-ekle button"); await t.bekle(200);
+  bak(g, "iki harf eklenir", await t.js('VERI.ayarlar.kelimeler.join()==="Ay"'));
+  await bitir(g, t);
+
+  // past midnight: one hour later and ten minutes later move the day on
+  t = await bas(g, { oku: TAMAM(await tamVeri()), saat: new Date(2026, 11, 25, 23, 55).getTime() });
+  await t.js("hatirlatmaPenceresi({gun:'2026-12-28'})"); await t.bekle(200); await t.tik("=1 saat sonra");
+  bak(g, "1 saat sonra ertesi güne geçer", await t.js('document.querySelector("dialog [name=gun]").value==="2026-12-26"&&document.querySelector("dialog [name=saat]").value==="00:55"'));
+  await t.js('document.querySelectorAll("dialog").forEach(d=>d.close());const h={id:"h3",dosya:null,metin:"m",zaman:"2026-12-25T23:55",neden:"",bitti:false};VERI.hatirlatmalar.push(h);hatirlatmaCal(h)'); await t.tik("=10 dakika ertele"); await t.bekle(200);
+  bak(g, "erteleme ertesi güne geçer", await t.js('VERI.hatirlatmalar[0].zaman==="2026-12-26T00:05"'), await t.js("VERI.hatirlatmalar[0].zaman"));
+  await bitir(g, t);
+};
+
+// ---------- many documents at once: the new file window, the list, the ready message ----------
+const YOLLAR = ["C:/x/dilekce.pdf", "C:/x/rapor.docx", "C:/x/ifade.pdf", "C:/x/kod-tur.zip"];
+const tarandiOlayi = (t, id, ek = {}) => t.js(`belgeOlayi(${JSON.stringify({ olay: "bitti", id, metin: ["# Tutanak", "Davacı {İsim|Akif Demirsoy} geldi."], sayfalar: [1, 1], sayfa: 1, bosSayfalar: [], uyarilar: [], ...ek })})`).then(() => t.bekle(200));
+const satirlar = t => t.js('[...document.querySelectorAll(".hz-satir")].map(s=>s.innerText.replace(/\\s+/g," "))');
+const hzTik = async (t, is, id) => { await t.tik(`.hz [data-is="${is}"]${id ? `[data-id="${id}"]` : ""}`); await t.bekle(400); };
+const tasiyor = t => t.js('(()=>{const e=document.querySelector("#ekran");return document.documentElement.scrollWidth-innerWidth>0||e.scrollWidth-e.clientWidth>0||[...document.querySelectorAll("dialog[open]")].some(p=>p.scrollWidth>p.clientWidth)})()');
+const gonderilen = t => t.js("window.__k.istek.map(i=>i.metin)");
+
+G.hazirla = async g => {
+  for (const [en, boy] of [[1530, 720], [1024, 720]]) {
+    const ad = en + "x" + boy;
+    let t = await bas(g + en, { oku: TAMAM(await tamVeri()), en, boy });
+    await t.tik("#yeniDosya"); await t.bekle(200);
+    bak(g, ad + " pencerede belge alanı, belge yokken kutu gizli", await t.js('!!document.querySelector("#hzSec")&&document.querySelector("#hzMimAlani").hidden&&document.activeElement.name==="ad"'));
+    await t.js(`window.__k.sec=${JSON.stringify(YOLLAR)}`); await t.tik("#hzSec"); await t.bekle(200);
+    bak(g, ad + " seçilenler listede, kutu işaretli", await t.js('document.querySelectorAll("#hzSecilen li").length===4&&!document.querySelector("#hzMimAlani").hidden&&document.querySelector("[name=mim]").checked'));
+    await t.tik('#hzSecilen [data-cikar="2"]');
+    bak(g, ad + " tek tek çıkarılır", await t.js('[...document.querySelectorAll("#hzSecilen li")].map(l=>l.innerText.trim()).join()==="dilekce.pdf,rapor.docx,kod-tur.zip"'));
+    await t.resim("yeni-dosya-" + en);
+    bak(g, ad + " pencere taşmıyor", !(await tasiyor(t)));
+    await t.tik("=Vazgeç"); await t.bekle(200);
+    bak(g, ad + " vazgeçilince belge ve dosya kalmaz", (await AG(t, "belge_al")).length === 0 && await t.js("VERI.dosyalar.length===1&&VERI.belgeler.length===0"));
+    await t.tik("#yeniDosya"); await t.yaz("Yeni iş"); await t.tik("#hzSec"); await t.bekle(200); await t.tik("=Dosyayı aç"); await t.bekle(600);
+    const d = await t.js("VERI.dosyalar.at(-1).id");
+    bak(g, ad + " belge_al dosyanın kimliğiyle, liste açılır", (await AG(t, "belge_al")).map(x => x[3]).join() === [d, d, d, d].join() && await t.js('location.hash.startsWith("#hazirla?dosya=")&&document.querySelectorAll(".hz-satir").length===4'), await satirlar(t));
+    bak(g, ad + " açılamayan belge satırında sebebiyle", (await satirlar(t))[3].includes(".zip dosyaları açılmıyor") && !(await t.js('!!document.querySelector("dialog[open]")')));
+    bak(g, ad + " tarama bitmeden onay kapalı", await t.js('document.querySelector("[data-is=hepsi]").disabled'));
+    await t.js('belgeOlayi({olay:"ilerleme",id:"g1",yapilan:2,toplam:5})'); await t.bekle(150);
+    bak(g, ad + " satırda yüzde canlı", (await satirlar(t))[0].includes("%40") && await t.js('document.querySelector(".hz-satir .ilerleme").getAttribute("aria-valuenow")==="40"'));
+    await tarandiOlayi(t, "g1"); await tarandiOlayi(t, "g2", { bosSayfalar: [2] });
+    await t.js('belgeOlayi({olay:"hata",id:"g3",hata:"tarama"})'); await t.bekle(200);
+    let l = await satirlar(t);
+    bak(g, ad + " gizlenen sayısı, uyarı ve tarama hatası", l[0].includes("1 bilgi gizli") && l[1].includes("okunabilir yazı yok: 2") && l[2].includes("Tarama yapılamadı") && l[2].includes("Yeniden dene") && l[2].includes("Çıkar"), l);
+    await t.js('document.querySelector("#haber").hidden=true');
+    await t.resim("toplu-liste-" + en);
+    bak(g, ad + " liste taşmıyor", !(await tasiyor(t)));
+    await hzTik(t, "yeniden", "g3");
+    bak(g, ad + " yeniden dene taramayı başlatır", (await AG(t, "tarama_yeniden")).length === 1 && (await satirlar(t))[2].includes("Tarama bekliyor"));
+    await t.js('belgeOlayi({olay:"hata",id:"g3",hata:"bozuk"})'); await t.bekle(200);
+    bak(g, ad + " bozuk belge sessizce kaybolmaz", (await satirlar(t)).some(s => s.startsWith("ifade") && s.includes("Belge açılamadı")) && !(await t.js('!!document.querySelector("dialog[open]")')), await satirlar(t));
+    // the list comes back after the program is closed
+    const kayit = await t.yazilan(), metinler = await t.js("window.__k.metinler");
+    const t2 = await bas(g + "tekrar" + en, { oku: TAMAM(kayit), metinler, en, boy });
+    bak(g, ad + " kapanıp açılınca liste ve seçim durur", await t2.js('location.hash.startsWith("#hazirla?dosya=")&&document.querySelectorAll(".hz-satir").length===4&&document.querySelector("#hzMim").checked'), await satirlar(t2));
+    await bitir(g, t2);
+    // look and come back
+    await hzTik(t, "bak", "g1");
+    bak(g, ad + " Bak kontrol ekranına gider", await t.js('location.hash==="#kontrol?belge=g1"&&!!document.querySelector("[data-is=listeye]")'));
+    await t.tik("[data-is=listeye]"); await t.bekle(400);
+    bak(g, ad + " listeye dönülür", await t.js('location.hash.startsWith("#hazirla")'));
+    await hzTik(t, "bak", "g1"); await t.tik("[data-is=onayla]"); await t.bekle(600);
+    bak(g, ad + " oradan onay listeye döner", await t.js('location.hash.startsWith("#hazirla")') && (await satirlar(t))[0].includes("Onaylandı"), await satirlar(t));
+    // approve all: one stays with its reason
+    await t.js('window.__k.acikKaldi="Akif";window.__k.onayGecikme=600'); await t.tik("[data-is=hepsi]");
+    bak(g, ad + " çalışırken ikinci kez basılamaz", await t.js('document.querySelector("[data-is=hepsi]").disabled'));
+    await t.bekle(1200); await t.js('window.__k.onayGecikme=0');
+    bak(g, ad + " açık kalan listede sebebiyle durur", await t.js('location.hash.startsWith("#hazirla")') && (await satirlar(t))[1].includes("bir bilgi açık kaldı: Akif") && (await AG(t, "onayla")).length === 2, await satirlar(t));
+    for (const id of await t.js('VERI.dosyalar.at(-1).topluHata.map(x=>x.id)')) await hzTik(t, "cikar", id);
+    await t.js('window.__k.claude={kurulu:true,bagli:false,eposta:""}');
+    await t.tik("[data-is=hepsi]"); await t.bekle(1200);
+    bak(g, ad + " hepsi onaylanınca dosyaya gider", await t.js(`location.hash==="#dosya?id=${d}"&&!VERI.dosyalar.at(-1).toplu&&VERI.dosyalar.at(-1).hazirla===true`), await t.js("location.hash"));
+    bak(g, ad + " Claude bağlı değilse düğme kalır, mesaj gitmez", await t.js('!!document.querySelector("#liste [data-is=dosyayiHazirla]")') && (await gonderilen(t)).length === 0);
+    await t.resim("hazirla-dugmesi-" + en);
+    await t.tik("[data-is=dosyayiHazirla]"); await t.bekle(300);
+    bak(g, ad + " bağlı değilken düğme bağlanmayı sorar", (await pencereYazisi(t)).includes("Claude'a bağlanın")); await kapat(t);
+    await t.js('window.__k.claude.bagli=true;const b=document.querySelector("[data-is=dosyayiHazirla]");b.click();b.click()'); await t.bekle(900);
+    bak(g, ad + " hazır mesaj bir kez, aynı yoldan", (await gonderilen(t)).length === 1 && (await gonderilen(t))[0] === await t.js("HAZIR_MESAJ") && (await AG(t, "mesaj_hazirla")).length === 1 && await t.js('!VERI.dosyalar.at(-1).hazirla&&!document.querySelector("[data-is=dosyayiHazirla]")&&VERI.dosyalar.at(-1).sohbetler[0].mesajlar[0].hazirlama===true'));
+    // the whole board in one deck
+    const belge = "g1", istekler = [];
+    for (let i = 1; i <= 50; i++) istekler.push({ id: "n" + i, is: "not", tur: ["kisi", "olay", "delil", "soru"][i % 4], metin: `Deneme notu ${i}: davacı ile tanığın anlattığı tarih birbirini tutmuyor.`, bag: i % 2 ? [belge] : ["i:n" + (i - 1)], durum: "bekliyor" });
+    for (let i = 1; i <= 6; i++) istekler.push({ id: "s" + i, is: "sure", ad: "Deneme süresi " + i, tarih: "2027-01-1" + i, belge, durum: "bekliyor" });
+    for (let i = 1; i <= 4; i++) istekler.push({ id: "c" + i, is: "bagla", a: "b:g1", b: "b:g2", durum: "bekliyor" });
+    await t.js(`(()=>{const i=window.__k.istek.at(-1);sohbetOlayi({olay:"bitti",dosyaId:i.dosyaId,sohbetId:i.sohbetId,mesajId:i.mesajId,metin:"Hazır.",kaynaklar:[],istekler:${JSON.stringify(istekler.slice(0, 57))},dolu:20,bilinmeyen:[]})})()`); await t.bekle(1200);
+    bak(g, ad + " 57 istek tek destede", await t.var("57 istek onayınızı bekliyor") && await t.var("Hepsini onayla"));
+    const bas_ = Date.now(); await t.tik("[data-is=desteOnay]");
+    await t.bekleKi('VERI.sureler.length===6', 10000); const sure = Date.now() - bas_; await t.bekle(1500);
+    bak(g, ad + " toplu onay hızlı ve tek haber", sure < 5000 && (await sonHaber(t)) === "57 istek yapıldı." && await t.js('VERI.dosyalar.at(-1).notlar.length===50'), [sure, await sonHaber(t)]);
+    const binen = await t.js('(()=>{const l=[...document.querySelectorAll("#ogeler > .oge")].map(e=>[e.offsetLeft,e.offsetTop,e.offsetWidth,e.offsetHeight,e.classList.contains("not")]);let n=0;for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length;j++){const a=l[i],b=l[j];if((a[4]||b[4])&&a[0]<b[0]+b[2]&&a[0]+a[2]>b[0]&&a[1]<b[1]+b[3]&&a[1]+a[3]>b[1])n++}return n})()');
+    bak(g, ad + " notlar üst üste binmez", binen === 0, binen);
+    await t.resim("toplu-tahta-" + en);
+    await t.tik("#haber button"); await t.bekle(1500);
+    bak(g, ad + " tek seferde geri alınır", await t.js('VERI.dosyalar.at(-1).notlar.length===0&&VERI.sureler.length===0&&VERI.dosyalar.at(-1).ipler.length===0'));
+    // an existing note cannot be emptied (Mim hides the text of a note while he writes it)
+    await t.js('VERI.ayarlar.mim="hareketsiz";ekranCiz()'); await t.bekle(600);
+    await t.tik("[data-is=not]"); await t.bekle(300); await t.yaz("Kalacak not"); await t.tus("Enter"); await t.bekle(400);
+    await t.js('document.querySelector("#ogeler .not").dispatchEvent(new MouseEvent("dblclick",{bubbles:true}))'); await t.bekle(200);
+    await t.js('(()=>{const y=document.querySelector(".not.yaziliyor textarea");y.focus();y.value=""})()'); await t.tus("Enter"); await t.bekle(300);
+    bak(g, ad + " boş not uyarır, kutu açık kalır", (await sonHaber(t)) === "Not boş olamaz. Silmek için Kaldır'ı kullanın." && await t.js('document.activeElement?.matches(".not.yaziliyor textarea")&&VERI.dosyalar.at(-1).notlar[0].metin==="Kalacak not"'));
+    await t.tus("Escape"); await t.bekle(200); await t.tik("=Kaydet"); await t.bekle(300);
+    bak(g, ad + " penceredeki Kaydet de boşu almaz", await t.js('!!document.querySelector(".not.yaziliyor")&&VERI.dosyalar.at(-1).notlar[0].metin==="Kalacak not"'));
+    await t.js('document.querySelector(".not.yaziliyor textarea").value="Kalacak not"'); await t.tus("Escape"); await t.bekle(300);
+    await bitir(g, t);
+  }
+  // an existing file: many documents open the list, one keeps the old way; connected, the message leaves by itself
+  const t = await bas(g + "var", { oku: TAMAM(await tamVeri()) });
+  await t.js('window.__k.claude.bagli=true;window.__k.sec=["C:/x/tek.pdf"];bilgisayardanSec("d1")'); await t.bekle(500);
+  bak(g, "tek belgede bugünkü akış", await t.js('location.hash==="#kontrol?belge=g1"&&!document.querySelector("[data-is=listeye]")&&!VERI.dosyalar[0].toplu'));
+  await t.js('belgeyiSil("g1")'); await t.git("#giris");
+  await t.js('window.__k.sec=["C:/x/bir.pdf","C:/x/iki.pdf","C:/x/kod-ayni.pdf"];bilgisayardanSec("d1")'); await t.bekle(600);
+  bak(g, "birden çok belgede liste, kutu işaretsiz", await t.js('location.hash==="#hazirla?dosya=d1"&&!document.querySelector("#hzMim").checked&&document.querySelectorAll(".hz-satir").length===3') && (await satirlar(t))[2].includes("Bu belge zaten var") && (await satirlar(t))[2].includes("Ayrı belge olarak ekle"), await satirlar(t));
+  await t.tik(".hz-satir:last-child [data-is=yeniden]"); await t.bekle(500);
+  bak(g, "aynı belge istenirse yine eklenir", (await AG(t, "belge_al")).at(-1)[2] === true && await t.js('VERI.dosyalar[0].toplu.length===3&&!VERI.dosyalar[0].topluHata.length'));
+  await t.tik("#hzMim");
+  for (const id of await t.js("VERI.dosyalar[0].toplu")) await tarandiOlayi(t, id);
+  await t.tik("[data-is=hepsi]"); await t.bekle(1800);
+  bak(g, "bağlıysa mesaj kendiliğinden bir kez gider", await t.js('location.hash==="#dosya?id=d1"&&!VERI.dosyalar[0].hazirla') && (await gonderilen(t)).length === 1, await gonderilen(t));
+  await t.js("ekranCiz()"); await t.bekle(700);
+  bak(g, "yeniden çizim yeniden göndermez", (await gonderilen(t)).length === 1);
+  await bitir(g, t);
+};
+
+// ---------- a chat as a file ----------
+G.sohbetcsv = async g => {
+  for (const [en, boy] of [[1530, 720], [1024, 720]]) {
+    const ad = en + "x" + boy, v = await sohbetVerisi(), d = v.dosyalar[0];
+    d.sohbetler = [{ id: "s1", ad: "Eski bir konuşma ve oldukça uzun bir adı olan sohbet", zaman: "2026-12-24T10:00", dolu: 3, mesajlar: [
+      { kim: "ben", metin: "Davacı {İsim|Akif Demirsoy} ⟦b:b1⟧ ne dedi?" },
+      { kim: "yz", gercek: true, id: "m1", hal: "bitti", metin: ["**{İsim|Akif Demirsoy}** ifade verdi ⟦k:0⟧"], kaynaklar: [{ belge: "b1", satir: 4, sayfa: 4 }], istekler: [] }] }];
+    d.acikSohbet = "s1";
+    const t = await bas(g + en, { oku: TAMAM(v), metinler: { b1: BELGE_METNI }, en, boy });
+    await t.git("#dosya?id=d1"); await t.bekle(400);
+    await t.tik("#gecmis"); await t.bekle(200);
+    bak(g, ad + " her sohbetin yanında indirme düğmesi", await t.js('(()=>{const m=document.querySelector(".menu.acilan"),b=m.querySelectorAll(".gecmis-indir"),r=m.getBoundingClientRect(),a=m.querySelector("button").getBoundingClientRect(),c=b[0]?.getBoundingClientRect();return b.length===1&&b[0].getAttribute("aria-label").includes("sohbeti indir")&&Math.abs(c.top-a.top)<2&&c.left>=a.right-1&&r.right<=innerWidth&&r.left>=0&&m.scrollWidth<=m.clientWidth})()'));
+    await t.resim("gecmis-indir-" + en);
+    await t.tus("ArrowDown"); await t.tus("Enter"); await t.bekle(300);
+    const m = (await t.js("window.__k.csv"))[0];
+    bak(g, ad + " klavyeyle iner: gerçek adlar, işaretsiz, okunur kaynak, eskide zaman boş", JSON.stringify(m) === JSON.stringify([
+      { kim: "ben", zaman: "", kaynaklar: [], metin: "Davacı Akif Demirsoy @Tutanak ne dedi?" },
+      { kim: "yz", zaman: "", kaynaklar: ["Tutanak, satır 4"], metin: "Akif Demirsoy ifade verdi" }]), m);
+    bak(g, ad + " haber", (await sonHaber(t)) === "İndirildi: Sohbet.csv. İçinde gerçek adlar var.");
+    await t.js('window.__k.csvSonuc={tamam:false,hata:"yazilamadi"}'); await t.tik("#gecmis"); await t.tik(".gecmis-indir"); await t.bekle(300);
+    bak(g, ad + " yazılamadı", (await sonHaber(t)) === "Dosya yazılamadı. Excel'de açıksa kapatıp yeniden deneyin.");
+    await t.js('window.__k.csvSonuc={tamam:false,vazgecildi:true};document.querySelector("#haber").hidden=true'); await t.tik("#gecmis"); await t.tik(".gecmis-indir"); await t.bekle(300);
+    bak(g, ad + " vazgeçilince sessiz", (await sonHaber(t)) === "");
+    await t.tik("#kutu textarea"); await t.yaz("Yeni soru"); await t.tus("Enter"); await t.bekle(700);
+    bak(g, ad + " yeni mesaj ve cevapta zaman", await t.js('VERI.dosyalar[0].sohbetler[0].mesajlar.slice(-2).every(m=>/^2026-12-25 \\d\\d:\\d\\d$/.test(m.zaman))'), await t.js('VERI.dosyalar[0].sohbetler[0].mesajlar.slice(-2)'));
+    await t.tik("[data-is=yeniSohbet]"); await t.bekle(200); await t.tik("#gecmis");
+    bak(g, ad + " boş sohbette düğme yok", await t.js('document.querySelectorAll(".menu.acilan .gecmis-indir").length===1'));
+    await bitir(g, t);
+  }
 };
 
 const secilen = process.argv.slice(2), adlar = secilen.length ? secilen : Object.keys(G);

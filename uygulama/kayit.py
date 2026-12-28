@@ -237,9 +237,16 @@ def csv_metni(kayitlar, alanlar):
     return tampon.getvalue()
 
 
+EN_UZUN_HUCRE = 2 ** 31 - 1
+
+
 def csv_oku(dosya_yolu, alanlar):
+    csv.field_size_limit(EN_UZUN_HUCRE)  # the usual 131072 would make a record with one long text unreadable
     with open(dosya_yolu, "r", encoding="utf-8-sig", newline="") as f:
-        satirlar = list(csv.reader(f))
+        try:
+            satirlar = list(csv.reader(f))
+        except csv.Error:
+            raise ValueError("tablo bozuk") from None
     if not satirlar or satirlar[0] != alanlar + ["tipler", "diger"]:
         raise ValueError("başlık bozuk")
     sonuc = []

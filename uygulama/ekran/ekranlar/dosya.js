@@ -61,6 +61,7 @@
     saatci = setInterval(gecenYaz, 500);
     if (acikBelge) { DEGISIKLIK_CIZICI = () => ({ yaz: belgeSatiri(), arsiv: d.arsiv }); belgeSusle(); degisiklikleriAl(acikBelge.id); }
     if (acikBelge && secenek.satir) kaynagiGoster(Number(secenek.satir));
+    if (acikBelge) taslakYazdir(mim, acikBelge.id);
     if (acikBelge) belgeOlaylari(); else { tahtaCiz(); tahtaOlaylari(); pencereKur(); bakisKur(); }
     if (secenek.not) { const e = $(`[data-oge="${secenek.not}"]`); if (e) { sec(secenek.not); ortala(e); } }
     const donus = !acikBelge && !GORULEN.has(d.id) && d.kaldi && !yaklasanSureler(d.id).some(s => kalanGun(s.tarih) < 0) && $(`[data-oge="b:${d.kaldi.belge}"]`); GORULEN.add(d.id);
@@ -69,6 +70,11 @@
       if (e) { ortala(e); e.classList.add("belirdi"); setTimeout(() => e.classList.remove("belirdi"), 1600); } haber(`${b.ad} dosyaya eklendi.${ONAYLANAN.ek || ""}`); delete ONAYLANAN.ek;
     }
     else if (donus && !secenek.not && !BEKLEYEN_SORU[d.id]) mim.yap("kaldiginYer", { hedef: donus });
+    if (secenek.hazirla) {       // once: a redraw or a reload must not send again
+      delete secenek.hazirla;
+      history.replaceState(null, "", "#dosya?id=" + d.id);
+      dosyayiHazirla(false);
+    }
     const soru = BEKLEYEN_SORU[d.id]; delete BEKLEYEN_SORU[d.id];
     if (soru) setTimeout(() => gorunur(d.id) && gonder(soru), 250);
     else if (!matchMedia("(max-width: 860px)").matches && !document.activeElement?.closest("dialog")) kutu.odak();
@@ -76,6 +82,7 @@
   const mimEvi = () => !acikBelge && pencereHali().kucuk ? logoEvi() : kutu.el;       // the talk is his home while it is open
   function kapat() {
     duzenleme?.sakla();                        // nothing written is lost when the screen changes
+    taslakKapat();
     if (kutu && d) h().taslak = kutu.deger;
     mim?.kapat(); gozcu?.disconnect(); gozcu = mim = kutu = null;
     clearInterval(saatci);
@@ -97,10 +104,10 @@
   }
   function belgeHtml() {
     const g = h().gercek, satir = belgeSatiri();
-    const sayfa = sayfaSayisi(acikBelge);
-    return `<section class="belge-goster" id="belgeGoster" aria-label="${kac(acikBelge.ad)}"><div class="belge-bas">${bicimIm(acikBelge.bicim)}<div><h2>${kac(acikBelge.ad)}</h2><small>${bilgiler(acikBelge).filter(b => b.gizli).length} bilgi gizli${sayfa ? ", " + sayfa : ""}${acikBelge.ornek ? ", örnek belge" : ""}</small></div><div class="ikili" role="group" aria-label="Belgenin görünümü"><button data-is="giden" aria-pressed="${!g}">Yapay zekâya giden</button><button data-is="gercek" aria-pressed="${g}">Gerçek hali</button></div>${d.arsiv ? "" : `<button class="dugme ikincil kucuk" data-is="gizlenenler">Gizlenenleri düzenle</button>`}${acikBelge.bicim === "taslak" && KOPRU?.taslak_indir ? `<button class="dugme ikincil kucuk" data-is="wordIndir">Word olarak indir</button>` : ""}${aramaDugmesi()}<button class="dugme kare" data-is="tahta" aria-label="Belgeyi kapat">${im("kapat")}</button></div>
+    const sayfa = sayfaSayisi(acikBelge), taslak = gercekTaslak(acikBelge);
+    return `<section class="belge-goster" id="belgeGoster" aria-label="${kac(acikBelge.ad)}"><div class="belge-bas">${bicimIm(acikBelge.bicim)}<div><h2>${kac(acikBelge.ad)}</h2><small>${bilgiler(acikBelge).filter(b => b.gizli).length} bilgi gizli${sayfa ? ", " + sayfa : ""}${acikBelge.ornek ? ", örnek belge" : ""}</small></div><div class="ikili" role="group" aria-label="Belgenin görünümü"><button data-is="giden" aria-pressed="${!g}">Yapay zekâya giden</button><button data-is="gercek" aria-pressed="${g}">Gerçek hali</button></div>${d.arsiv || taslak ? "" : `<button class="dugme ikincil kucuk" data-is="gizlenenler">Gizlenenleri düzenle</button>`}${taslak ? taslakDugmeleri(acikBelge, d.arsiv) : wordTaslagi(acikBelge) ? `<button class="dugme ikincil kucuk" data-is="wordIndir">Word olarak indir</button>` : ""}${aramaDugmesi()}<button class="dugme kare" data-is="tahta" aria-label="Belgeyi kapat">${im("kapat")}</button></div>
       <div class="degisiklikler" id="degisiklikler" data-belge="${acikBelge.id}"></div><div class="serit uyari fark-serit" id="farkSerit" hidden></div>
-      <article class="kagit" id="belgeKagit">${metinYok(acikBelge) ? "<p>Bu belgenin metni okunamadı.</p>" : parcaKutulari(parcalar(acikBelge.metin, satir))}</article></section>`;
+      <article class="kagit" id="belgeKagit">${metinYok(acikBelge) ? "<p>Bu belgenin metni okunamadı.</p>" : taslak ? taslakKagidi(acikBelge, satir, d.arsiv) : parcaKutulari(parcalar(acikBelge.metin, satir))}</article></section>`;
   }
   // the waiting changes on their lines and the list of the applied ones
   function belgeSusle() {
@@ -176,12 +183,14 @@
     const p = pencereHali(), l = [{ x: 0, y: ust, w: W, h: p.y - ust }, { x: 0, y: ust, w: p.x, h: H - ust }, { x: p.x + p.w, y: ust, w: W - p.x - p.w, h: H - ust }];
     return l.sort((a, b) => Math.min(b.w, b.h * 1.8) - Math.min(a.w, a.h * 1.8))[0];
   }
-  function sigdir() {
+  // hepsi === true: the whole board at once, even when its text gets too small to read
+  function sigdir(hepsi) {
     const l = kutular(); if (!l.length || !$("#tahta").clientWidth) return;
     const x0 = Math.min(...l.map(k => k.x)), y0 = Math.min(...l.map(k => k.y)), x1 = Math.max(...l.map(k => k.x + k.w)), y1 = Math.max(...l.map(k => k.y + k.h)), a = bosAlan();
-    const k = sinirla(Math.min((a.w - 40) / (x1 - x0), (a.h - 32) / (y1 - y0)), EN_KUCUK, 1);
+    const k = sinirla(Math.min((a.w - 40) / (x1 - x0), (a.h - 32) / (y1 - y0)), hepsi === true ? .3 : EN_KUCUK, 1);
     // what does not fit at a readable size starts at its upper left corner; the rest is reached by dragging
     h().bak = { k, x: a.x + Math.max(20, (a.w - (x1 - x0) * k) / 2) - x0 * k, y: a.y + Math.max(16, (a.h - (y1 - y0) * k) / 2) - y0 * k }; bakisUygula();
+    if (hepsi === true) return;
     const son = $(`[data-oge="${secili || d.sonOge}"]`); if (son) ortala(son);       // the last paper is never left under the talk
   }
   // papers outside the free part of the board: their number is written, a click brings the next one
@@ -294,13 +303,19 @@
       e.outerHTML = notHtml(n); if (yeni) kenaraCek(n);
       kaydet(); ipCiz(); duzenleGoster();
     };
+    // an existing note cannot be saved empty: the box stays open
+    const bos = () => {
+      if (yeni || y.value.trim()) return false;
+      haber("Not boş olamaz. Silmek için Kaldır'ı kullanın.");
+      return true;
+    };
     // Enter and the button save without a question
-    const bitir = () => { kapa(true); const son = $(`[data-oge="${n.id}"]`); if (!son) return; sec(n.id); if (yeni) mim?.yap("not", { hedef: son }); };
+    const bitir = () => { if (bos()) return y.focus(); kapa(true); const son = $(`[data-oge="${n.id}"]`); if (!son) return; sec(n.id); if (yeni) mim?.yap("not", { hedef: son }); };
     // Esc and a click outside close quietly when nothing changed, otherwise they ask
     const disari = () => {
       if (!soracak()) return kapa(false);
       if (soru) return;
-      soru = pencere({ baslik: "Değişiklikler kaydedilsin mi?", dugmeler: [{ yazi: "Düzenlemeye dön" }, { yazi: "Kaydetme", is: () => kapa(false) }, { yazi: "Kaydet", sinif: "ana", is: () => kapa(true) }] });
+      soru = pencere({ baslik: "Değişiklikler kaydedilsin mi?", dugmeler: [{ yazi: "Düzenlemeye dön" }, { yazi: "Kaydetme", is: () => kapa(false) }, { yazi: "Kaydet", sinif: "ana", is: () => { if (!bos()) kapa(true); } }] });
       soru.addEventListener("close", () => { soru = null; if (duzenleme === bu) y.focus(); });
     };
     const disTik = x => {
@@ -317,7 +332,7 @@
       const kaydeder = x.key === "Enter" && !x.shiftKey && x.target === y;
       if (x.key !== "Escape" && !kaydeder) return;
       x.preventDefault(); kaydeder ? bitir() : disari();
-      if (!soru) $(`[data-oge="${n.id}"]`)?.focus();
+      if (!soru && duzenleme !== bu) $(`[data-oge="${n.id}"]`)?.focus();
     };
   }
   function notKaldir(id) {
@@ -413,7 +428,7 @@
     if (m.gercek) return gercekCevapHtml(d, m, i, satirCizici(gercek && !m.yeni));
     const kaynak = (m.kaynak || []).filter(([b]) => belgeBul(b)), oneri = VERI.oneriler.find(o => o.id === m.oneri), kanun = VERI.kutuphane.find(k => k.id === m.kanun);
     return `<div class="cevap" data-m="${i}">${m.hazir || d.ornek ? `<small class="ornek-etiket">Örnek cevap, hazır yazılmıştır</small>` : ""}${m.metin.map(p => `<p>${etiketli(p, gercek && !m.yeni)}</p>`).join("")}${m.ornek ? "" : `<div class="kaynaklar">${kaynak.map(([b, y]) => `<button class="dugme ikincil kucuk" data-kaynak="${b}">${bicimIm(belgeBul(b).bicim, 18)}${kac(belgeBul(b).ad)}, ${kac(y)}</button>`).join("")}${kanun ? `<button class="dugme ikincil kucuk" data-git="kutuphane">${im("kutuphane", 18)}${kac(kanun.ad)}</button>` : ""}${kaynak.length ? "<small>Kaynağı açıp kontrol edin.</small>" : "<small>Bu cevapta belge kaynağı yok.</small>"}</div>`}
-      ${oneri ? oneriKarti(oneri) : ""}${m.ornek ? "" : `<div class="cevap-is"><button class="dugme kucuk" data-is="kopyala" data-i="${i}">${im("kopyala", 16)}Kopyala</button>${d.arsiv ? "" : `<button class="dugme kucuk" data-is="tahtaya" data-i="${i}">${im("not", 16)}Tahtaya ekle</button><button class="dugme kucuk" data-is="taslak" data-i="${i}">${im("taslak", 16)}Taslak yap</button>`}</div>`}</div>`;
+      ${oneri ? oneriKarti(oneri) : ""}${m.ornek ? "" : `<div class="cevap-is"><button class="dugme kucuk" data-is="kopyala" data-i="${i}">${im("kopyala", 16)}Kopyala</button>${d.arsiv ? "" : `<button class="dugme kucuk" data-is="tahtaya" data-i="${i}">${im("not", 16)}Tahtaya ekle</button>`}</div>`}</div>`;
   }
   const modeli = () => MODELLER[sohbet().model] ? sohbet().model : VERI.ayarlar.model;
   function sohbetCiz(altaIn = true) {
@@ -428,6 +443,7 @@
     l.innerHTML = `<p class="gizli-sayi"><small>${belgeVar ? `${n} bilgi gizli` : "Bu dosyada henüz belge yok"}</small></p>` + (s.mesajlar.length ? s.mesajlar.map(mesajHtml).join("") + (hazir && !SUREC[d.id] && !d.arsiv ? `<div class="oneriler">${hazir}</div>` : "") : `<div class="cevap"><p>${bosYazi}</p>${d.arsiv ? "" : `<div class="oneriler">${belgeVar ? hazir : `<button class="dugme ikincil" data-is="yeniBelge">${im("yukle")}Belge ekle</button>`}</div>`}</div>`)
       + (s.dolu >= 80 && !s.surdur && !d.arsiv ? `<div class="serit uyari"><div><strong>Bu sohbet dolmak üzere: %${s.dolu}.</strong>Özetleyip yeni sohbette sürdürebiliriz. Bu sohbet geçmişte kalır.</div><button class="dugme ikincil kucuk" data-is="ozetle">Özetle, yeni sohbete geç</button><button class="dugme kucuk" data-is="surdur">Burada sürdür</button></div>` : "")
       + (s.ozetHata ? `<div class="serit hata" role="alert"><div><strong>Özet çıkarılamadı.</strong>Bu sohbet olduğu gibi duruyor.</div><button class="dugme ikincil kucuk" data-is="ozetle">Yeniden dene</button><button class="dugme bag kucuk" data-is="yeniSohbet">Özetsiz yeni sohbet</button></div>` : "");
+    if (hazirlanabilir()) l.insertAdjacentHTML("beforeend", `<div class="oneriler"><button class="dugme ana" data-is="dosyayiHazirla">Dosyayı hazırla</button></div>`);
     desteOlcusu(l); kartOdaginiKoy(odak);
     if (altaIn) altaKay();
   }
@@ -470,6 +486,12 @@
   function isDegisti() {
     const s = SUREC[d.id]; if (!s?.gercek || !$("#koltuk")) return;
     if ($("#koltuk .mim-soz")) $("#koltuk .mim-soz").textContent = s.soz;
+    if (s.is === "yaz") {                      // he writes the words of his own seat
+      mim.yap("dusun", { hedef: $("#koltuk"), metin: s.soz });
+      const soz = $("#koltuk .mim-soz");
+      if (soz) { soz.textContent = s.soz; mim.yap("yaz", { hedef: soz }); }
+      return;
+    }
     const b = belgeBul(s.belge) || (s.is === "ara" && dosyaBelgeleri(d.id)[0]);
     mimIsi(s.is !== "dusun" && b ? { is: s.is, belge: b } : null, s);
   }
@@ -494,7 +516,9 @@
       const ham = etiketYaz(metin.replace(/\{/g, "｛").replace(/\}/g, "｝"));
       m = { kim: "ben", ham, metin: secilen.reduce(isaretle, ham), secilen, kararlar: ek?.kararlar };
     } else m = { kim: "ben", metin: tagla(etiketYaz(metin)) };
-    if (!s.mesajlar.length) s.ad = metin.slice(0, 80);
+    m.zaman = zamanDamgasi();
+    if (ek?.hazirlama) m.hazirlama = true;
+    if (!s.mesajlar.length) s.ad = ek?.hazirlama ? "Dosya hazırlığı" : metin.slice(0, 80);
     s.mesajlar.push(m); h().taslak = ""; h().secilen = [];
     if (innerWidth > 860) kutu.odak();       // a click on a ready question must not take the keyboard away
     if (!HAL.internet) { m.gitmedi = "internet"; kaydet(); sohbetCiz(); return; }
@@ -502,6 +526,25 @@
     if (surec) { surec.kuyruk.push({ s, m }); kaydet(); sohbetCiz(); return; }
     kaydet();
     if (canli) yurutGercek(d, s, m, []); else yurut(d, s, m, []);
+  }
+  // ---------- the ready message after the documents of a new file (hazirla.js) ----------
+  // asked for, not yet sent, every document approved
+  const hazirlanabilir = () => !!d.hazirla && !d.arsiv && gercekSohbet(d) && !bekleyenBelgeVar(d.id) && dosyaBelgeleri(d.id).some(b => b.gercek)
+    && !d.sohbetler.some(s => s.mesajlar.some(m => m.hazirlama));
+  const SORULAN = new Set();       // files whose connection is being asked: never sent twice
+  // elle: the button was pressed, so the reason for not sending is said
+  async function dosyayiHazirla(elle) {
+    const dosya = d;
+    if (!hazirlanabilir() || SORULAN.has(dosya.id)) return;
+    SORULAN.add(dosya.id);
+    const r = await cagir("claude_durumu");
+    SORULAN.delete(dosya.id);
+    if (!gorunur(dosya.id) || !hazirlanabilir()) return;
+    if (!HAL.internet || !navigator.onLine) { if (elle) haber("İnternet bağlantısı yok. Bağlantı gelince yeniden deneyin."); return; }
+    if (!r?.bagli) { if (elle) claudeBaglan(); return; }
+    sohbetAc();
+    gonder(HAZIR_MESAJ, { hazirlama: true });
+    bekleyeniCiz();
   }
   // one answer from sending to the end; the screen may be left and opened again meanwhile
   async function yurut(dosya, s, m, kuyruk, siradan = false) {
@@ -518,7 +561,7 @@
     if (x) is.soz = { oku: `${x.belge.ad} belgesine bakıyorum.`, ara: "Belgelerde arıyorum.", karsilastir: "İki belgeyi karşılaştırıyorum.", kanun: `${VERI.kutuphane.find(k => k.id === x.kanun)?.ad || "Kanun"} metnine bakıyorum.` }[x.is] || is.soz;
     if (burada()) { if ($("#koltuk .mim-soz")) $("#koltuk .mim-soz").textContent = is.soz; mimIsi(x, is); }
     await bekle(x ? 3000 : 900); if (bosta()) return;
-    const cevap = cevapYaz(dosya, x, m); s.mesajlar.splice(s.mesajlar.indexOf(m) + 1, 0, cevap.mesaj); s.dolu = Math.min(98, s.dolu + 7);
+    const cevap = cevapYaz(dosya, x, m); cevap.mesaj.zaman = zamanDamgasi(); s.mesajlar.splice(s.mesajlar.indexOf(m) + 1, 0, cevap.mesaj); s.dolu = Math.min(98, s.dolu + 7);
     if (kuyruk.length) SUREC[dosya.id] = { kuyruk, ara: true }; else delete SUREC[dosya.id];      // while a question waits, a new one goes behind it
     kaydet();
     if (burada()) {
@@ -636,6 +679,41 @@
   function duzenlemeyeAl(m) {
     kutu.deger = duzYaz(etiketDuz(m.metin)); h().secilen = [...m.secilen || []]; kutu.odak();
   }
+  // ---------- a chat as an Excel file: what the lawyer reads, real names, no marks ----------
+  function kaynakYazilari(m) {
+    const satirlar = (m.kaynaklar || []).filter(kaynakVar).map(k => k.kanun ? kanunKaynakAdi(k) : belgeBul(k.belge).ad + (k.satir ? `, satır ${k.satir}` : ""));
+    const hazir = (m.kaynak || []).filter(([b]) => belgeBul(b)).map(([b, y]) => `${belgeBul(b).ad}, ${y}`);
+    const siteler = (m.siteler || []).map((adres, i) => `site ${i + 1}: ${adres}`);
+    return [...new Set([...satirlar, ...hazir, ...siteler])];
+  }
+  async function sohbetIndir(s) {
+    const mesajlar = s.mesajlar.filter(m => !m.gitmedi).map(m => ({
+      kim: m.kim, zaman: m.zaman || "", kaynaklar: kaynakYazilari(m),
+      metin: duzYaz(m.kim === "ben" ? etiketDuz(m.metin) : sadeCevap(m).join("\n\n"))
+    }));
+    const r = await cagir("sohbet_csv", mesajlar);
+    if (r?.tamam) return haber(`İndirildi: ${r.ad}. İçinde gerçek adlar var.`);
+    if (r?.vazgecildi) return;
+    haber(r?.hata === "bos" ? "Bu sohbette indirilecek mesaj yok." : "Dosya yazılamadı. Excel'de açıksa kapatıp yeniden deneyin.");
+  }
+  function gecmisMenusu(dugme) {
+    const l = d.sohbetler.filter(s => s.mesajlar.length), indir = !!KOPRU?.sohbet_csv;
+    if (!l.length) return menuAc(dugme, [{ yazi: "Bu dosyada başka konuşma yok.", is() {} }]);
+    const ac = s => ({ yazi: s.ad, ikon: s === sohbet() ? "tamam" : "sohbet", is: () => { d.acikSohbet = s.id; kaydet(); sohbetCiz(); $("#bekleyen").innerHTML = ""; bekleyeniCiz(); } });
+    menuAc(dugme, [...l.flatMap(s => indir ? [ac(s), { yazi: "İndir", ikon: "indir", is: () => sohbetIndir(s) }] : [ac(s)]), null, { yazi: "Bu sohbeti sil", ikon: "sil", is: sohbetSil }]);
+    const menu = $(".menu.acilan");
+    if (!indir || !menu) return;         // menu: the same press closed it
+    menu.classList.add("gecmis-menu");
+    l.forEach((s, i) => {
+      const b = $(`[data-sira="${2 * i + 1}"]`, menu);
+      b.classList.add("gecmis-indir");
+      b.title = "Excel dosyası olarak indir";
+      b.setAttribute("aria-label", `${s.ad}: sohbeti indir`);
+    });
+    const r = dugme.getBoundingClientRect();      // its size changed: placed again
+    menu.style.left = Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8)) + "px";
+    menu.style.top = (r.bottom + 4 + menu.offsetHeight > innerHeight ? Math.max(8, r.top - menu.offsetHeight - 4) : r.bottom + 4) + "px";
+  }
   const ISLER = {
     tahta: () => git("dosya", { id: d.id }),
     belgeSec: b => { const l = dosyaBelgeleri(d.id); if (!l.length) return belgeMenusu(b); menuAc(b, l.map(x => ({ yazi: x.ad, ikon: x.bicim, is: () => belgeAc(x.id) }))); },
@@ -649,14 +727,14 @@
     sohbetAc: () => { VERI.sohbetPenceresi.kucuk = false; kaydet(); pencereUygula(true); altaKay(); mim.tasin(mimEvi()); kutu.odak(); },
     gidenHali: b => { h().giden = !h().giden; b.setAttribute("aria-checked", h().giden); cevir($("#liste"), !h().giden); },
     yeniSohbet: () => { sohbetAc(); kaydet(); sohbetCiz(); bekleyeniCiz(); kutu.odak(); },
-    gecmis: b => { const l = d.sohbetler.filter(s => s.mesajlar.length); menuAc(b, l.length ? [...l.map(s => ({ yazi: s.ad, ikon: s === sohbet() ? "tamam" : "sohbet", is: () => { d.acikSohbet = s.id; kaydet(); sohbetCiz(); $("#bekleyen").innerHTML = ""; bekleyeniCiz(); } })), null, { yazi: "Bu sohbeti sil", ikon: "sil", is: sohbetSil }] : [{ yazi: "Bu dosyada başka konuşma yok.", is() {} }]); },
+    gecmis: gecmisMenusu,
+    dosyayiHazirla: () => dosyayiHazirla(true),
     ozetle: () => { const e = sohbet(); if (gercekSohbet(d)) return ozetle(d, e); sohbetAc({ kim: "yz", ornek: true, metin: ["Önceki sohbetin özetiyle sürdürüyoruz. Eksik kalan varsa yazın."] }).ad = "Devamı: " + e.ad; kaydet(); sohbetCiz(); },
     model: b => menuAc(b, Object.entries(MODELLER).map(([k, ad]) => ({ yazi: ad, ikon: modeli() === k ? "tamam" : "", is: () => { sohbet().model = k; kaydet(); sohbetCiz(false); } }))),
     surdur: () => { sohbet().surdur = true; kaydet(); sohbetCiz(); kutu.odak(); },
     durdur,
     kopyala: async (b, i) => { try { await navigator.clipboard.writeText(sadeCevap(sohbet().mesajlar[i]).map(duzYaz).join("\n\n")); haber("Kopyalandı. Metinde gerçek adlar var."); } catch { haber("Kopyalanamadı. Yazıyı seçip Ctrl C kullanın."); } },
     tahtaya: (b, i) => { const n = notEkle({ tur: "olay", metin: sadeCevap(sohbet().mesajlar[i])[0] }); if ($("#ogeler")) mim.yap("not", { hedef: notGoster(n) }); else haber("Tahtaya eklendi.", () => git("dosya", { id: d.id, not: n.id }), "Göster"); },
-    taslak: (b, i) => { const t = { id: yeniId(), ad: "Taslak: " + sohbet().ad.slice(0, 40), bicim: "taslak", sayfa: 1, gun: gunKodu(BUGUN), durum: "onayli", dosyalar: [d.id], acik: [], metin: ["# Taslak", ...sadeCevap(sohbet().mesajlar[i]).flatMap(p => p.split("\n"))], hazir: [] }; VERI.belgeler.push(t); kaydet(); if ($("#ogeler")) tahtaCiz(); haber("Taslak dosyaya eklendi.", () => belgeAc(t.id), "Aç"); },
     yenidenGonder: (b, i) => { if (!HAL.internet) return haber("İnternet bağlantısı yok. Yazdığınız duruyor."); tekrar(i, 1); },
     yenidenSor: (b, i) => tekrar(i - 1, 2),
     duzenleSor: (b, i) => { const m = sohbet().mesajlar.splice(i - 1, 2)[0]; kaydet(); sohbetCiz(); duzenlemeyeAl(m); },
@@ -678,6 +756,7 @@
   // the buttons of the request cards, in the chat and in the open document (istekler.js)
   for (const [ad, is] of Object.entries(ISTEK_ISLERI)) ISLER[ad] = b => { const yer = istekBul(d, b.dataset.istek); if (yer) is(d, yer, b); };
   for (const [ad, is] of Object.entries(DESTE_ISLERI)) ISLER[ad] = b => is(d, b);       // the deck (deste.js)
+  for (const [ad, is] of Object.entries(TASLAK_DUGMELERI)) ISLER[ad] = b => is(acikBelge, b);   // the open draft (taslak.js)
   function siradanAl(i) { const m = sohbet().mesajlar.splice(i, 1)[0], k = SUREC[d.id]?.kuyruk, n = k ? k.findIndex(x => x.m === m) : -1; if (n >= 0) k.splice(n, 1); if (SUREC[d.id]?.sor && !k.length) { delete SUREC[d.id]; bekleyeniCiz(); } kaydet(); sohbetCiz(false); return m; }
   function sohbetSil() {
     const s = sohbet(), i = d.sohbetler.indexOf(s), dosya = d;
@@ -686,7 +765,7 @@
     if (sohbetVar() && s.mesajlar.some(m => m.gercek)) cagir("sohbet_sil", s.id);       // an undo sends the history again
     kaydet(); sohbetCiz(); bekleyeniCiz(); haber("Sohbet silindi.", () => { dosya.sohbetler.splice(i, 0, s); dosya.acikSohbet = s.id; degisti(); });
   }
-  function adDegistir() { pencere({ baslik: "Dosyanın adı", govde: alan("Ad", `<input class="girdi" name="ad" value="${kac(d.ad)}" autocomplete="off">`) + alan("Dosya numarası (isteğe bağlı)", `<input class="girdi" name="no" value="${kac(d.no)}" autocomplete="off">`), dugmeler: [{ yazi: "Vazgeç" }, { yazi: "Kaydet", sinif: "ana", is: f => { const ad = f.ad.value.trim(); if (!ad) return alanHatasi(f.ad, "Dosyaya bir ad yazın."); d.ad = ad; d.kisa = ad.split(/[ ,]/)[0]; d.no = f.no.value.trim(); degisti(); haber("Kaydedildi."); } }] }); }
+  function adDegistir() { pencere({ baslik: "Dosyanın adı", govde: alan("Ad", `<input class="girdi" name="ad" value="${kac(d.ad)}" maxlength="120" autocomplete="off">`) + alan("Dosya numarası (isteğe bağlı)", `<input class="girdi" name="no" value="${kac(d.no)}" autocomplete="off">`), dugmeler: [{ yazi: "Vazgeç" }, { yazi: "Kaydet", sinif: "ana", is: f => { const ad = f.ad.value.trim(); if (!ad) return alanHatasi(f.ad, "Dosyaya bir ad yazın."); d.ad = ad; d.kisa = ad.split(/[ ,]/).find(Boolean) || ad; d.no = f.no.value.trim(); degisti(); haber("Kaydedildi."); } }] }); }
   function belgeYuz(g) {
     h().gercek = g;
     const y = $("#belgeGoster").scrollTop, ariyor = document.activeElement?.matches(".belge-ara input");
@@ -737,13 +816,15 @@
       if (takip) altaKay();
     },
     isDegisti,
-    geldi: (s, cevap) => {
+    sigdir,
+    geldi: (s, cevap, taslak) => {
       cevap.yeni = true;                 // the labels turn into names a moment after the whole answer is there
       const takip = altta(); sohbetCiz(takip); bekleyeniCiz(); mim.eve();
       if (cevap.istekler.some(x => x.durum === "yapildi") && $("#ogeler") && !$(".not.yaziliyor")) tahtaCiz();
       if (cevap.istekler.some(x => x.is === "degistir") && $("#belgeGoster")) belgeYuz(h().gercek);
       for (const x of cevap.istekler) if (x.is === "bagla" && x.durum === "yapildi") bagGoster(x.geri.a, x.geri.b);
       setTimeout(() => { delete cevap.yeni; kaydet(); const e = gorunur(d.id) && cevapYeri(s, cevap); if (e && !h().giden) cevir(e, true); }, 900);
+      if (taslak) taslakGoster(d, taslak);
     },
     geriKoy: m => { kutu.deger = [duzYaz(etiketDuz(m.metin)), kutu.deger].filter(Boolean).join(" "); h().secilen = [...m.secilen || []]; sohbetCiz(); kutu.odak(); },
     kayitDegisti, istekGosterildi, gorunenAlan,

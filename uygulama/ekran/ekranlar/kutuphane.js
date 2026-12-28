@@ -42,7 +42,7 @@ function kanunEklePenceresi(id = "", sonra = degisti) {
   const k = VERI.kutuphane.find(x => x.id === id);
   pencere({
     baslik: k ? `${k.ad}: metni ekle` : "Metin ekle", genis: true,
-    govde: `<p class="pencere-not">${KANUN_UYARISI}</p>` + (k ? "" : alan("Kanunun adı", `<input class="girdi" name="ad" autocomplete="off" placeholder="Örnek: 5510 Sosyal Sigortalar Kanunu">`)) +
+    govde: `<p class="pencere-not">${KANUN_UYARISI}</p>` + (k ? "" : alan("Kanunun adı", `<input class="girdi" name="ad" maxlength="120" autocomplete="off" placeholder="Örnek: 5510 Sosyal Sigortalar Kanunu">`)) +
       alan("Metin", `<textarea class="girdi" name="metin" rows="9" placeholder="Resmî metni buraya yapıştırın"></textarea>`) +
       `<div class="sira-dugme"><button type="button" class="dugme ikincil kucuk" data-dosyadan>${im("yukle", 16)}${KOPRU?.kutuphane_sec ? "Dosyadan al (TXT, PDF, Word)" : "TXT dosyasından al"}</button><input type="file" accept=".txt,text/plain" hidden></div>`,
     acilinca: f => {

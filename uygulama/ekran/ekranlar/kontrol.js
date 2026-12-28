@@ -67,16 +67,19 @@
     if (oynatilacak === belge.id) { oynatilacak = ""; oynat(); }
   }
 
+  // a document of a list (hazirla.js) has a way back to it
+  const listeDugmesi = () => topluDosyasi(belge.id) ? `<button class="dugme ikincil" data-is="listeye">Listeye dön</button>` : "";
+
   // ---------- a real scan: only its progress is shown ----------
   function taramaEkrani() {
     $("#gorunum").hidden = $("#kAra").hidden = true; $("#kKagit").hidden = true;
     if (belge.durum === "hata") {
       $("#kSatir").textContent = "Tarama yapılamadı";
-      $("#kYan").innerHTML = `<div class="yan-ic"><div class="ozet">${mimDurus(84)}<div><h2 tabindex="-1">Tarama başlamadı, belge eklenmedi.</h2><p>Taranmamış belge yapay zekâya gönderilmez.</p></div></div></div><div class="yan-alt"><div class="yan-dugme"><button class="dugme ikincil" data-is="vazgec">Belgeyi ekleme</button><button class="dugme ana" data-is="yeniden">Yeniden dene</button></div></div>`;
+      $("#kYan").innerHTML = `<div class="yan-ic"><div class="ozet">${mimDurus(84)}<div><h2 tabindex="-1">Tarama başlamadı, belge eklenmedi.</h2><p>Taranmamış belge yapay zekâya gönderilmez.</p></div></div></div><div class="yan-alt"><div class="yan-dugme">${listeDugmesi()}<button class="dugme ikincil" data-is="vazgec">Belgeyi ekleme</button><button class="dugme ana" data-is="yeniden">Yeniden dene</button></div></div>`;
       return;
     }
     $("#kSatir").textContent = "Bu bilgisayarda taranıyor";
-    $("#kYan").innerHTML = `<div class="yan-ic"><div class="ozet">${mimDurus(84)}<div><h2 tabindex="-1">${kac(belge.ad)} taranıyor.</h2><p>Bu bilgisayarda, internete çıkmadan.</p></div></div><p id="tHazir" hidden>Tarama hazırlanıyor. İlk açılışta biraz sürebilir.</p><div class="ilerleme" role="progressbar" aria-label="Tarama" aria-valuemin="0" aria-valuemax="100"><i style="width:0"></i></div><p id="tSayi" role="status"></p><p id="tUzun" hidden>Uzun bir belge, tarama sürüyor. Bu arada başka dosyada çalışabilirsiniz.</p></div><div class="yan-alt"><button class="dugme ikincil" data-is="durdur">Taramayı durdur</button></div>`;
+    $("#kYan").innerHTML = `<div class="yan-ic"><div class="ozet">${mimDurus(84)}<div><h2 tabindex="-1">${kac(belge.ad)} taranıyor.</h2><p>Bu bilgisayarda, internete çıkmadan.</p></div></div><p id="tHazir" hidden>Tarama hazırlanıyor. İlk açılışta biraz sürebilir.</p><div class="ilerleme" role="progressbar" aria-label="Tarama" aria-valuemin="0" aria-valuemax="100"><i style="width:0"></i></div><p id="tSayi" role="status"></p><p id="tUzun" hidden>Uzun bir belge, tarama sürüyor. Bu arada başka dosyada çalışabilirsiniz.</p></div><div class="yan-alt">${listeDugmesi()}<button class="dugme ikincil" data-is="durdur">Taramayı durdur</button></div>`;
     taramaCiz(); sayac = setInterval(taramaCiz, 1000);
   }
   function taramaCiz() {
@@ -151,7 +154,7 @@
       <p class="kucuk-not">Sağlık bilgileri, tarihler ve tutarlar gizlenmez. Gerekirse seçip gizleyin.</p></div>
       <div class="yan-alt">${acik.length ? `<p class="acik-uyari">${acik.length} bilgi açık gidecek: ${[...new Set(acik.map(b => b.tur))].join(", ")}.</p>` : ""}
       ${bekliyor() ? `<label class="alan"><span>Belge hangi dosyaya eklensin?</span><select class="girdi" id="kDosya">${dosyaSecenekleri(dosyasi(), "Dosya seçin")}<option value="yeni">Yeni dosya</option></select><span class="yardim"></span></label>` : ""}
-      <div class="yan-dugme"><button class="dugme ikincil" data-is="vazgec">Vazgeç</button><button class="dugme ana" data-is="onayla" ${okunamadi ? "disabled" : ""}>${bekliyor() ? "Onayla" : "Değişikliği kaydet"}</button></div></div>`;
+      <div class="yan-dugme">${bekliyor() ? listeDugmesi() : ""}<button class="dugme ikincil" data-is="vazgec">Vazgeç</button><button class="dugme ana" data-is="onayla" ${okunamadi ? "disabled" : ""}>${bekliyor() ? "Onayla" : "Değişikliği kaydet"}</button></div></div>`;
     $("#kYan .yan-ic").scrollTop = y;
     for (const d of $$("#kYan details")) d.ontoggle = () => d.open ? acikTurler.add(d.dataset.tur) : acikTurler.delete(d.dataset.tur);
     if ($("#kDosya")) $("#kDosya").onchange = e => { if (e.target.value === "yeni") { e.target.value = dosyasi(); yeniDosyaPenceresi(d => dosyaSecildi(d.id)); } else dosyaSecildi(e.target.value); };
@@ -246,15 +249,17 @@
     if (b.dataset.is === "kalaniyla") { asil().bosTamam = belge.bosTamam = true; kaydet(); yenile(); }
     if (b.dataset.is === "kalaniGizle") kalaniGizle();
     if (b.dataset.is === "vazgec") vazgec();
+    if (b.dataset.is === "listeye") topluyaDon(belge.id);
     if (b.dataset.is === "onayla") onayla();
   }
   async function durdur(dugme) {
     dugme.disabled = true; tarama = null;
-    if (await belgeyiSil(belge.id)) { git("giris"); haber("Tarama durduruldu. Belge eklenmedi."); } else dugme.disabled = false;
+    const id = belge.id;
+    if (await belgeyiSil(id)) { if (!topluyaDon(id)) git("giris"); haber("Tarama durduruldu. Belge eklenmedi."); } else dugme.disabled = false;
   }
   function vazgec() {
     if (belge.durum === "onayli") return git("dosya", { id: dosyasi(), belge: belge.id });
-    const id = belge.id, ekleme = async () => { if (await belgeyiSil(id)) { git("giris"); haber("Belge eklenmedi."); } };
+    const id = belge.id, ekleme = async () => { if (await belgeyiSil(id)) { if (!topluyaDon(id)) git("giris"); haber("Belge eklenmedi."); } };
     if (belge.durum === "hata") return ekleme();
     pencere({ baslik: "Belge eklenmesin mi?", govde: "<p>Yaptığınız işaretler silinir. Bilgisayarınızdaki kendi belgenize dokunulmaz.</p>", dugmeler: [{ yazi: "Kontrole dön", sinif: "ikincil" }, { yazi: "Belgeyi ekleme", sinif: "ana", is: () => { ekleme(); } }] });
   }
@@ -292,6 +297,7 @@
     if (ilk) dosyaBul(dosyaId).kaldi = { belge: eski.id, yer: eski.sayfa ? "1. sayfa" : "belgenin başı" };
     kaydet();
     if (!burada) { listeleriYenile(); return haber(`${eski.ad} onaylandı.${ek}`); }
+    if (ilk && topluyaDon(eski.id)) return haber(`${eski.ad} onaylandı.${ek}`);
     if (ilk) { ONAYLANAN.belge = eski.id; ONAYLANAN.ek = ek; return git("dosya", { id: dosyaId }); }    // to the board, where the document appears
     if (dosyaId) git("dosya", { id: dosyaId, belge: eski.id }); else git("belgeler");
     haber((yeniGizli ? "Kaydedildi. Önceki sohbetlerde bu bilgi açık gitmiş olabilir." : eski.acik.length ? "Kaydedildi. Gösterilen bilgi bundan sonra açık gider." : "Kaydedildi.") + ek);

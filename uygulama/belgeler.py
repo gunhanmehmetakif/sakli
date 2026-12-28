@@ -170,7 +170,7 @@ def yeniden_denetle(kimlik, dosya_id):
     if satirlar is None:
         return None
     acik = bilgi.get("acik", [])
-    degisti = False
+    once, degisti = satirlar, False
     for diger_id in bilgi["dosyalar"]:
         sonraki = eksik_isaretler(satirlar, acik, havuz_oku(diger_id)[0])
         if sonraki is not None:
@@ -185,6 +185,8 @@ def yeniden_denetle(kimlik, dosya_id):
             raise ValueError("açık kaldı")  # the old copy stays as it was, the lawyer is told
         hazir.append((diger_id, kayitlar + havuz["yeni"], sonuc))
     gizli_yaz(kimlik, hazir)
+    if satirlar == once:  # every place was marked already: saying "changed" would make the files call each other forever
+        return None
     # last: if we are cut off before this, the next approval finds the value again
     json_yaz(os.path.join(belge_klasoru(kimlik), "metin.json"), satirlar)
     return satirlar, {diger_id: sonuc["etiketler"] for diger_id, _, sonuc in hazir}
@@ -382,7 +384,7 @@ def tarama_isi(kimlik):
         bilgi = bilgi_oku(kimlik)
     except OkunamadiHatasi:
         return None
-    if not bilgi:
+    if not bilgi or bilgi.get("bicim") == "taslak":  # a draft has no file to read
         return None
     dosya_idler = list(bilgi["dosyalar"])
     ilk = bilgi.get("tarama_dosyasi")  # chosen when the document came in, not approved yet
@@ -591,8 +593,8 @@ def belge_indir(kimlik, dosya_id, metin, acik, yer_sor):
     """Gizli kopyayı belgenin kendi biçiminde yazar. yer_sor(ad, uzantı) -> tam yol ya da None."""
     try:
         bilgi = bilgi_oku(kimlik)
-        if not bilgi or not satir_listesi_mi(metin):
-            return {"tamam": False, "hata": "yazilamadi"}
+        if not bilgi or bilgi.get("bicim") == "taslak" or not satir_listesi_mi(metin):
+            return {"tamam": False, "hata": "yazilamadi"}  # a draft is downloaded as Word
         if bilgi.get("degisiklikler"):
             return {"tamam": False, "hata": "degismis"}  # the places of the original file do not fit any more
         with KILIT:

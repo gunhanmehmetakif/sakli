@@ -19,6 +19,7 @@ async function gercekBelgeleriAc() {
   silinecekResimleriSil();
   const gercek = VERI.belgeler.filter(b => b.gercek);
   for (const b of gercek) b.metin ||= [];
+  topluAc();
   if (!gercek.length) return;
   const metinler = await cagir("metinler");
   for (const b of gercek) {
@@ -71,6 +72,8 @@ function yeriOkunamadi(dosyaId) {
   pencere({ baslik: "Belge eklenmedi", govde: "<p>Bu dosyanın yeri okunamadı, bilgisayardan seçin.</p>", dugmeler: [{ yazi: "Vazgeç" }, { yazi: "Bilgisayardan seç", sinif: "ana", is: () => { bilgisayardanSec(dosyaId); } }] });
 }
 async function yollariAl(yollar, dosyaId) {
+  // two or more documents for a file are followed on one list (hazirla.js)
+  if (dosyaId && yollar.filter(y => !RESIM_UZANTI.test(y)).length > 1) return topluEkle(dosyaId, yollar, false);
   const yeni = [], sorunlar = [];
   for (const yol of yollar) {
     if (dosyaId && RESIM_UZANTI.test(yol)) { await resimAl(yol, dosyaId); continue; }    // a picture goes to the board
@@ -98,15 +101,17 @@ const buyukYazisi = sinir => `Bu belge tek seferde taranamayacak kadar büyük.$
 function alHatasi(r, yol, dosyaId) {
   if (r?.hata === "ayni") return ayniPenceresi(r.id, yol, dosyaId);
   if (r?.hata === "bulunamadi") return yeriOkunamadi(dosyaId);
+  pencere({ baslik: "Belge eklenmedi", govde: `<p>${kac(alYazisi(r))}</p>`, dugmeler: [{ yazi: "Kapat", sinif: "ana" }] });
+}
+function alYazisi(r) {
   const uzanti = r?.uzanti ? "." + String(r.uzanti).replace(/^\./, "") : "Bu tür";
-  const yazi = {
+  return {
     tur: `${uzanti} dosyaları açılmıyor. PDF, Word, Excel, CSV veya TXT bırakın.`,
     eski_bicim: "Bu eski biçim açılmıyor. Word'de (.docx) veya Excel'de (.xlsx) yeniden kaydedip bırakın.",
     buyuk: buyukYazisi(r?.sinir),
     bos: "Belge boş, eklenmedi.",
     yer_yok: "Diskte yer kalmadığı için belge eklenmedi. Yer açıp yeniden bırakın."
   }[r?.hata] || "Belge eklenemedi. Yeniden deneyin.";
-  pencere({ baslik: "Belge eklenmedi", govde: `<p>${kac(yazi)}</p>`, dugmeler: [{ yazi: "Kapat", sinif: "ana" }] });
 }
 function ayniPenceresi(id, yol, dosyaId) {
   const eski = belgeBul(id);
@@ -131,6 +136,7 @@ function belgeOlayi(o) {
     HAZIRLIK = o.durum;
     if (simdiki === "ayarlar" && !$("dialog[open]")) ekranCiz();
     if (simdiki === "kontrol") EKRANLAR.kontrol.taramaCiz();
+    if (simdiki === "hazirla" && dosyaBul(simdikiSecenek.dosya)?.toplu) EKRANLAR.hazirla.yenile();
     return;
   }
   const b = belgeBul(o.id);
@@ -139,6 +145,7 @@ function belgeOlayi(o) {
   if (o.olay === "ilerleme") {
     Object.assign(TARAMA[o.id] ||= { basladi: Date.now() }, { yapilan: o.yapilan, toplam: o.toplam });
     if (simdiki === "kontrol") EKRANLAR.kontrol.taramaCiz();
+    if (simdiki === "hazirla") EKRANLAR.hazirla.ilerleme(o.id);
   }
   if (o.olay === "bitti") taramaBitti(b, o);
   if (o.olay === "hata") taramaHatasi(b, o.hata, o.sinir);
@@ -160,6 +167,9 @@ function taramaBitti(b, o) {
   metinKaydet(b.id); kaydet();
   if (kontrolde(b.id)) { ustCiz(); return EKRANLAR.kontrol.tarandi(); }
   listeleriYenile();
+  const d = topluDosyasi(b.id);
+  if (d && simdiki === "hazirla" && simdikiSecenek.dosya === d.id) return topluYenile(d);
+  if (d) return haber(`${b.ad} kontrolünüzü bekliyor.`, () => git("hazirla", { dosya: d.id }), "Göster", 20000);
   haber(`${b.ad} kontrolünüzü bekliyor.`, () => git("kontrol", { belge: b.id }), "Kontrol et", 20000);
 }
 function taramaHatasi(b, hata, sinir) {
@@ -168,14 +178,26 @@ function taramaHatasi(b, hata, sinir) {
     b.durum = "hata"; kaydet();
     if (kontrolde(b.id)) return ekranCiz();
     listeleriYenile();
+    const d = topluDosyasi(b.id);
+    if (d && simdiki === "hazirla" && simdikiSecenek.dosya === d.id) return topluYenile(d);
     return haber(`${b.ad} taranamadı.`, () => git("kontrol", { belge: b.id }), "Bak", 20000);
   }
   // Python has already removed its copy
+  const yazi = hata === "buyuk" ? buyukYazisi(sinir) : hata === "sifreli" ? "Bu belge şifreli. Şifresini kaldırıp yeniden bırakın." : "Belge açılamadı. Bozuk veya şifreli olabilir.";
+  const d = topluDosyasi(b.id);
+  if (d) {                    // on a list the reason stands on its row, no window
+    const izlenen = kontrolde(b.id);
+    topluHataYaz(d, b, hata === "yazi_yok" ? "Bu belgede okunabilir yazı yok, eklenmedi. Yazısı seçilebilen bir hâlini bırakın." : yazi);
+    belgeyiUnut(b.id); kaydet();
+    if (izlenen) return git("hazirla", { dosya: d.id });
+    listeleriYenile();
+    if (simdiki === "hazirla" && simdikiSecenek.dosya === d.id) return topluYenile(d);
+    return haber(`${b.ad} eklenemedi.`, () => git("hazirla", { dosya: d.id }), "Göster", 20000);
+  }
   const dosyaId = b.dosyalar[0] || "", burada = kontrolde(b.id);
   belgeyiUnut(b.id); kaydet();
   if (burada) git("giris"); else listeleriYenile();
   if (hata === "yazi_yok") return pencere({ baslik: "Bu belgede okunabilir yazı yok", govde: `<p>${kac(b.ad)} büyük olasılıkla resim olarak taranmış. Saklı resimdeki yazıyı okuyamıyor, bu yüzden belge eklenmedi. Yazısı seçilebilen bir PDF ya da Word hâli varsa onu bırakın.</p>`, dugmeler: [{ yazi: "Kapat" }, { yazi: "Başka belge seç", sinif: "ana", is: () => { bilgisayardanSec(dosyaId); } }] });
-  const yazi = hata === "buyuk" ? buyukYazisi(sinir) : hata === "sifreli" ? "Bu belge şifreli. Şifresini kaldırıp yeniden bırakın." : "Belge açılamadı. Bozuk veya şifreli olabilir.";
   pencere({ baslik: "Belge eklenmedi", govde: `<p>${kac(b.ad)}: ${yazi}</p>`, dugmeler: [{ yazi: "Kapat", sinif: "ana" }] });
 }
 async function yenidenTara(b) {

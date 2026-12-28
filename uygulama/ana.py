@@ -22,10 +22,10 @@ if __name__ == "__main__" and sys.argv[1:] == ["--hatirlat"]:
 
 if __package__ in (None, ""):
     from uygulama import (belgeler, claude_cli, cubuk, degisiklik, kayit, kutuphane, mesaj, pencere_yeri, resim, sohbet,
-                          tarayici)
+                          sohbet_csv, tarayici, taslak)
 else:
     from . import (belgeler, claude_cli, cubuk, degisiklik, kayit, kutuphane, mesaj, pencere_yeri, resim, sohbet,
-                   tarayici)
+                   sohbet_csv, tarayici, taslak)
 
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
@@ -286,6 +286,29 @@ class Kopru:
     def resim_izni(self, dosyaId, id, izin):
         return resim.resim_izni(dosyaId, id, izin)
 
+    # ---- taslaklar ----
+
+    def taslak_yaz(self, belgeId, satirlar):
+        return taslak.taslak_yaz(belgeId, satirlar, self._tarayici.metin_tara)
+
+    def taslak_adi(self, belgeId, ad):
+        return taslak.taslak_adi(belgeId, ad)
+
+    def taslak_surumleri(self, belgeId):
+        return taslak.taslak_surumleri(belgeId)
+
+    def taslak_surume_don(self, belgeId, surumId):
+        return taslak.taslak_surume_don(belgeId, surumId, self._tarayici.metin_tara)
+
+    def taslak_farki(self, belgeId):
+        return taslak.taslak_farki(belgeId)
+
+    def taslak_al(self, ad, satirlar, dosyaId, gun):
+        return taslak.taslak_al(ad, satirlar, dosyaId, gun)
+
+    def taslak_word_indir(self, belgeId, dosyaId, gizli):
+        return taslak.taslak_word_indir(belgeId, dosyaId, gizli, self._kayit_yeri_sor)
+
     # ---- sohbet ----
 
     def mesaj_hazirla(self, dosyaId, metin, kararlar, acik):
@@ -314,6 +337,9 @@ class Kopru:
 
     def ogrenilen_sil(self, dosyaId, id):
         return self._sohbet.ogrenilen_sil(dosyaId, id)
+
+    def sohbet_csv(self, mesajlar):
+        return sohbet_csv.sohbet_csv(mesajlar, self._kayit_yeri_sor)
 
     def claude_durumu(self):
         return claude_cli.claude_durumu()
@@ -441,7 +467,8 @@ def main():
     genislik, yukseklik, en_az = pencere_boyutu()
     kopru = Kopru()
     pencere = webview.create_window(pencere_basligi(), adres, js_api=kopru,
-                                    width=genislik, height=yukseklik, min_size=en_az)
+                                    width=genislik, height=yukseklik, min_size=en_az,
+                                    text_select=True)  # pywebview turns selecting off by default
     kopru._pencere = pencere
     pencere.events.before_show += lambda: cubuk.hazirla(pencere)
     pencere.events.before_show += lambda: pencere_yeri.koy(pencere)

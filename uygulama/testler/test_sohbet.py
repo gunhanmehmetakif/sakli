@@ -130,7 +130,7 @@ class CevapTesti(Taban):
         yer = Path(cagri["cwd"])
         for ad in ("tahta.txt", "belgeler.txt", "ogrenilen.txt"):
             self.assertNotIn(AD.split()[0], (yer / ad).read_text(encoding="utf-8"))
-        self.assertEqual((yer / "belgeler.txt").read_text(encoding="utf-8"), "b1 | pdf | bilinmiyor")
+        self.assertEqual((yer / "belgeler.txt").read_text(encoding="utf-8"), "b1 | pdf | bilinmiyor | KİRA SÖZLEŞMESİ Kiracı [İSİM_1]. Aylık kira 16.000 TL.")
         tahta_metni = (yer / "tahta.txt").read_text(encoding="utf-8")
         self.assertIn("n:n1 | Not | [İSİM_1", tahta_metni)
         self.assertIn("r:r1 | kapı | görme izni yok", tahta_metni)

@@ -25,6 +25,10 @@ def ozel_isaretleri_duzelt(metin):
 
 def txt_oku(yol):
     ham = yol.read_bytes()
+    if ham.startswith((b"\xff\xfe", b"\xfe\xff")):  # Notepad's "Unicode"
+        ham = ham.decode("utf-16", errors="replace").encode("utf-8")
+    if b"\x00" in ham:  # a program or a picture with a wrong ending
+        raise ValueError("Bu dosya yazı dosyası değil.")
     try:
         metin = ham.decode("utf-8-sig")
     except UnicodeDecodeError:

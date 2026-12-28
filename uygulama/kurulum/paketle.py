@@ -10,7 +10,7 @@ KURULUM = Path(__file__).resolve().parent
 UYGULAMA = KURULUM.parent
 CIKTI = KURULUM / "cikti"
 INNO = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "Inno Setup 6" / "ISCC.exe"
-SURUM = "0.1.0"
+SURUM = "0.2.1"
 
 SANSURLEME = UYGULAMA.parent / "sansurleme"
 

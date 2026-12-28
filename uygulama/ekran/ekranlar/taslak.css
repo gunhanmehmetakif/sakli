@@ -1,0 +1,16 @@
+/* Drafts (taslak.js): the card of the chat and the open draft. */
+
+/* done already, so the edge is not the dashed one of a waiting card */
+.taslak-kart { border-style: solid; border-width: 1px; }
+.taslak-kart p { margin: var(--b1) 0; }
+
+/* the name, search and close stay on top; the view and the buttons of the draft come under them */
+.belge-bas:has(.taslak-araclar)::after { content: ""; flex-basis: 100%; }      /* ends the first row */
+.belge-bas:has(.taslak-araclar) > .ikili { order: 1; }
+.belge-bas > div.taslak-araclar:not(.ikili) { order: 2; flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: var(--b2); min-width: 0; }
+.kagit [data-yaz-satir] { min-height: 1.5em; border-radius: var(--kose-kagit); cursor: text; }
+.kagit [data-yaz-satir]:is(:hover, :focus-visible) { background: var(--vurgu-zemin); }
+.taslak-kutu { display: block; width: 100%; min-height: 0; margin: 2px 0; font: inherit; line-height: inherit; field-sizing: content; }
+textarea.taslak-kutu { min-height: 0; }
+.bos-yer { background: var(--uyari-zemin); border-radius: 3px; }
+.kagit .fark { margin: 2px 0; }

@@ -25,8 +25,13 @@ function kayitTasi(k, gun) {
 }
 function kayitBirak(k, gun) {
   if (!k || k.tarih === gun || k.kaynak === "oneriler") return;
-  if (k.tur !== "sure") return kayitTasi(k, gun);
-  pencere({ baslik: `Son tarih ${tarihYaz(gun)} olsun mu?`, govde: "<p>Süreyi değiştirmeden önce kontrol edin.</p>",
+  if (k.tur !== "sure") {
+    if (kalanGun(gun) >= 0) return kayitTasi(k, gun);
+    return pencere({ baslik: `${tarihYaz(gun)} gününe taşınsın mı?`, govde: "<p>Bu gün geçti.</p>",
+      dugmeler: [{ yazi: "Vazgeç" }, { yazi: "Yine de taşı", sinif: "ana", is: () => kayitTasi(k, gun) }] });
+  }
+  const uyari = gunUyarisi(gun);
+  pencere({ baslik: `Son tarih ${tarihYaz(gun)} olsun mu?`, govde: "<p>Süreyi değiştirmeden önce kontrol edin.</p>" + (uyari ? `<p><strong>${uyari}</strong></p>` : ""),
     dugmeler: [{ yazi: "Vazgeç" }, { yazi: "Değiştir", sinif: "ana", is: () => kayitTasi(k, gun) }] });
 }
 function kayitSil(k) {
@@ -71,16 +76,18 @@ function eklePenceresi(gun, tur = "sure") {
     baslik: `${uzunGun(gun)} gününe ekle`,
     govde: `<fieldset class="turler"><legend>Tür</legend>${["sure", "durusma", "is"].map(t => `<label class="isaret"><input type="radio" name="tur" value="${t}" ${t === tur ? "checked" : ""}>${KAYIT_TURLERI[t][0]}</label>`).join("")}</fieldset>` +
       alan("Hangi dosya için?", `<select class="girdi" name="dosya"></select>`) +
-      `<label class="alan"><span class="ne-yazi"></span><input class="girdi" name="ne" autocomplete="off"><span class="yardim"></span></label>` +
-      `<div class="yan-yana">${alan("Gün", `<input class="girdi" type="date" name="gun" value="${gun}">`)}<div class="saat-yeri">${alan("Saat", `<input class="girdi" type="time" name="saat" value="09:30">`)}</div><div class="hatirlat-yeri">${alan("Hatırlat", `<select class="girdi" name="hatirlat">${HATIRLAT.map(([d, y]) => `<option value="${d}" ${d === "1" ? "selected" : ""}>${y}</option>`).join("")}</select>`)}</div></div>` +
-      alan("Neden? (isteğe bağlı)", `<input class="girdi" name="neden" autocomplete="off">`) +
+      `<label class="alan"><span class="ne-yazi"></span><input class="girdi" name="ne" maxlength="300" autocomplete="off"><span class="yardim"></span></label>` +
+      `<div class="yan-yana">${alan("Gün", `<input class="girdi" type="date" ${TARIH_SINIRI} name="gun" value="${gun}">`)}<div class="saat-yeri">${alan("Saat", `<input class="girdi" type="time" name="saat" value="09:30">`)}</div><div class="hatirlat-yeri">${alan("Hatırlat", `<select class="girdi" name="hatirlat">${HATIRLAT.map(([d, y]) => `<option value="${d}" ${d === "1" ? "selected" : ""}>${y}</option>`).join("")}</select>`)}</div></div>` +
+      alan("Neden? (isteğe bağlı)", `<input class="girdi" name="neden" maxlength="300" autocomplete="off">`) +
       `<p class="pencere-not sure-notu">Son tarihi siz yazın. Saklı yalnız kalan günü sayar.</p><div class="serit uyari" role="alert" hidden>${im("uyari")}<div></div></div>`,
     dugmeler: [{ yazi: "Vazgeç" }, { yazi: "Ekle", sinif: "ana", is: f => {
       const t = f.tur.value, g = f.gun.value, saat = t === "sure" ? "" : f.saat.value, ne = f.ne.value.trim() || (t === "durusma" ? "Duruşma" : "");
       if (!f.dosya.value) return alanHatasi(f.dosya, "Önce dosyayı seçin.");
       if (!ne) return alanHatasi(f.ne, "Ne ekleyeceğinizi yazın.");
+      if (gunHatasi(f.gun)) return alanHatasi(f.gun, gunHatasi(f.gun));
       if (!g) return alanHatasi(f.gun, "Günü seçin.");
       if (t !== "sure" && !saat) return alanHatasi(f.saat, "Saati seçin.");
+      if (t === "is" && zamanGectiMi(g + "T" + saat)) return alanHatasi(kalanGun(g) < 0 ? f.gun : f.saat, GECMIS_HATASI);
       const cakisan = t === "durusma" && VERI.sureler.find(s => s.tur === "durusma" && !s.bitti && s.tarih === g && s.saat === saat);
       const soru = cakisan ? `${saatYaz(saat)} saatinde başka bir duruşmanız var: ${dosyaBul(cakisan.dosya)?.ad}. Yine de eklensin mi?`
         : kalanGun(g) < 0 ? "Bu gün geçti. Yine de kayıt için eklensin mi?"
@@ -97,23 +104,28 @@ function eklePenceresi(gun, tur = "sure") {
       if (t === "is") VERI.hatirlatmalar.push({ id: yeniId(), dosya, metin: ne, zaman: g + "T" + saat, neden, bitti: false });
       else VERI.sureler.push({ id: yeniId(), dosya, is: ne, tarih: g, saat, tur: t, neden, bitti: false });
       const istenen = f.hatirlat.value && t !== "is" ? gunKodu(gunEkle(gunYap(g), -Number(f.hatirlat.value))) : "", hatirlat = istenen && isGunune(istenen);
-      if (hatirlat) VERI.hatirlatmalar.push({ id: yeniId(), dosya, metin: `${ne}, ${KAYIT_TURLERI[t][0].toLocaleLowerCase("tr")}`, zaman: hatirlat + "T09:00", neden, sure: true, bitti: false });
+      const gecti = !!hatirlat && zamanGectiMi(hatirlat + "T09:00");     // the last day is still added
+      if (hatirlat && !gecti) VERI.hatirlatmalar.push({ id: yeniId(), dosya, metin: `${ne}, ${KAYIT_TURLERI[t][0].toLocaleLowerCase("tr")}`, zaman: hatirlat + "T09:00", neden, sure: true, bitti: false });
       degisti();
-      haber(`${tarihYaz(g)} gününe eklendi${dosya ? `, ${dosyaBul(dosya).kisa} dosyasında da görünür` : ""}.${hatirlat !== istenen ? ` Hatırlatma ${tarihYaz(hatirlat)} gününe alındı.` : ""}`, geri);
+      haber(`${tarihYaz(g)} gününe eklendi${dosya ? `, ${dosyaBul(dosya).kisa} dosyasında da görünür` : ""}.${gecti ? " Hatırlatma zamanı geçtiği için eklenmedi." : hatirlat !== istenen ? ` Hatırlatma ${tarihYaz(hatirlat)} gününe alındı.` : ""}`, geri);
     } }],
     acilinca: f => {
+      // under the date of a last day: what the lawyer should look at before adding
+      const gunCiz = () => alanUyarisi(f.gun, gunHatasi(f.gun) || (f.tur.value === "sure" && f.gun.value && kalanGun(f.gun.value) < 0 ? "Bu tarih geçti." : ""));
       const turCiz = () => {
         const t = f.tur.value, secili = f.dosya.value;
         f.dosya.innerHTML = dosyaSecenekleri(secili, "Dosya seçin") + (t === "is" ? '<option value="-">Dosyasız iş</option>' : "");
         if (secili === "-" && t === "is") f.dosya.value = "-";
         $(".ne-yazi", f).textContent = NE_SORUSU[t][0]; f.ne.placeholder = NE_SORUSU[t][1];
         $(".saat-yeri", f).hidden = t === "sure"; $(".sure-notu", f).hidden = t !== "sure"; $(".hatirlat-yeri", f).hidden = t === "is";
+        gunCiz();
       };
       f.onchange = e => {
         if (e.target.name === "tur") turCiz();
-        if (e.target.name === "gun" && e.target.value) $("h2", f).textContent = `${uzunGun(e.target.value)} gününe ekle`;
+        if (e.target.name === "gun" && e.target.value && !gunHatasi(f.gun)) $("h2", f).textContent = `${uzunGun(e.target.value)} gününe ekle`;
         sorulan = ""; $(".serit", f).hidden = true; $(".dugme.ana", f).textContent = "Ekle";
         const y = e.target.closest(".alan")?.querySelector(".yardim"); if (y) { y.textContent = ""; e.target.removeAttribute("aria-invalid"); }
+        if (e.target.name === "gun") gunCiz();
       };
       turCiz();
     }

@@ -48,9 +48,10 @@ function degisiklikUygula(belgeId, r) {
     b.metin = r.metin;
     METIN_BEKLEYEN.delete(belgeId);
   }
-  onayUygula(r);
+  const ek = onayUygula(r);
   kaydet();
   degisiklikleriAl(belgeId);
+  return ek;
 }
 // after an applied change the card remembers the line as it is now
 function degisiklikYapildi(x) {
@@ -196,9 +197,11 @@ function wordPenceresi(b, dosyaId) {
     dugmeler: [{ yazi: "Vazgeç" }, { yazi: "Gerçek adlarla", sinif: "ikincil", is: () => { wordIndir(b, dosyaId, false); } }, { yazi: "Gizlenmiş", sinif: "ana", is: () => { wordIndir(b, dosyaId, true); } }] });
 }
 async function wordIndir(b, dosyaId, gizli) {
-  // a draft lives only in the record of the screen: its lines are sent along
-  const r = b.bicim === "taslak" ? await cagir("taslak_indir", b.ad, b.metin, dosyaId, gizli) : await cagir("duzenlenmis_indir", b.id, dosyaId, gizli);
+  // Python keeps a draft; a made-up one lives only in the record of the screen, so its lines are sent along
+  const r = b.bicim !== "taslak" ? await cagir("duzenlenmis_indir", b.id, dosyaId, gizli)
+    : b.gercek ? await cagir("taslak_word_indir", b.id, dosyaId, gizli) : await cagir("taslak_indir", b.ad, b.metin, dosyaId, gizli);
   if (r?.vazgecildi) return;
   if (!r?.tamam) return haber(r?.hata === "acik_kaldi" ? "Bir bilgi açık kalacaktı, dosya yazılmadı." : "Dosya yazılamadı. Yeniden deneyin.");
+  if (r.sade && belgeBul(b.kaynak)?.bicim === "doc") return haber("Özgün biçim korunamadı, sade Word indirildi.");
   haber(`İndirildi: ${r.ad}. ${gizli ? "Paylaşmadan önce açıp bakın." : "İçinde gerçek adlar var."}`);
 }

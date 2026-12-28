@@ -231,7 +231,9 @@ const DESTE_ISLERI = {
     if (TOPLU) return;
     const { s, cevap } = cevapBul(dosya, b.dataset.cevap);
     const yerler = cevap.istekler.filter(x => toplanabilir(dosya, x)).map(x => ({ s, cevap, x }));
-    if (yerler.length) topluBildir(dosya, await topluOnayla(dosya, yerler));
+    if (!yerler.length) return;
+    topluBildir(dosya, await topluOnayla(dosya, yerler));
+    if (s.mesajlar[s.mesajlar.indexOf(cevap) - 1]?.hazirlama) dosyaEkrani(dosya.id)?.sigdir(true);   // the whole new board
   },
   async desteRet(dosya, b) {
     if (TOPLU) return;

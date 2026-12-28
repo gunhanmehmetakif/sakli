@@ -16,6 +16,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import docx
 import openpyxl
@@ -290,6 +291,21 @@ class HizliEskiBelgeTesti(Taban):
             self.assertNotIn(TC, self.kopya(dosya_id, kimlik))
             self.assertNotIn(AD, self.kopya(dosya_id, kimlik))
 
+    def test_degismeyen_belge_dosyalari_donguye_sokmaz(self):
+        dosyalar, cagri = ["d1", "d2", "d3"], []
+        self.onayla("a.txt", self.SATIR, DEGERLER, dosyalar)
+
+        def hep_ayni(metin, acik, havuz):
+            """The places are found again, but they are all marked already."""
+            cagri.append(1)
+            if len(cagri) > 100:
+                raise KeyboardInterrupt("the files call each other forever")
+            return list(metin)
+
+        with mock.patch.object(belgeler, "eksik_isaretler", hep_ayni):
+            _, sonuc = self.onayla("b.txt", SATIRLAR, DEGERLER, dosyalar)
+        self.assertEqual((sonuc["degisen"], sonuc["bakilacak"]), ({}, []))
+
     def test_ek_almis_ad_da_gizlenir(self):
         eski, _ = self.onayla("a.txt", [f"Bu kişi {AD}tir."], [], ["d1"])
         self.onayla("b.txt", SATIRLAR, DEGERLER, ["d1"])
@@ -507,11 +523,12 @@ class HizliKopruTesti(Taban):
                                  "tarama_durdur", "belge_sil", "tarama_yeniden", "metinler", "metin_yaz", "etiketle",
                                  "onayla", "dosya_sil", "belge_indir", "hazirlik", "mesaj_hazirla", "sohbet_gonder",
                                  "sohbet_durdur", "sohbet_sil", "sohbet_ozetle", "istek_sonucu", "claude_durumu",
-                                 "claude_baglan", "degisiklik_listesi", "degisiklik_geri_al", "duzenlenmis_indir", "taslak_indir",
+                                 "claude_baglan", "sohbet_csv", "degisiklik_listesi", "degisiklik_geri_al", "duzenlenmis_indir", "taslak_indir",
                                  "birlestirme_geri_al", "ogrenilen_listesi", "ogrenilen_yaz", "ogrenilen_sil",
                                  "resim_sec", "resim_al", "resim_oku", "resim_sil", "resim_izni", "baglanti_ac",
                                  "hatirlatma_durumu", "kutuphane_oku", "kutuphane_yaz", "kutuphane_sil",
-                                 "kutuphane_sec"})
+                                 "kutuphane_sec", "taslak_yaz", "taslak_adi", "taslak_surumleri",
+                                 "taslak_surume_don", "taslak_farki", "taslak_al", "taslak_word_indir"})
         self.assertEqual(kopru.hazirlik(), {"durum": "yukleniyor"})
         kopru._birakildi({"dataTransfer": {"files": [{"name": "a.txt", "pywebviewFullPath": "C:\\x\\a.txt"}]}})
         self.assertEqual(kopru.birakilanlar(["a.txt", "b%20.txt"]),
