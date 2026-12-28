@@ -16,11 +16,7 @@ Siz belgenin aslını görürsünüz, yapay zekâ gizlenmiş hâlini.
 
 [Özellikler](#özellikler) · [Gizlilik](#gizlilik) · [Kurulum](#kurulum) · [Bilinen eksikler](#bilinen-eksikler) · [English](README.en.md)
 
-<!-- VIDEO -->
-<a href="medya/sakli-tanitim.mp4"><img src="medya/video-kapak.webp" alt="Saklı tanıtım videosu, 50 saniye" width="820"></a>
-<!-- /VIDEO -->
-
-<sub>Tanıtım videosu, 50 saniye, sesli. Videodaki ekranlar uygulamanın sadeleştirilmiş çizimidir.</sub>
+<img src="medya/kapak.webp" alt="Saklı: Mim ile tanışın. Her dosyanın kendi beyni var. Mim çalışır, son söz sizin." width="820">
 
 </div>
 
@@ -81,7 +77,7 @@ Belgede geçen son tarihi bulur, hatırlatma önerir. Süreler, hatırlatmalar v
 
 Yapay zekâ kayıtlarınıza doğrudan yazmaz, iş ister. Not, tahta, hatırlatma, belge değişikliği ve web araması başlangıçta size sorulur; istediğiniz türü otomatiğe alabilirsiniz. Kendi taslaklarını ve o dosyada öğrendiklerini sormadan kaydeder; ikisi de geri alınır.
 
-> Ekran görüntüleri uygulamanın içindeki örnek kayıtlarla alındı. Kişiler, belgeler ve görünen cevap uydurmadır.
+> Hareketli görseller tanıtım çizimleridir, uygulamanın sadeleştirilmiş hâlini gösterir. Ekran görüntüleri uygulamanın içindeki örnek kayıtlarla alındı. Kişiler, belgeler ve görünen cevap uydurmadır.
 
 ## Gizlilik
 
@@ -156,7 +152,7 @@ belge_kapat(acik)
 | [`uygulama/`](uygulama) | Masaüstü uygulaması: pencere (`ana.py`), kayıt, belgeler, sohbet, ekranlar, kurulum |
 | [`sansurleme/`](sansurleme) | Gizleme paketi: belge okuma, kurallar, yerel modeller, etiketleme |
 | [`tasarim/`](tasarim) | Tasarım sistemi: renkler, ikonlar, Mim ve tıklanabilir ekranlar (`sistem/ui-kit.html`) |
-| [`medya/`](medya) | Bu sayfadaki video ve görseller |
+| [`medya/`](medya) | Bu sayfadaki görseller |
 
 Pencere [pywebview](https://pywebview.flowrl.com) ile açılır. Ekranlar kütüphanesiz HTML, CSS ve JavaScript'tir; kayıtlar JSON ve CSV olarak bilgisayarda durur.
 
@@ -183,6 +179,6 @@ Ekran testleri Chrome ve Node.js ister, gerçek tıklama ve tuşlarla çalışı
 
 Kod [GNU AGPL v3](LICENSE) ile lisanslıdır. PDF işlemleri için kullanılan [PyMuPDF](https://pymupdf.readthedocs.io) de AGPL lisanslıdır.
 
-Gizleme modelleri depoda yoktur, kendi lisanslarıyla indirilir: [btniq/kvkk-ner-bert-turkish](https://huggingface.co/btniq/kvkk-ner-bert-turkish) (MIT) ve [ytu-ce-cosmos/modernbert-tr-pii-ner](https://huggingface.co/ytu-ce-cosmos/modernbert-tr-pii-ner) (Apache-2.0). Videodaki müzik Mixkit'ten "Ramp It Up"tır; AGPL kapsamında değildir.
+Gizleme modelleri depoda yoktur, kendi lisanslarıyla indirilir: [btniq/kvkk-ner-bert-turkish](https://huggingface.co/btniq/kvkk-ner-bert-turkish) (MIT) ve [ytu-ce-cosmos/modernbert-tr-pii-ner](https://huggingface.co/ytu-ce-cosmos/modernbert-tr-pii-ner) (Apache-2.0).
 
 <sub>YBS-2301 Algoritma ve Programlama I dersinin final projesi olarak geliştirildi. Anthropic ile bağlantılı değildir.</sub>

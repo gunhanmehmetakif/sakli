@@ -11,7 +11,7 @@ You see the original document. The AI sees the redacted one.
 
 [Türkçe (full documentation)](README.md)
 
-<a href="medya/sakli-tanitim.mp4"><img src="medya/video-kapak.webp" alt="Saklı promo video, 50 seconds" width="820"></a>
+<img src="medya/kapak.webp" alt="Saklı: every case file has its own brain" width="820">
 
 </div>
 
@@ -46,4 +46,4 @@ bash sansurleme/araclar/model_indir.sh sansurleme/modeller \
 python uygulama/ana.py
 ```
 
-All people and documents in this repository are fictional. Code is licensed under [GNU AGPL v3](LICENSE); the models and the music in the video have their own licences. Not affiliated with Anthropic.
+All people and documents in this repository are fictional. Code is licensed under [GNU AGPL v3](LICENSE); the models have their own licences. Not affiliated with Anthropic.
